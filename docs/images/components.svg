@@ -87,7 +87,8 @@
   <text class="kind mid" x="1440.0" y="278.0" text-anchor="middle">[prompt, one a target]</text>
   <rect class="box" x="40" y="230" width="260" height="90" rx="0"/>
   <text class="name mid" x="170.0" y="271.0" text-anchor="middle">Plugin UI</text>
-  <text class="kind mid" x="170.0" y="290.0" text-anchor="middle">[page in Figma's plugin window]</text>
+  <text class="kind mid" x="170.0" y="290.0" text-anchor="middle">[page that the server serves,</text>
+  <text class="kind mid" x="170.0" y="306.0" text-anchor="middle">in Figma's plugin window]</text>
   <rect class="box" x="860" y="230" width="300" height="90" rx="0"/>
   <text class="name mid" x="1010.0" y="271.0" text-anchor="middle">Mod</text>
   <text class="kind mid" x="1010.0" y="290.0" text-anchor="middle">[Claude Code mod]</text>
@@ -99,7 +100,7 @@
   <text class="kind mid" x="170.0" y="620.0" text-anchor="middle">[Figma plugin code]</text>
   <rect class="box" x="860" y="560" width="300" height="80" rx="0"/>
   <text class="name mid" x="1010.0" y="596.0" text-anchor="middle">Work folder</text>
-  <text class="data mid" x="1010.0" y="613.0" text-anchor="middle">Design read, Image, Mapped code, Element map</text>
+  <text class="data mid" x="1010.0" y="613.0" text-anchor="middle">Design read, Image, Mapped code</text>
   <rect class="ext" x="1340" y="560" width="200" height="80" rx="6"/>
   <text class="name mid" x="1440.0" y="596.0" text-anchor="middle">Project's code</text>
   <text class="kind mid" x="1440.0" y="615.0" text-anchor="middle">[outside Utsushi]</text>
@@ -132,7 +133,7 @@
   <text class="label small halo mid" x="578" y="60" text-anchor="middle">types /utsushi:up in their project</text>
   <text class="label small halo start" x="310" y="228" text-anchor="start">sends messages, and answers asks</text>
   <text class="data halo start" x="310" y="243" text-anchor="start">Message, Key, File, Capture, Image</text>
-  <text class="label small halo start" x="612" y="330" text-anchor="start">sends replies, and asks of the file</text>
+  <text class="label small halo start" x="612" y="330" text-anchor="start">serves the page, sends replies, and asks of the file</text>
   <text class="data halo start" x="612" y="345" text-anchor="start">Message, Layer, Step, Mode</text>
   <text class="label small halo start" x="180" y="430" text-anchor="start">carries the server's asks</text>
   <text class="data halo start" x="180" y="445" text-anchor="start">Layer, Step, Mode, Key, File</text>
@@ -140,27 +141,28 @@
   <text class="data halo start" x="180" y="760" text-anchor="start">Capture, Image, Step, Mode</text>
   <text class="label small halo start" x="950" y="370" text-anchor="start">starts it, pulls messages, and asks</text>
   <text class="data halo start" x="950" y="385" text-anchor="start">Key, Message, File, Layer, Step, Mode,</text>
-  <text class="data halo start" x="950" y="400" text-anchor="start">Target, Element map</text>
+  <text class="data halo start" x="950" y="400" text-anchor="start">Target</text>
   <text class="label small halo start" x="1090" y="150" text-anchor="start">submits messages,</text>
   <text class="label small halo start" x="1090" y="165" text-anchor="start">and answers tools</text>
   <text class="data halo start" x="1090" y="180" text-anchor="start">Message, Design read,</text>
   <text class="data halo start" x="1090" y="195" text-anchor="start">Mapped code, Difference</text>
   <text class="label small halo end" x="890" y="150" text-anchor="end">calls tools</text>
   <text class="data halo end" x="890" y="165" text-anchor="end">File, Layer, Step, Mode,</text>
-  <text class="data halo end" x="890" y="180" text-anchor="end">Target, Element map</text>
+  <text class="data halo end" x="890" y="180" text-anchor="end">Target</text>
   <text class="label small halo start" x="1306" y="118" text-anchor="start">follows</text>
   <text class="label small halo start" x="1260" y="500" text-anchor="start">writes the code</text>
   <text class="data halo start" x="1260" y="515" text-anchor="start">Mapped code</text>
   <text class="label small halo start" x="810" y="520" text-anchor="start">keeps</text>
   <text class="data halo start" x="810" y="535" text-anchor="start">Design read, Image, …</text>
-  <text class="label small halo end" x="580" y="640" text-anchor="end">has each decided, and takes its answer</text>
-  <text class="data halo end" x="580" y="655" text-anchor="end">Capture, Step, Design read, Element map</text>
+  <text class="label small halo end" x="580" y="625" text-anchor="end">has each decided, and takes its answer</text>
+  <text class="data halo end" x="580" y="640" text-anchor="end">Capture, Step, Design read,</text>
+  <text class="data halo end" x="580" y="655" text-anchor="end">Mapped code, Measurement</text>
   <text class="data halo end" x="580" y="670" text-anchor="end">Design read, Mapped code,</text>
   <text class="data halo end" x="580" y="685" text-anchor="end">Measurement, Difference</text>
   <text class="label small halo start" x="720" y="905" text-anchor="start">has it compare</text>
   <text class="data halo start" x="720" y="920" text-anchor="start">Image</text>
   <text class="label small halo start" x="1200" y="905" text-anchor="start">has it render the built page</text>
-  <text class="data halo start" x="1200" y="920" text-anchor="start">Element map</text>
+  <text class="data halo start" x="1200" y="920" text-anchor="start">Mode, Element map</text>
   <text class="frame-name start" x="40" y="1055" text-anchor="start">Legend</text>
   <rect class="box" x="110" y="1040" width="36" height="22" rx="0"/>
   <text class="label small start" x="154" y="1055" text-anchor="start">component or store of data</text>

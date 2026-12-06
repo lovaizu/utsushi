@@ -98,8 +98,8 @@
   <text class="name mid" x="210.0" y="476" text-anchor="middle">Project's repository</text>
   <text class="kind mid" x="210.0" y="494" text-anchor="middle">[Git]</text>
   <text class="data mid" x="210.0" y="511" text-anchor="middle">Work folder: Design read, Image,</text>
-  <text class="data mid" x="210.0" y="528" text-anchor="middle">Mapped code, Element map</text>
-  <text class="data mid" x="210.0" y="545" text-anchor="middle">the project's code</text>
+  <text class="data mid" x="210.0" y="528" text-anchor="middle">Mapped code</text>
+  <text class="data mid" x="210.0" y="545" text-anchor="middle">the project's code, with its Element map</text>
   <rect class="unit" x="440" y="450" width="300" height="160" rx="6"/>
   <text class="name mid" x="590.0" y="476" text-anchor="middle">Utsushi's data folder</text>
   <text class="kind mid" x="590.0" y="494" text-anchor="middle">[one for each user]</text>
