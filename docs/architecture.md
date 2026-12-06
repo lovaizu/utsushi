@@ -10,8 +10,8 @@
   at each width and in each theme.
 - S4: the designer wants to bring Claude Code into the Figma they already use, on Figma's free
   plan.
-- S5: the maintainer wants to add another kind of code to build designs in, WordPress for one,
-  or a frontend framework, while how Utsushi reads Figma and each kind already there stay as they
+- S5: the maintainer wants to add another kind of code to build designs in, such as WordPress or
+  a frontend framework, while how Utsushi reads Figma and each kind already there stay as they
   are.
 
 ## Solution strategy
@@ -50,9 +50,9 @@ against a look it guesses.
   - P3.2: the designer talks from inside Figma with the Claude Code session they started, and
     reads each reply there.
   - P3.3: the designer's messages reach the session one at a time, each in a turn of its own.
-  - P3.4: the ending of the name of a frame, or of a variable or its collection, gives its mode, a
-    width or a theme, as the free plan gives a collection one mode of Figma's.
-  - P3.5: where a collection has more than one mode of Figma's, each such mode's name gives its
+  - P3.4: the suffix of the name of a frame, of a variable, or of a variable's collection gives its
+    mode, a width or a theme, as the free plan gives each collection one Figma mode.
+  - P3.5: where a collection has more than one Figma mode, the name of each Figma mode gives its
     width or its theme.
   - P3.6: the designer gets the Figma plugin with Utsushi itself, with nothing to build.
   - P3.7: the designer imports the Figma plugin once, and each update of Utsushi reaches it with
@@ -146,8 +146,8 @@ against a look it guesses.
 
 Strategies:
 
-- A token is a value that the file names in one of the categories of this frame, each with its
-  Figma variable scopes and its type in the
+- A token is a value that the file names in one of the categories of the following table, each
+  with its Figma variable scopes and its type in the
   [Design Tokens Format Module](https://www.designtokens.org/) of the W3C Design Tokens Community
   Group. [P1.3]\
   Intent: every target writes each named value by one kind, and Claude Code gives each token it
@@ -172,22 +172,22 @@ Strategies:
   | Text styles | Text style | None, as a style has no scope | `typography` |
   | Effect styles | Effect style of shadows | None, as a style has no scope | `shadow` |
 
-- Each token lies in one of two tiers: a raw value, named by what the value is, such as a step of
-  a color scale, or a named role, named by what the value is for, which stands for a raw value,
-  and a layer uses named roles alone. [P1.3]\
+- Each token lies in one of two tiers, and a layer uses semantic tokens alone: a primitive token
+  is named by what the value is, such as a step of a color scale, and a semantic token is named
+  by what the value is for, and stands for a primitive token. [P1.3]\
   Intent: a change of a value changes one token, and the code reads by what each value is for.\
   Over: one tier, as a value that serves several purposes would then change for all of them at
   once.
-- A token of the raw-value tier takes no scope. [P1.3]\
-  Intent: where a value is picked in Figma later, Figma offers only the named roles.
+- A primitive token takes no scope. [P1.3]\
+  Intent: where a value is picked in Figma later, Figma offers only the semantic tokens.
 - The design reader takes a variable's category from the fields of the layers that it's bound to,
-  with its scopes only as a hint, and a token of the raw-value tier takes the category of the
-  named roles that stand for it. [P1.3]\
+  with its scopes only as a hint, and a primitive token takes the category of the semantic tokens
+  that stand for it. [P1.3]\
   Intent: a file not yet organized, whose variables have every scope, reads the same as one that
   Claude Code organized.\
   Over: the category taken from the scopes alone, as Figma gives a new variable every scope, and a
-  raw-value token has none.
-- The frame fixes each category, its scopes, its type, and the two tiers, and leaves the names of
+  primitive token has none.
+- Utsushi fixes each category, its scopes, its type, and the two tiers, and leaves the names of
   the tokens to Claude Code's judgment of each file. [P7.2]\
   Intent: the names, which take judgment of each file, change with no change to the code.
 - Each other variable or style that a layer uses goes as the raw value it gives, with its name,
@@ -197,24 +197,24 @@ Strategies:
   Code whole.
 - A token that stands for another goes as a reference to that token. [P1.3]\
   Intent: the code keeps the file's tiers of names.
-- A token takes its value for each mode from the ending of the name of its collection or of
-  its own name, and a frame takes its width from the ending of its name. [P3.4]\
+- A token takes its value for each mode from the suffix of the name of its collection or of its
+  own name, and a frame takes its width from the suffix of its name. [P3.4]\
   Intent: one token and one page carry every width and theme on the free plan, so that a change to
   one width or theme reaches the code in one place.\
   Over: sections around the frames of one page, as sections would then no longer arrange the
   canvas, and no section can hold a variable. Over pairs kept apart from the names, as the file
   then doesn't show them.
-- Where a collection has more than one mode, a token takes its value for each mode from that
-  mode, by the mode's name. [P3.5]\
+- Where a collection has more than one Figma mode, a token takes its value for each width or
+  theme from the Figma mode of that name. [P3.5]\
   Intent: a file made on a paid plan reads the same as one made on the free plan.
-- The file keeps each width and theme, with the ending of its name and, for a width, where it
-  starts, as data of the plugin in the file. [P1.9]\
+- The file keeps each width and theme, with its name suffix and, for a width, where it starts, as
+  plugin data in the file. [P1.9]\
   Intent: every read and every target finds the same widths and themes, and the designer gives
   each once.
-- A read of a frame carries each frame of the same page at other widths, each token's value in
-  every mode, and the widths and themes that the file keeps. [P1.7]\
+- A design read of a frame carries each frame of the same page at other widths, each token's
+  value in every mode, and the widths and themes that the file keeps. [P1.7]\
   Intent: Claude Code builds every width and theme from one selected frame.
-- A component goes in the read once, with every variant. [P1.5]\
+- A component goes in the design read once, with every variant. [P1.5]\
   Intent: Claude Code builds each part once, with the states that no page shows, such as a hover.
 - Each layer that uses a component names the component, the variant, and the values it changes.
   [P1.6]\
@@ -222,7 +222,7 @@ Strategies:
 - A layer whose look no value carries, such as a vector drawing, goes as an image that Figma draws,
   and a picture that the file holds goes as its own file. [P1.2]\
   Intent: what Claude Code can't build from values still looks as the designer drew it.
-- A read holds each unread value with its layer and the kind of value it is. [P1.4]\
+- A design read holds each unread value with its layer and the kind of value it is. [P1.4]\
   Intent: Claude Code tells the designer what it lacks, instead of filling it in.
 - The design reader lists in the read each fact that the code needs and the file doesn't hold,
   such as where a width starts, or which frames show one page at other widths, and a unit test of
@@ -230,17 +230,17 @@ Strategies:
   Intent: whether Claude Code asks the designer rests on code that a test runs.\
   Over: the guides leading Claude Code to notice what the file lacks, as a guide can't make it do
   so on every run.
-- A read keeps Figma's own name and unit for each value. [P6.1]\
+- A design read keeps Figma's own name and unit for each value. [P6.1]\
   Intent: each value traces back to Figma, and each target converts it by its own rules.
-- The form of a read changes only by adding. [P8.1]\
+- The form of a design read changes only by adding. [P8.1]\
   Intent: each target keeps working as the form grows.
 - The element map lies with the reads that the code was built from, apart from the project's
   code. [P2.3]\
   Intent: the check finds each layer's element while the project's code carries no mark of
   Utsushi.\
   Over: a mark on each element of the built code, as it would stay in the project's code.
-- A measurement gives each layer's box, colors, and text values in the read's own terms, whatever
-  the target. [P6.2]\
+- A measurement gives each layer's box, colors, and text values in the design read's own terms,
+  whatever the target. [P6.2]\
   Intent: one comparison serves every target.
 
 ### Components
@@ -253,9 +253,9 @@ Strategies:
   Carries the designer's words into the session and its replies out, one turn at a time, and gives
   Claude Code the tools that reach the file.
 - Server (script on Bun)\
-  Is the one meeting point of the session and the plugin, which lets in only the linked plugin of
-  its own version, sends each ask to the plugin open in the file it names, and keeps the work
-  folder.
+  Is the one meeting point of the session and the plugin: it lets in only the linked plugin of its
+  own version, sends each ask to the plugin open in the file that the ask names, and keeps the
+  work folder.
 - Design reader (script)\
   Answers for what of Figma's values Claude Code gets, and in what form: which values are tokens,
   which go raw, and which layers go as images.
@@ -277,7 +277,8 @@ Strategies:
   Leads Claude Code to fit the mapped code into the project, deciding only what the values leave
   open.
 - Organizing guide (prompt)\
-  Leads Claude Code to name the file's tokens and choose its changes within the frame of tokens.
+  Leads Claude Code to name the file's tokens and choose its changes within the token categories
+  and tiers that Concept model fixes.
 - Plugin UI (page in Figma's plugin window)\
   Gives the designer the conversation inside Figma, and carries the server's asks to the plugin
   main.
@@ -329,8 +330,9 @@ Strategies:
   [P5.4]\
   Intent: each step stands on the one before, and the first step goes on where a font is missing,
   as variables need no font loaded.
-- The organizer takes back a step whose frames differ by the changes back to the values captured
-  before it, and the server makes them before it answers the session. [P5.3]\
+- Where a step's frames differ, the organizer gives the changes that set each value back as it was
+  captured before the step, and the server has the plugin make those changes before it answers the
+  session. [P5.3]\
   Intent: the file never keeps a look that the designer didn't draw, whatever Claude Code does
   next.\
   Over: Claude Code taking the step back, as a guide can't make it do so on every run. Over
@@ -352,8 +354,8 @@ Strategies:
   Over: a tolerance that each target sets by the rounding of its own units, as a target could then
   loosen its own check. Over comparing a screenshot of the built page with an image from Figma, as
   it can't show which value is off.
-- The server adds to the reply of each turn that built code the last check's differences, or that
-  no check ran since the code was built. [P2.4]\
+- Where a turn built code, the server adds to the turn's reply the last check's differences, or a
+  note that no check ran since the code was built. [P2.4]\
   Intent: the designer knows how far to trust each build, whatever the reply says.
 - The mod makes the key once, keeps it in Utsushi's data folder, and gives it to the server at each
   start, and the plugin main keeps it in the plugin's storage in Figma. [P4.2]\
@@ -471,8 +473,9 @@ sequenceDiagram
 
 Strategies:
 
-- Each message names the file and the layers selected as the designer sent it, and the read tool
-  reads those, or the layers selected at the call where no message names any. [S1]\
+- Each message names the file and the layers that were selected when the designer sent it. The
+  read tool reads those layers, or, where no message names any, the layers selected at the call.
+  [S1]\
   Intent: Claude Code answers about the part that the designer pointed at, even where they select
   another while it works.
 - The plugin captures the layers when Claude Code asks for them. [P1.1]\
@@ -482,8 +485,8 @@ Strategies:
 - The next message goes to the session only once the turn of the one before ends, and the reply
   is the text that ends the turn. [P3.3]\
   Intent: each message gets a reply of its own.\
-  Over: submitting each message as it comes, as Claude Code merges prompts queued together into
-  one turn, as spot found.
+  Over: submitting each message as it comes, as spot found that Claude Code merges prompts queued
+  together into one turn.
 - The mod gives a read whole where it fits in one tool result, and otherwise where the server
   wrote it in the work folder. [P1.1]\
   Intent: Claude Code gets every value, however large the read.
@@ -512,7 +515,7 @@ sequenceDiagram
     D->>PU: answers, which reaches the session as in S1 (Message) [P1.8]
   end
   loop each step, of variables, then styles, then components [P5.4]
-    CC->>MD: calls the change tool with the step, the endings of names of widths and themes among its changes (File, Step, Change) [P3.4]
+    CC->>MD: calls the change tool with the step, whose changes include the name suffixes of widths and themes (File, Step, Change) [P3.4]
     MD->>SV: asks the step (File, Step) [P5.4]
     SV->>OR: has it check the step's place in the order (Step) [P5.4]
     alt the step's kind comes before a kind already taken in this turn [P5.4]
@@ -875,8 +878,8 @@ Strategies:
   installs. [P3.6, P7.3]\
   Intent: the designer gets the plugin ready to import, and no source that doesn't run.
 - The tests lie apart from what Claude Code installs. [P7.3]\
-  Intent: Claude Code copies only the plugin's folder to the designer's computer, so no test
-  reaches it.
+  Intent: Claude Code copies only the Claude Code plugin's folder to the designer's computer, so
+  no test reaches it.
 - Each target's mapping and measure share one folder by the target's name, and its guide takes
   the same name. [P6.3]\
   Intent: a new target adds its folders, and changes no other.
@@ -899,4 +902,4 @@ Strategies:
 | Scenario testing | Product | Quality | At stages | The user's E2E run in the Figma desktop app, with the plugin imported from where `/utsushi:up` names, reaches its result with no stop that a fault caused, and the page built shows each value of the design read. |
 | Installation testing | Product | Quality | At stages | The documented steps install, update, and uninstall Utsushi in Claude Code, and import the plugin in the Figma desktop app once, after which an update of Utsushi reaches the plugin with no import again, on a fresh system. |
 | Configuration testing | Product | Quality | At stages | Every unit test and the user's E2E run pass on macOS and on Windows. |
-| Conformance and compliance testing | Product | Quality | During the work | Claude Code's validation of the plugin and the marketplace finds 0 faults. |
+| Conformance and compliance testing | Product | Quality | During the work | Claude Code's validation of the Claude Code plugin and the marketplace finds 0 faults. |
