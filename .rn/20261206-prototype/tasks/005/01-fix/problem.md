@@ -1,6 +1,0 @@
-docs/architecture.md has four gaps. Mend each as the steering's last four decisions give it:
-
-1. P3.7 promises that each update of Utsushi reaches the plugin with no import again. Figma keeps using its cached code.js and ui.html of a development plugin until the designer imports the manifest again, so copying the build to a fixed place doesn't keep that promise. The plugin UI becomes a thin loader that opens, in its iframe, the page that the local server serves. The plugin main stays a small, generic executor that rarely changes. Where the main's protocol version differs from the server's, the plugin asks the designer to import the manifest again from the same place.
-2. The document doesn't say how text maps. Figma's Auto line height and vertical trim differ from a browser's, so a half-pixel tolerance would flag nearly every text. Values that CSS can't write exactly, such as corner smoothing or a blend mode, have no rule either.
-3. The element map rests on Claude Code noting which element builds each layer, against P7.1, and goes stale when people edit the code. The mapped code marks each element with its layer instead, and the fidelity check names each layer whose mark it can't find.
-4. The document doesn't say how grid Auto Layout maps, or a layer placed absolutely inside Auto Layout.

@@ -55,14 +55,6 @@
   },
   "tasks": [
     {
-      "id": "005",
-      "task": "Mend docs/architecture.md where the orchestrator's reading found four gaps: updates that need the plugin imported again, text and values that CSS can't write exactly, an element map that rests on Claude Code, and the mapping of grid Auto Layout and of layers placed absolutely inside Auto Layout.",
-      "kind": "architecture",
-      "refactor": "refactor-doc",
-      "next": "refactorer",
-      "entry": "02-refactor"
-    },
-    {
       "id": "002",
       "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
       "kind": "code"

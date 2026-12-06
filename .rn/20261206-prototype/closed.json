@@ -9,6 +9,15 @@
       "evaluated": 2,
       "entry": "04-refactor",
       "closed": "completed"
+    },
+    {
+      "id": "005",
+      "task": "Mend docs/architecture.md where the orchestrator's reading found four gaps: updates that need the plugin imported again, text and values that CSS can't write exactly, an element map that rests on Claude Code, and the mapping of grid Auto Layout and of layers placed absolutely inside Auto Layout.",
+      "kind": "architecture",
+      "refactor": "refactor-doc",
+      "next": "refactorer",
+      "entry": "02-refactor",
+      "closed": "completed"
     }
   ]
 }
