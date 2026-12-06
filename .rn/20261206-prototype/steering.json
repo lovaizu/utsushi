@@ -59,8 +59,7 @@
       "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
       "kind": "code",
       "evaluated": 2,
-      "next": "weigh",
-      "entry": "02-content"
+      "next": "fixer"
     },
     {
       "id": "003",
@@ -117,7 +116,8 @@
     "Round 1 of task 002 is made again: the pin of Bun in .config/mise/config.toml stops the repository's lefthook checks, as lovaizu/repofiles installs with MISE_LOCKED=1 and Bun isn't in the lockfile, so Bun is pinned in a way that keeps those checks passing, such as with Bun in the lockfile.",
     "The first task of the code sets up spot's checks for the code as the repository's own, so that each later task passes them: the TypeScript type check with Claude Code's mod types and Figma's plugin typings, the lint and format checks, unit tests with bun test and 100% coverage, and a CI workflow that runs them and fails where the committed build of the Figma plugin differs from its source.",
     "The first task of the code also puts in place, marked TODO(rn@ccpm), the parts that this work's later tasks fill: plugins/utsushi/protocol/, tests/, and the build of the Figma plugin into plugins/utsushi/figma/; the parts that only later works fill, such as the organizer, the look check, the fidelity check, and the targets, wait for those works.",
-    "plugins/utsushi/ carries a copy of the MIT license, as Claude Code installs only that folder, as spot does."
+    "plugins/utsushi/ carries a copy of the MIT license, as Claude Code installs only that folder, as spot does.",
+    "The coverage of the code counts the .tsx files of the plugin UI too, as tests/README.md promises every line and branch of the Figma plugin's source covered; a fixer mends what task 002's second Round left."
   ],
   "rn": "0.14.2"
 }
