@@ -1,0 +1,45 @@
+{
+  "result": "evaluated",
+  "good": [
+    {
+      "condition": "N1",
+      "lines": [
+        "// The one meeting point of the Claude Code session and the Figma plugin: which requests the server",
+        "// lets in, and to which plugin each ask of the session goes.",
+        "// Utsushi in the Claude Code session: which tools Claude Code gets to start the server and reach",
+        "// the Figma file, and the order in which the designer's words reach the session, one turn at a time.",
+        "// The only part of Utsushi that reaches into the Figma file: what the plugin captures of it, which",
+        "// images it has Figma draw, and how it makes the changes it's given, keeping the key.",
+        "// The conversation that the designer has inside Figma, and the carrying of each ask of the server",
+        "// to the plugin main and its answer back.",
+        "  What the plugin's window loads first: where it finds the plugin UI, which the server serves."
+      ]
+    },
+    {
+      "condition": "N2",
+      "lines": [
+        " * Gives the session Utsushi's tools, and carries the designer's words in and the replies out.",
+        " * Registers nothing yet.",
+        "export const register: Register = () => {};"
+      ]
+    },
+    {
+      "condition": "N3",
+      "lines": [
+        "export const register: Register = () => {};",
+        "    \"devAllowedDomains\": [\"http://localhost:7468\"]",
+        "  \"ui\": \"ui.html\",",
+        "description: Starts Utsushi for this session, and gives the key and the place to import the Figma plugin from.",
+        "disable-model-invocation: true",
+        "allowed-tools: mcp__utsushi__start",
+        "      \"source\": \"./plugins/utsushi\","
+      ]
+    }
+  ],
+  "more": [
+    {
+      "condition": "N7",
+      "good_when": "A maintainer on a fresh machine, set up from the repository's own setup, gets Bun for the server and still sees the repository's pre-commit checks, english and links, run and pass on every file, both in their own commit and in CI's lint on push. Today, with this deliverable in place, both checks stop before checking anything, with 'bun@1.4.5 is not in the lockfile' from the checks' locked install, so no commit passes the hook and CI's lint fails."
+    }
+  ]
+}

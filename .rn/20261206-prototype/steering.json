@@ -59,7 +59,8 @@
       "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
       "kind": "code",
       "entry": "01-content",
-      "next": "evaluator"
+      "next": "weigh",
+      "evaluated": 1
     },
     {
       "id": "003",
