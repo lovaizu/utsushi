@@ -55,6 +55,13 @@
   },
   "tasks": [
     {
+      "id": "005",
+      "task": "Mend docs/architecture.md where the orchestrator's reading found four gaps: updates that need the plugin imported again, text and values that CSS can't write exactly, an element map that rests on Claude Code, and the mapping of grid Auto Layout and of layers placed absolutely inside Auto Layout.",
+      "kind": "architecture",
+      "refactor": "refactor-doc",
+      "next": "fixer"
+    },
+    {
       "id": "002",
       "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
       "kind": "code"
@@ -103,7 +110,13 @@
     "The built page that a target measure measures is the address where the project serves it, which Claude Code gives; the measure sets each width by the viewport and each theme the way the same target's mapping writes themes.",
     "The architecture names no implementation outside Directory structure: it gives spot's pattern in its own words and states Solid only there; each decision has its reason, such as why the plugin UI carries asks to the plugin main (only the UI can open a connection, and only the main reaches the file) and why CI runs on Linux.",
     "Installation testing relies on steps that README.md and docs/guide.md give in later work.",
-    "Task 001 had its two evaluated Rounds; a fixer mends what Round 2 left, as the decisions above give it."
+    "Task 001 had its two evaluated Rounds; a fixer mends what Round 2 left, as the decisions above give it.",
+    "The user agreed to mend four gaps that the orchestrator's own reading of the architecture found, before any code.",
+    "Figma keeps using its cached code.js and ui.html of a development plugin until the manifest is imported again (figma-console-mcp's README; Figma's docs say nothing). So the plugin UI is a thin loader that navigates its iframe to the page that the local server serves, the hosted pattern of Figma's docs (creating-ui, non-null origin, messages with pluginId to https://www.figma.com); the plugin main stays a small, generic executor of captures, images, and changes that rarely changes; and where the main's protocol version differs from the server's, the designer is told to import the manifest again from the same place. P3.7 says that an update reaches the plugin with no import again unless the plugin main changed.",
+    "Text: the design reader resolves an Auto line height into the number of pixels that Figma laid the text out with, and the mapping writes every line height as an explicit value; vertical trim maps to CSS text-box-trim where the browser supports it; the fidelity check compares a text's box and its line boxes within the same tolerance as other boxes.",
+    "A value that a target can't write exactly, such as corner smoothing or a blend mode, goes as the nearest form the target writes where the look depends little on it, marked in the mapped code's result as approximated, and as an image that Figma draws where the look depends on it, such as a vector or a diamond gradient; the target mapping owns this choice per kind of value, and the fidelity check reports an approximated value apart from a difference.",
+    "The element map comes from code, not from Claude Code: the mapped code marks each element with the layer it builds in a data attribute, the target guide keeps the marks, and the fidelity check names each layer whose mark it can't find in the built page as a difference; a mark stays harmless in the project, and a target may strip the marks at the project's build. This replaces the element map kept apart from the project's code.",
+    "Grid Auto Layout maps to CSS grid, with Figma's Auto track as 1fr, and a layer placed absolutely inside Auto Layout maps to absolute positioning inside its parent, with its constraints; the HTML and CSS target's mapping owns both rules."
   ],
   "rn": "0.14.2"
 }
