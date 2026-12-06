@@ -55,14 +55,6 @@
   },
   "tasks": [
     {
-      "id": "001",
-      "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
-      "kind": "architecture",
-      "refactor": "refactor-doc",
-      "next": "refactorer",
-      "evaluated": 2
-    },
-    {
       "id": "002",
       "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
       "kind": "code"
