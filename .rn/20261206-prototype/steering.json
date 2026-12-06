@@ -1,0 +1,96 @@
+{
+  "ost": {
+    "outcome": "A designer on Figma's free plan gets the design they made in Figma reproduced faithfully by Claude Code, so that they focus on design and don't implement it themselves.",
+    "opportunities": [
+      {
+        "opportunity": "I want to talk with Claude Code from inside Figma about the design I'm looking at.",
+        "solutions": [
+          {
+            "solution": "With docs/architecture.md read and decided first, the designer opens the Utsushi plugin in the Figma desktop app, types in it, and gets Claude Code's reply there; they select a layer, and Claude Code reads it and answers about it.",
+            "target": true,
+            "assumptions": [
+              "A development plugin imported from its manifest reaches the local server.",
+              "The designer's account runs a mod's function hooks.",
+              "Reading the selected layer brings Claude Code the values that docs/architecture.md says a faithful reproduction needs."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I don't want to set up variables, styles, and components myself; Auto Layout should be the only rule I follow.",
+        "solutions": [
+          {
+            "solution": "Claude Code organizes the file into variables, then styles, then components, without changing its look.",
+            "assumptions": [
+              "The refactoring works through the Plugin API on a file on the free plan.",
+              "An image of each frame, exported from Figma before and after, shows that the look stayed the same."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want Claude Code to build my design as it is, in the code my project uses.",
+        "solutions": [
+          {
+            "solution": "Claude Code reproduces the design in HTML and CSS from the values that Utsushi reads, and more targets, such as WordPress and frontend frameworks, are added later.",
+            "assumptions": [
+              "Auto Layout is the only thing that a designer needs to build for a faithful reproduction.",
+              "Structure and styling map nearly mechanically to HTML and CSS once the file uses Auto Layout, variables, and styles."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want to get the plugin into my Figma.",
+        "solutions": [
+          {
+            "solution": "The designer imports the plugin from its manifest in the Figma desktop app, with no Figma Community listing.",
+            "assumptions": [
+              "Figma keeps letting a development plugin imported from its manifest run for its user."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "001",
+      "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
+      "kind": "architecture",
+      "refactor": "refactor-doc"
+    },
+    {
+      "id": "002",
+      "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
+      "kind": "code"
+    },
+    {
+      "id": "003",
+      "task": "Make the two-way chat: the skill starts the server, the plugin's UI connects to it, the words typed in the UI reach the Claude Code session as a prompt, and the reply comes back to the UI.",
+      "kind": "code",
+      "refactor": "refactor-code"
+    },
+    {
+      "id": "004",
+      "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
+      "kind": "code",
+      "refactor": "refactor-code"
+    }
+  ],
+  "decisions": [
+    "Talk with the user in Japanese; write the deliverables in English.",
+    "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
+    "This work makes docs/architecture.md first, and the code and its tests after the user reads and decides it; README.md, docs/guide.md, and docs/product-vision.md wait for later work.",
+    "The design comes before the code, as the user asked to think it through before building.",
+    "The user checks the architecture by reading it, and the prototype by running it in the Figma desktop app with the plugin imported from figma/manifest.json.",
+    "The refactoring goes variables first, then styles, then components, as variables need no font loading; the order of items already decided is Claude's to choose.",
+    "Comparing a screenshot of the built page with an image exported from Figma can't show which value is off, so Utsushi hands Claude Code Figma's values, not images; images compare only Figma's own look before and after a refactoring.",
+    "Code targets are added one by one: HTML and CSS first, then others such as WordPress and frontend frameworks, through a form of the design that no target depends on.",
+    "The plugin is distributed only by import from its manifest in the Figma desktop app, as Figma's review rejects plugins that give AI access to files outside its official MCP server.",
+    "Figma's official MCP server isn't the base: its read tools allow 20 calls a month on the free plan, and use_figma needs a paid plan.",
+    "telldes's research is material once checked against the current Plugin API: tokens are color and number variables, font string variables, text styles, and effect styles; widths and themes go by name suffix, as the free plan has one mode a collection; components go once with every variant; what CSS can't draw goes as an image Figma renders. Its recommended token set serves only as an example of names.",
+    "The stack follows spot: Bun, Solid, and spot's checks."
+  ],
+  "rn": "0.14.2"
+}
