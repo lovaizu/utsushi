@@ -58,9 +58,8 @@
       "id": "002",
       "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
       "kind": "code",
-      "entry": "01-content",
-      "next": "weigh",
-      "evaluated": 1
+      "evaluated": 1,
+      "next": "generator"
     },
     {
       "id": "003",
@@ -113,7 +112,11 @@
     "A value that a target can't write exactly, such as corner smoothing or a blend mode, goes as the nearest form the target writes where the look depends little on it, marked in the mapped code's result as approximated, and as an image that Figma draws where the look depends on it, such as a vector or a diamond gradient; the target mapping owns this choice per kind of value, and the fidelity check reports an approximated value apart from a difference.",
     "The element map comes from code, not from Claude Code: the mapped code marks each element with the layer it builds in a data attribute, the target guide keeps the marks, and the fidelity check names each layer whose mark it can't find in the built page as a difference; a mark stays harmless in the project, and a target may strip the marks at the project's build. This replaces the element map kept apart from the project's code.",
     "Grid Auto Layout maps to CSS grid, with Figma's Auto track as 1fr, and a layer placed absolutely inside Auto Layout maps to absolute positioning inside its parent, with its constraints; the HTML and CSS target's mapping owns both rules.",
-    "The user approved docs/architecture.md once its four gaps were mended, and asked to go on to the prototype without seeing it again."
+    "The user approved docs/architecture.md once its four gaps were mended, and asked to go on to the prototype without seeing it again.",
+    "Round 1 of task 002 is made again: the pin of Bun in .config/mise/config.toml stops the repository's lefthook checks, as lovaizu/repofiles installs with MISE_LOCKED=1 and Bun isn't in the lockfile, so Bun is pinned in a way that keeps those checks passing, such as with Bun in the lockfile.",
+    "The first task of the code sets up spot's checks for the code as the repository's own, so that each later task passes them: the TypeScript type check with Claude Code's mod types and Figma's plugin typings, the lint and format checks, unit tests with bun test and 100% coverage, and a CI workflow that runs them and fails where the committed build of the Figma plugin differs from its source.",
+    "The first task of the code also puts in place, marked TODO(rn@ccpm), the parts that this work's later tasks fill: plugins/utsushi/protocol/, tests/, and the build of the Figma plugin into plugins/utsushi/figma/; the parts that only later works fill, such as the organizer, the look check, the fidelity check, and the targets, wait for those works.",
+    "plugins/utsushi/ carries a copy of the MIT license, as Claude Code installs only that folder, as spot does."
   ],
   "rn": "0.14.2"
 }
