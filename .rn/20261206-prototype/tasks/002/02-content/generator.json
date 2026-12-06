@@ -1,0 +1,32 @@
+{
+  "result": "made",
+  "files": [
+    ".config/mise/config.toml",
+    ".config/mise/mise.lock",
+    ".gitignore",
+    ".github/workflows/tests.yml",
+    ".oxfmtrc.json",
+    "bun.lock",
+    "bunfig.toml",
+    "oxlint.config.ts",
+    "package.json",
+    "tsconfig.json",
+    "tsconfig.bun.json",
+    "figma/build.ts",
+    "figma/tsconfig.main.json",
+    "figma/tsconfig.ui.json",
+    "figma/src/main/index.ts",
+    "figma/src/ui/index.tsx",
+    "figma/src/ui/loader.html",
+    "plugins/utsushi/LICENSE",
+    "plugins/utsushi/protocol/index.ts",
+    "plugins/utsushi/figma/code.js",
+    "plugins/utsushi/figma/manifest.json",
+    "plugins/utsushi/figma/ui.html",
+    "tests/README.md",
+    "tests/coverage/instrument.ts",
+    "tests/coverage/run.ts",
+    "tests/coverage/test.ts",
+    "tests/unit/hooks/register.test.ts"
+  ]
+}

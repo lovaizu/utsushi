@@ -1,4 +1,7 @@
-# The tools that Utsushi's code runs on, at the versions it runs on: the server and the mod's
-# scripts run on Bun, as the designer runs them.
+# The tools that Utsushi's code runs on, at the versions it runs on: the server, the mod's scripts,
+# the build of the Figma plugin, and the checks run on Bun, as the designer runs them. mise.lock
+# beside this file pins each tool with its checksums, as the checks of lovaizu/repofiles install
+# with MISE_LOCKED=1 and refuse a tool that no lockfile holds; `mise lock` writes it again after a
+# change here.
 [tools]
 bun = "1.4.5"

@@ -1,0 +1,6 @@
+# What bun test takes, where it runs Utsushi's unit tests: the tests of tests/unit/, each file of
+# them loaded after tests/coverage/test.ts, which counts the lines and branches that they run where
+# `bun run coverage` asks for the count.
+[test]
+root = "tests/unit"
+preload = ["./tests/coverage/test.ts"]

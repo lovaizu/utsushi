@@ -1,0 +1,62 @@
+// Which of Utsushi's code the unit tests count lines and branches of, and how: each module of the
+// mod, the server, the protocol, and the Figma plugin's source, counted by Istanbul as Bun loads
+// it, where UTSUSHI_COVERAGE names the folder that each process writes what it counted to. Bun's
+// own coverage counts lines and functions alone, and docs/architecture.md's Test strategy asks for
+// every branch too.
+import { plugin } from "bun";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createInstrumenter } from "istanbul-lib-instrument";
+
+/** The top of the repository, from which each counted module is named. */
+export const TOP = join(import.meta.dir, "..", "..");
+
+/** The globs, from the repository's top, of the modules that the tests count. */
+export const COUNTED = ["plugins/utsushi/{hooks,server,protocol}/**/*.ts", "figma/src/**/*.ts"];
+
+/** The settings of Istanbul's parser, which reads each counted module as TypeScript. */
+export const PARSER_PLUGINS = ["typescript", "importAttributes", "explicitResourceManagement"];
+
+// A declaration file holds types alone, which run no line.
+const COUNTED_PATH = new RegExp(
+  `^${TOP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:plugins/utsushi/(?:hooks|server|protocol)|figma/src)/.+(?<!\\.d)\\.ts$`,
+);
+
+// The variable that Istanbul's counters live in, on the global object.
+const COUNTERS = "__coverage__";
+
+/** Gives the counts of this process so far, by each module's absolute path. */
+function counted(): Record<string, unknown> {
+  return ((globalThis as Record<string, unknown>)[COUNTERS] ?? {}) as Record<string, unknown>;
+}
+
+/**
+ * Counts each module of COUNTED that this process loads from now on, where UTSUSHI_COVERAGE names
+ * a folder, and gives the function that writes what it counted there, as a file of its own; or
+ * gives a function that does nothing, where UTSUSHI_COVERAGE is unset or empty.
+ */
+export function count(): () => void {
+  const folder = process.env.UTSUSHI_COVERAGE;
+  if (folder === undefined || folder === "") return () => {};
+  const instrumenter = createInstrumenter({
+    esModules: true,
+    coverageVariable: COUNTERS,
+    // Each statement keeps its line, so that a failure's trace names the line in the source.
+    generatorOpts: { retainLines: true },
+    parserPlugins: PARSER_PLUGINS,
+  });
+  plugin({
+    name: "utsushi coverage",
+    setup(build) {
+      build.onLoad({ filter: COUNTED_PATH }, async ({ path }) => ({
+        contents: instrumenter.instrumentSync(await Bun.file(path).text(), path),
+        loader: "ts",
+      }));
+    },
+  });
+  return () => {
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, `${process.pid}-${crypto.randomUUID()}.json`);
+    writeFileSync(file, JSON.stringify(counted()));
+  };
+}
