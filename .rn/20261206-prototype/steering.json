@@ -58,7 +58,9 @@
       "id": "001",
       "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
       "kind": "architecture",
-      "refactor": "refactor-doc"
+      "refactor": "refactor-doc",
+      "entry": "01-content",
+      "next": "evaluator"
     },
     {
       "id": "002",
