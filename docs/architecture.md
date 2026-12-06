@@ -174,7 +174,7 @@ Strategies:
 
 - Each token lies in one of two tiers, and a layer uses semantic tokens alone: the name of a
   primitive token says what the value is, such as a step of a color scale, and the name of a
-  semantic token says what the value is for, as the semantic token stands for a primitive token.
+  semantic token says what the value is for, and each semantic token stands for a primitive token.
   [P1.3]\
   Intent: a change of a value changes one token, and the code reads by what each value is for.\
   Over: one tier, as a value that serves several purposes would then change for all of them at
