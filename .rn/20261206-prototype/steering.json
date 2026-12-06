@@ -59,9 +59,8 @@
       "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
       "kind": "architecture",
       "refactor": "refactor-doc",
-      "entry": "01-content",
-      "next": "weigh",
-      "evaluated": 1
+      "evaluated": 1,
+      "next": "generator"
     },
     {
       "id": "002",
@@ -93,7 +92,17 @@
     "The plugin is distributed only by import from its manifest in the Figma desktop app, as Figma's review rejects plugins that give AI access to files outside its official MCP server.",
     "Figma's official MCP server isn't the base: its read tools allow 20 calls a month on the free plan, and use_figma needs a paid plan.",
     "telldes's research is material once checked against the current Plugin API: tokens are color and number variables, font string variables, text styles, and effect styles; widths and themes go by name suffix, as the free plan has one mode a collection; components go once with every variant; what CSS can't draw goes as an image Figma renders. Its recommended token set serves only as an example of names.",
-    "The stack follows spot: Bun, Solid, and spot's checks."
+    "The stack follows spot: Bun, Solid, and spot's checks.",
+    "The plugin's build is committed inside the Claude Code plugin, as spot commits its page's build in dist/, with CI failing where the build differs from its source; the designer imports the manifest from where Claude Code installed Utsushi, with no build step of theirs. This replaces Issue #2's decision that Git ignores the build.",
+    "The architecture gives the frame of what Claude Code defines when it organizes a file: each category of token (colors; spacing, sizes, radii, stroke widths, opacity; font family, weight, size, line height, letter spacing, paragraph spacing; text styles; effect styles), the Figma variable scope and the W3C design token type of each, and the two tiers of raw values and named roles; the names themselves are the organizing guide's.",
+    "A read carries what building every width and theme takes: the frames of the same page at other widths, each variable's value in every mode or ending, and the widths and themes that the file keeps.",
+    "Every decision lies in a part that a test runs without Figma or Claude Code: the plugin main only captures, draws images, and applies changes, and which layers go as images and whether a change keeps the look are decided outside it.",
+    "What the architecture promises rests on code, not on a prompt Claude Code follows: the server enforces the order of the organizing steps and reverses a step whose frames differ, without waiting on Claude Code.",
+    "Faithfulness of the built code is checked by values, never by images: the HTML and CSS rendered in a headless browser gives each layer's box, color, and text values, which a check compares with the design read; this checks both the mapping and the code Claude Code fitted into the project.",
+    "A value that the file names keeps its name wherever it goes: a raw value that a paint style or another non-token style gave carries that style's name.",
+    "The plugin and the server check that they speak the same version of their protocol when they connect; the read tool names the file it reads, the plugin open in that file answers, and an ask that no plugin answers in time is refused with what the designer does next.",
+    "The evaluator's other findings of Round 1 are mended by the best practice: one decision a principle item, concepts defined without role names, each alt and opt branch tagged, Deployment with what is installed first and how the parts run during development, Directory structure with the shared protocol and every kind of test, strategies for Solid and for the operating systems, and no implementation name outside Directory structure.",
+    "The Unix socket between the mod and the server on Windows is unverified, and the architecture marks it as an assumption."
   ],
   "rn": "0.14.2"
 }
