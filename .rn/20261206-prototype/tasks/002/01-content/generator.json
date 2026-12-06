@@ -1,0 +1,16 @@
+{
+  "result": "made",
+  "files": [
+    ".claude-plugin/marketplace.json",
+    ".config/mise/config.toml",
+    "plugins/utsushi/.claude-plugin/plugin.json",
+    "plugins/utsushi/hooks/hooks.json",
+    "plugins/utsushi/hooks/register.ts",
+    "plugins/utsushi/server/index.ts",
+    "plugins/utsushi/skills/up/SKILL.md",
+    "figma/manifest.json",
+    "figma/src/main/index.ts",
+    "figma/src/ui/index.tsx",
+    "figma/src/ui/loader.html"
+  ]
+}
