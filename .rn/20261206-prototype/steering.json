@@ -109,7 +109,8 @@
     "Text: the design reader resolves an Auto line height into the number of pixels that Figma laid the text out with, and the mapping writes every line height as an explicit value; vertical trim maps to CSS text-box-trim where the browser supports it; the fidelity check compares a text's box and its line boxes within the same tolerance as other boxes.",
     "A value that a target can't write exactly, such as corner smoothing or a blend mode, goes as the nearest form the target writes where the look depends little on it, marked in the mapped code's result as approximated, and as an image that Figma draws where the look depends on it, such as a vector or a diamond gradient; the target mapping owns this choice per kind of value, and the fidelity check reports an approximated value apart from a difference.",
     "The element map comes from code, not from Claude Code: the mapped code marks each element with the layer it builds in a data attribute, the target guide keeps the marks, and the fidelity check names each layer whose mark it can't find in the built page as a difference; a mark stays harmless in the project, and a target may strip the marks at the project's build. This replaces the element map kept apart from the project's code.",
-    "Grid Auto Layout maps to CSS grid, with Figma's Auto track as 1fr, and a layer placed absolutely inside Auto Layout maps to absolute positioning inside its parent, with its constraints; the HTML and CSS target's mapping owns both rules."
+    "Grid Auto Layout maps to CSS grid, with Figma's Auto track as 1fr, and a layer placed absolutely inside Auto Layout maps to absolute positioning inside its parent, with its constraints; the HTML and CSS target's mapping owns both rules.",
+    "The user approved docs/architecture.md once its four gaps were mended, and asked to go on to the prototype without seeing it again."
   ],
   "rn": "0.14.2"
 }
