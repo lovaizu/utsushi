@@ -59,9 +59,8 @@
       "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
       "kind": "architecture",
       "refactor": "refactor-doc",
-      "evaluated": 2,
-      "next": "weigh",
-      "entry": "02-content"
+      "next": "fixer",
+      "evaluated": 2
     },
     {
       "id": "002",
@@ -103,7 +102,16 @@
     "A value that the file names keeps its name wherever it goes: a raw value that a paint style or another non-token style gave carries that style's name.",
     "The plugin and the server check that they speak the same version of their protocol when they connect; the read tool names the file it reads, the plugin open in that file answers, and an ask that no plugin answers in time is refused with what the designer does next.",
     "The evaluator's other findings of Round 1 are mended by the best practice: one decision a principle item, concepts defined without role names, each alt and opt branch tagged, Deployment with what is installed first and how the parts run during development, Directory structure with the shared protocol and every kind of test, strategies for Solid and for the operating systems, and no implementation name outside Directory structure.",
-    "The Unix socket between the mod and the server on Windows is unverified, and the architecture marks it as an assumption."
+    "The Unix socket between the mod and the server on Windows is unverified, and the architecture marks it as an assumption.",
+    "At each start, the mod copies the plugin's build from where Claude Code installed Utsushi to one place that no update moves, so the designer imports the manifest once; the user agreed to this, after figma-console-mcp's stable path.",
+    "Round 2's findings are all mended: each term a principle uses is one Concept model or Components defines; the concept figure shows what a read holds and links the element map to layers, and no concept lists fields; the fidelity check owns the tolerance of each kind of value, the same for every target; a sequence shows the plugin opened with no server reachable, which tells the designer to run /utsushi:up; the server stops with the session that started it, a second session's start is refused while the first holds the port, naming that, and each part's log lies in one stated place; P3.4 agrees with the strategy on where an ending lies; and Deployment names where the headless browser comes from.",
+    "Security testing checks that Utsushi sends the file's values nowhere but the designer's own Claude Code session; Claude Code sending them to its model is outside Utsushi.",
+    "Asking the designer rests on code: the design reader lists, in the read, each value that the code needs and the file lacks, such as where a width starts, and a test checks that list.",
+    "The design reader takes a variable's category from the fields it is bound to, with its scopes only as a hint, so a file not yet organized, whose variables have every scope, reads the same; a raw-tier token takes the category of the named roles that stand for it.",
+    "The built page that a target measure measures is the address where the project serves it, which Claude Code gives; the measure sets each width by the viewport and each theme the way the same target's mapping writes themes.",
+    "The architecture names no implementation outside Directory structure: it gives spot's pattern in its own words and states Solid only there; each decision has its reason, such as why the plugin UI carries asks to the plugin main (only the UI can open a connection, and only the main reaches the file) and why CI runs on Linux.",
+    "Installation testing relies on steps that README.md and docs/guide.md give in later work.",
+    "Task 001 had its two evaluated Rounds; a fixer mends what Round 2 left, as the decisions above give it."
   ],
   "rn": "0.14.2"
 }
