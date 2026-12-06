@@ -83,6 +83,12 @@
   <path class="line" d="M760,920 L792,920"/>
   <path class="head" d="M760.0,920.0 L769.0,925.0 L778.0,920.0 L769.0,915.0 Z"/>
   <path class="line" d="M1080,920 L1120,920" marker-end="url(#arrow)"/>
+  <path class="line" d="M530,300 L530,180 L1250,180 L1250,116"/>
+  <path class="line" d="M1250,180 L1250,300"/>
+  <path class="head" d="M530.0,300.0 L525.0,291.0 L530.0,282.0 L535.0,291.0 Z"/>
+  <path class="line" d="M500,356 L500,540"/>
+  <path class="head" d="M500.0,356.0 L495.0,365.0 L500.0,374.0 L505.0,365.0 Z"/>
+  <path class="line" d="M1420,568 L1380,568 L1380,480 L865,480 L865,356" marker-end="url(#arrow)"/>
   <rect class="box" x="60" y="60" width="200" height="56" rx="0"/>
   <text class="name mid" x="160.0" y="93.0" text-anchor="middle">Key</text>
   <rect class="box" x="400" y="60" width="200" height="56" rx="0"/>
@@ -195,6 +201,16 @@
   <text class="label small halo start" x="717.0" y="522.3" text-anchor="start">changes</text>
   <text class="label small halo start" x="595.9" y="771.7" text-anchor="start">0..*</text>
   <text class="label small halo start" x="784.3" y="380.1" text-anchor="start">1..*</text>
+  <text class="label small halo mid" x="760" y="174" text-anchor="middle">holds</text>
+  <text class="label small halo start" x="538" y="288" text-anchor="start">0..*</text>
+  <text class="label small halo start" x="1258" y="134" text-anchor="start">0..*</text>
+  <text class="label small halo start" x="1258" y="292" text-anchor="start">0..*</text>
+  <text class="label small halo end" x="490" y="452" text-anchor="end">holds</text>
+  <text class="label small halo start" x="508" y="380" text-anchor="start">0..*</text>
+  <text class="label small halo start" x="508" y="530" text-anchor="start">0..*</text>
+  <text class="label small halo mid" x="1220" y="474" text-anchor="middle">finds in the code</text>
+  <text class="label small halo start" x="873" y="378" text-anchor="start">1..*</text>
+  <text class="label small halo mid" x="1400" y="560" text-anchor="middle">0..*</text>
   <text class="frame-name start" x="40" y="920" text-anchor="start">Legend</text>
   <text class="label small start" x="110" y="925" text-anchor="start">a number at a line's end: how many of the concept at that end the other joins</text>
   <text class="label small start" x="802" y="925" text-anchor="start">at the whole, which holds its parts</text>

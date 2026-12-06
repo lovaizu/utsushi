@@ -25,34 +25,38 @@ against a look it guesses.
 
 - P1: the file's facts, never a guess
   - P1.1: Claude Code gets each value that Figma holds for the layers it reads.
-  - P1.2: a look that no value carries reaches Claude Code as a picture that Figma draws.
+  - P1.2: a look that no value carries reaches Claude Code as an image that Figma draws.
   - P1.3: each value that the file names by a variable or a style keeps that name wherever it
     goes.
   - P1.4: what Utsushi can't read reaches Claude Code marked as unread, with the layer it belongs
     to.
-  - P1.5: a part that the file defines once reaches Claude Code once, with every variant.
-  - P1.6: each use of such a part says which part and which variant it uses, and what it changes.
-  - P1.7: a read of a frame carries all that building it at every width and in every theme takes.
-  - P1.8: Claude Code asks the designer for each fact that it needs and the file doesn't hold,
-    such as which frames show one page at other widths.
+  - P1.5: a component reaches Claude Code once, with every variant.
+  - P1.6: each use of a component says which component and which variant it uses, and what it
+    changes.
+  - P1.7: a design read of a frame carries all that building it at every width and in every theme
+    takes.
+  - P1.8: a design read lists each fact that the code needs and the file doesn't hold, such as
+    where a width starts, and Claude Code asks the designer for each.
   - P1.9: the file keeps each such answer, so that the designer gives it once.
 - P2: built as drawn
-  - P2.1: the same values give the same code on every run.
+  - P2.1: the same design read gives the same mapped code on every run.
   - P2.2: Claude Code decides only what the values leave open, such as what a layer is for and
     where its code goes in the project.
-  - P2.3: each check of the built code compares the values that it shows with the values of the
-    design, never with a picture.
-  - P2.4: the designer sees, with each build, whether it was checked and which values differ.
+  - P2.3: each check of the built code compares the values that it shows with the design read,
+    never with an image.
+  - P2.4: the designer sees, with each build, whether it was checked and each difference.
 - P3: the designer's own tools, on the free plan
   - P3.1: all of Utsushi works on Figma's free plan, with nothing that a paid plan brings.
   - P3.2: the designer talks from inside Figma with the Claude Code session they started, and
     reads each reply there.
   - P3.3: the designer's messages reach the session one at a time, each in a turn of its own.
-  - P3.4: the end of the name of a frame or a variable gives its width or its theme, as the free
-    plan gives a collection one mode.
-  - P3.5: where a collection has more than one mode, each mode's name gives its width or its
-    theme.
+  - P3.4: the ending of the name of a frame, or of a variable or its collection, gives its mode, a
+    width or a theme, as the free plan gives a collection one mode of Figma's.
+  - P3.5: where a collection has more than one mode of Figma's, each such mode's name gives its
+    width or its theme.
   - P3.6: the designer gets the Figma plugin with Utsushi itself, with nothing to build.
+  - P3.7: the designer imports the Figma plugin once, and each update of Utsushi reaches it with
+    no import again.
 - P4: the design stays with the designer
   - P4.1: the file's values go from Figma to the designer's own Claude Code session through their
     own computer alone.
@@ -61,25 +65,25 @@ against a look it guesses.
   - P4.3: Claude Code reads and changes only the file that it names.
 - P5: the look kept
   - P5.1: a change to the file keeps every value that the look rests on.
-  - P5.2: pictures that Figma draws of each frame before and after a step show whether the look
+  - P5.2: images that Figma draws of each frame before and after a step show whether the look
     stayed.
-  - P5.3: a step whose pictures differ comes undone before the next step.
+  - P5.3: a step whose images differ comes undone before the next step.
   - P5.4: Claude Code organizes the file into variables first, then styles, then components.
   - P5.5: the designer takes back each step with Figma's own undo.
   - P5.6: the designer builds layout with Auto Layout, and nothing else for Claude Code.
-- P6: one reading for every kind of code
-  - P6.1: what Utsushi reads of a design is the same whatever kind of code it's built in.
-  - P6.2: each kind of code brings its own rules for turning the reading into code, its own way to
-    read back the values that the built code shows, and its own guide for Claude Code.
-  - P6.3: adding a kind of code changes nothing that reads Figma or serves another kind.
+- P6: one design read for every target
+  - P6.1: the design read of a design is the same whatever target it's built in.
+  - P6.2: each target brings its own mapping of the design read into code, its own measure of the
+    values that the built code shows, and its own guide for Claude Code.
+  - P6.3: adding a target changes nothing that reads Figma or serves another target.
 - P7: rules kept by code
   - P7.1: each rule that must hold on every run lies in code that a test runs without Figma or
     Claude Code.
   - P7.2: a guide for Claude Code holds only what needs Claude Code's judgment, such as names.
   - P7.3: what the designer installs holds only what runs.
 - P8: working across updates and stops
-  - P8.1: the parts that meet tell each other which version of their exchange they speak, and
-    refuse another.
+  - P8.1: the plugin and the server tell each other which version of their protocol they speak,
+    and refuse another.
   - P8.2: an ask that goes unanswered or can't be met ends with what the designer or Claude Code
     does next.
 
@@ -90,52 +94,49 @@ against a look it guesses.
 - Key\
   Proves that a request comes from the one copy of Utsushi in Figma that was linked once.
 - Message\
-  Carries a request of the conversation or its reply. Each names the file and the layers selected
-  when it was sent, so that the reply answers about the part pointed at.
+  Carries a request of the conversation, which Claude Code takes in a turn of its own, or the reply
+  that ends that turn, so that the conversation runs inside Figma and answers about the layers
+  pointed at.
 - File\
   Tells which Figma file a message, a read, or a change is about, so that each goes to that file
   alone.
 - Mode\
-  Holds a width or a theme of the file, with the ending of names that marks it, and for a width
-  where it starts, so that every read builds the same widths and themes.
+  Stands for a width or a theme of the design, so that every design read and every target builds
+  the same widths and themes.
 - Capture\
   Holds Figma's values of the layers read and of all that they use, in Figma's own shape, so that
   a change of Figma's Plugin API stays apart from the form of a read.
 - Design read\
-  Holds the layers read in a form that no kind of code depends on, so that every target builds
-  from the same facts.
+  Holds what building the layers read takes, in a form that no target depends on, so that every
+  target builds from the same facts.
 - Layer\
-  Places each value where the design shows it: one layer with its values and the layers inside
-  it, such as a frame, a text, or a use of a component.
+  Places each value where the design shows it, such as in a frame, a text, or a use of a
+  component.
 - Component\
-  Lets a part that the file defines once be built once, with every variant, states that no page
-  shows among them.
+  Lets a part that the file defines once be built once, with every variant, among them states that
+  no page shows.
 - Token\
-  Names a value for reuse, with its value in each mode or the token it stands for, so that the
-  code changes the value in one place.
+  Names a value for reuse, so that the code changes the value in one place.
 - Raw value\
-  Keeps a value that no token names, in Figma's own terms, with the name of the style or variable
-  that gave it where one did, so that nothing of the look is lost.
+  Keeps a value that no token names as Figma gives it, so that nothing of the look is lost.
 - Unread value\
-  Marks a value that couldn't be read, with its kind, so that nothing stands in its place unseen.
+  Marks where a value couldn't be read, so that nothing stands in its place unseen.
 - Image\
   Keeps a look that no value carries, or a frame as Figma draws it before and after a step, so that
   it's built or compared as Figma drew it.
 - Target\
-  Names a kind of code that designs are built in, with its rules, its way of reading back, and its
-  guide. HTML and CSS is the first target.
+  Stands for a kind of code that designs are built in, so that each kind brings its own way into
+  code and back. HTML and CSS is the first target.
 - Mapped code\
   Holds the target's code for a design read, made by rules that give one result for each value, as
   the start of the project's code.
 - Element map\
-  Ties each layer to the element of the project's code that builds it, with the page that shows
-  them, so that the built values are read back layer by layer.
+  Finds each layer in the project's code, so that the built values are read back layer by layer.
 - Measurement\
-  Holds the values that the built page shows for each layer, in the design read's terms, so that
-  one comparison serves every target.
+  Holds what the built page shows of each layer, in the design read's terms, so that one
+  comparison serves every target.
 - Difference\
-  Names a value of a layer that the built page shows otherwise than the design, with both values,
-  so that the code is mended where it differs.
+  Shows where the built page departs from the design, so that the code is mended there.
 - Change\
   Holds one organizing change to the file, such as a layer's color tied to a variable of the same
   value.
@@ -149,8 +150,8 @@ Strategies:
   Figma variable scopes and its type in the
   [Design Tokens Format Module](https://www.designtokens.org/) of the W3C Design Tokens Community
   Group. [P1.3]\
-  Intent: every target writes each named value by one kind, and Claude Code ties each value of a
-  layer to a token of the category that its scope allows.\
+  Intent: every target writes each named value by one kind, and Claude Code gives each token it
+  defines the scopes of its category, so that Figma offers it only where it fits.\
   Over: paint styles as tokens, as a paint style can stack several paints, where a color variable
   gives one color one name.
 
@@ -179,6 +180,13 @@ Strategies:
   once.
 - A token of the raw-value tier takes no scope. [P1.3]\
   Intent: where a value is picked in Figma later, Figma offers only the named roles.
+- The design reader takes a variable's category from the fields of the layers that it's bound to,
+  with its scopes only as a hint, and a token of the raw-value tier takes the category of the
+  named roles that stand for it. [P1.3]\
+  Intent: a file not yet organized, whose variables have every scope, reads the same as one that
+  Claude Code organized.\
+  Over: the category taken from the scopes alone, as Figma gives a new variable every scope, and a
+  raw-value token has none.
 - The frame fixes each category, its scopes, its type, and the two tiers, and leaves the names of
   the tokens to Claude Code's judgment of each file. [P7.2]\
   Intent: the names, which take judgment of each file, change with no change to the code.
@@ -190,7 +198,7 @@ Strategies:
 - A token that stands for another goes as a reference to that token. [P1.3]\
   Intent: the code keeps the file's tiers of names.
 - A token takes its value for each mode from the ending of the name of its collection or of
-  itself, and a frame takes its width from the ending of its name. [P3.4]\
+  its own name, and a frame takes its width from the ending of its name. [P3.4]\
   Intent: one token and one page carry every width and theme on the free plan, so that a change to
   one width or theme reaches the code in one place.\
   Over: sections around the frames of one page, as sections would then no longer arrange the
@@ -216,6 +224,12 @@ Strategies:
   Intent: what Claude Code can't build from values still looks as the designer drew it.
 - A read holds each unread value with its layer and the kind of value it is. [P1.4]\
   Intent: Claude Code tells the designer what it lacks, instead of filling it in.
+- The design reader lists in the read each fact that the code needs and the file doesn't hold,
+  such as where a width starts, or which frames show one page at other widths, and a unit test of
+  the design reader checks that list. [P1.8]\
+  Intent: whether Claude Code asks the designer rests on code that a test runs.\
+  Over: the guides leading Claude Code to notice what the file lacks, as a guide can't make it do
+  so on every run.
 - A read keeps Figma's own name and unit for each value. [P6.1]\
   Intent: each value traces back to Figma, and each target converts it by its own rules.
 - The form of a read changes only by adding. [P8.1]\
@@ -254,9 +268,11 @@ Strategies:
   Turns a design read into its target's code by rules that give one result for each value, and
   names each layer whose look the target can't write.
 - Target measure (script, one a target)\
-  Reads back from the built code the values that each layer shows, in the design read's terms.
+  Reads back from the page that the project serves the values that each layer shows, in the design
+  read's terms.
 - Fidelity check (script)\
-  Finds each value that the built code shows otherwise than the design.
+  Answers for how faithful the built code must be: finds each value that it shows otherwise than
+  the design.
 - Target guide (prompt, one a target)\
   Leads Claude Code to fit the mapped code into the project, deciding only what the values leave
   open.
@@ -271,9 +287,9 @@ Strategies:
 
 Strategies:
 
-- Utsushi takes the shape of spot in lovaizu/ccpm, with its parts reused where they fit: a mod in
-  the session, a server on Bun that the mod starts, and a page that connects to the server. [S1,
-  P3.1]\
+- A mod inside the session starts a server beside it, and a page outside the session connects to
+  that server, which carries words and asks between the two. Utsushi takes this pattern from spot
+  in lovaizu/ccpm, and reuses spot's parts where they fit. [S1, P3.1]\
   Intent: the session and the plugin meet, though a mod can't listen for a connection, and the
   plugin, inside Figma, can't start the server or the mod.\
   Over: the Model Context Protocol (MCP) server of Figma, as its read tools allow a file on the
@@ -298,8 +314,8 @@ Strategies:
   other code on another run, and no test would see a rule broken.
 - A value that a target can't write, such as a gradient that CSS has no form for, goes as an image
   that Figma draws of its layer, at the mapping's ask. [P1.2]\
-  Intent: the form keeps every value whatever a target can write, and each target asks for a
-  picture only of what it can't.
+  Intent: the form keeps every value whatever a target can write, and each target asks for an
+  image only of what it can't.
 - A target is a mapping, a measure, and a guide of the same name, and the server finds each by
   that name. [P6.3]\
   Intent: a new target adds its own three parts, and changes no other part.
@@ -329,12 +345,13 @@ Strategies:
   Intent: the sameness of the look rests on Figma's own drawing, which gives the same frame the same
   pixels on every run.\
   Over: a tolerance, as it would let a small change of the look pass.
-- The fidelity check counts a value the same where it's equal within the rounding of the target's
-  units, such as half a pixel for a box in CSS, and names each other value with both its values.
-  [P2.3]\
-  Intent: the check finds every value that the built code changed, and only those.\
-  Over: comparing a screenshot of the built page with an image from Figma, as it can't show which
-  value is off.
+- The fidelity check holds one tolerance for each kind of value, such as half a pixel for a box,
+  the same for every target, and names each value outside it with both its values. [P2.3, P6.1]\
+  Intent: the check finds every value that the built code changed, and only those, and every target
+  is held to the same faithfulness.\
+  Over: a tolerance that each target sets by the rounding of its own units, as a target could then
+  loosen its own check. Over comparing a screenshot of the built page with an image from Figma, as
+  it can't show which value is off.
 - The server adds to the reply of each turn that built code the last check's differences, or that
   no check ran since the code was built. [P2.4]\
   Intent: the designer knows how far to trust each build, whatever the reply says.
@@ -352,24 +369,34 @@ Strategies:
   is open there. [P4.3]\
   Intent: with the plugin open in several files, each read and each change reaches the file that
   Claude Code meant.
-- The plugin and the server each say at connection which version of their exchange they speak,
-  and the server refuses another, naming both. [P8.1]\
-  Intent: a plugin imported before an update of Utsushi tells the designer to import it again,
+- The plugin and the server share one protocol, which gives the form of each message and each ask
+  that they send each other. At each connection, each says which version of the protocol it
+  speaks, and the server refuses another version, naming both. [P8.1]\
+  Intent: a plugin opened before an update of Utsushi tells the designer to open it again,
   instead of failing in the middle of a read.\
   Over: a server that speaks every earlier version, as each version would then stay in the server
   and its tests.
 - The server refuses an ask that the plugin doesn't answer in time, and each refusal names what
   failed and what the designer or Claude Code does next. [P8.2]\
   Intent: no tool call waits forever, and the designer learns from the reply what to do.
+- The plugin UI carries each ask of the server to the plugin main, and the answer back. [S1]\
+  Intent: the plugin reaches both the server and the file, as in Figma only the plugin UI can open
+  a network connection, and only the plugin main reaches the file.
 - The mod reaches the server over a Unix socket that only the designer's user can open, as spot's
   mod does. [P4.1]\
   Intent: the side that puts prompts into the session stays off the network.
+- The mod stops the server when the session that started it ends. [P3.2]\
+  Intent: the plugin talks only with a session that the designer has open, and no server outlives
+  the session that would take its messages.
+- The server refuses a start from a second session while the first session's server holds the
+  port, and names that another session's server holds it. [P3.2, P8.2]\
+  Intent: the designer's words reach the one session that they started Utsushi in, and the
+  designer learns which session to end or to use.\
+  Over: one server shared by several sessions, as a message would then reach a session that the
+  designer didn't mean.
 - The server runs on Bun. [S1]\
   Intent: spot's server, its checks, and its tests serve again, and the server runs from its
   source, with no build.
-- The plugin UI is built with Solid, in the layers of spot's page. [P3.2]\
-  Intent: spot's elements for a conversation, and their tests, serve again.\
-  Over: a page built with React, as spot's elements and their tests would then be written again.
 
 ### Sequences
 
@@ -480,7 +507,7 @@ sequenceDiagram
   CC->>OG: follows the guide [P7.2]
   CC->>MD: calls the read tool for each frame of the page, which reads as in S1 (File, Layer) [P1.1]
   MD-->>CC: the reads (Design read) [P1.1]
-  opt the file can't tell which frames show one page at other widths [P1.8]
+  opt the reads list a fact that the file doesn't hold, such as which frames show one page at other widths [P1.8]
     CC->>MD: ends the turn with the question, which reaches the designer as in S1 (Message) [P1.8]
     D->>PU: answers, which reaches the session as in S1 (Message) [P1.8]
   end
@@ -581,7 +608,7 @@ sequenceDiagram
     SV-->>MD: the code and the read (Mapped code, Design read) [P2.1]
   end
   MD-->>CC: the code and the read, or the refusal (Mapped code, Design read) [P2.1]
-  opt the code needs a fact that the file doesn't hold, such as where a width starts [P1.8]
+  opt the read lists a fact that the file doesn't hold, such as where a width starts [P1.8]
     CC->>MD: ends the turn with the question, which reaches the designer as in S1 (Message) [P1.8]
     D->>PU: answers, which reaches the session as in S1 (Message) [P1.8]
     CC->>MD: calls the mode tool with the answer (File, Mode) [P1.9]
@@ -595,11 +622,11 @@ sequenceDiagram
   end
   Note over CC: fits the code into the project's files, names, and elements, copies each image it uses into the project, and notes which element builds each layer [P2.2]
   loop until the check finds no difference, or Claude Code names each difference left [P2.3]
-    CC->>MD: calls the check tool with the built page and which element builds each layer (Target, Element map) [P2.3]
+    CC->>MD: calls the check tool with the address where the project serves the built page, and which element builds each layer (Target, Element map) [P2.3]
     MD->>SV: asks the check (Target, Element map) [P2.3]
     Note over SV: keeps the element map in the work folder [P2.3]
     SV->>TE: has it measure the built page at the read's widths and themes (Element map, Design read) [P1.7]
-    TE->>HB: has it render the page at each width and in each theme (Element map) [P1.7]
+    TE->>HB: has it open the address with each width as its viewport, and each theme applied as the target's mapping writes themes (Element map) [P1.7]
     HB-->>TE: each element's box, colors, and text values [P2.3]
     alt the element map lacks an element for a layer of the read [P2.3]
       TE-->>SV: refuses, naming the layers without an element (Layer) [P2.3]
@@ -630,6 +657,11 @@ Strategies:
   that it checks the mapping and the code that Claude Code fitted into the project at once.
   [P2.3]\
   Intent: a fault of a rule and a fault of the fitting both show as a value that differs.
+- The target measure opens the address where the project serves the built page, which Claude Code
+  gives, sets each width by the browser's viewport, and applies each theme as the same target's
+  mapping writes themes. [P1.7, P2.3]\
+  Intent: however the project builds and serves its code, the check measures the page that it
+  serves in every width and theme that the read holds.
 - The work folder lies at the top of the project's repository and tells Git itself to ignore all
   that it holds. [P4.1]\
   Intent: the designer's repository changes nowhere but where the code goes.\
@@ -649,25 +681,34 @@ sequenceDiagram
   participant SV as Server
   participant PU as Plugin UI
   participant PM as Plugin main
+  opt the designer opens the plugin before /utsushi:up, or after the session that started the server ended [P8.2]
+    D->>PU: opens the plugin in Figma [S4]
+    PU-xSV: connects, and no server answers (Key, File) [P8.2]
+    PU->>D: tells the designer to run /utsushi:up in Claude Code in their project, and then to open the plugin again [P8.2]
+  end
   D->>CC: types /utsushi:up in their project [S4]
   CC->>UP: follows the skill [S4]
   CC->>MD: calls the start tool [S4]
+  Note over MD: copies the plugin's build from where Claude Code installed Utsushi to Utsushi's data folder [P3.7]
   MD->>SV: starts it, with the key from Utsushi's data folder, made at the first start, and the session's folder (Key) [P4.2]
   Note over SV: places the work folder at the top of the project's repository [P4.1]
-  alt another program uses the port that the plugin's manifest names [S4]
+  alt the server of another session holds the port that the plugin's manifest names [P3.2]
+    SV-->>MD: refuses, naming that another session's server holds the port [P8.2]
+    MD-->>CC: the refusal, which asks the designer to end that session, or to talk from it [P8.2]
+  else another program uses the port [S4]
     SV-->>MD: fails, naming the port [P8.2]
     MD-->>CC: the failure, which asks the designer to free the port [P8.2]
   else the port is free [S4]
     SV-->>MD: ready [S4]
-    MD-->>CC: the key, and where Claude Code installed the plugin's manifest (Key) [P3.6]
-    CC->>D: tells the key, and to open the plugin, imported from there the first time (Key) [P3.6]
+    MD-->>CC: the key, and where the plugin's manifest lies in Utsushi's data folder (Key) [P3.7]
+    CC->>D: tells the key, and to open the plugin, imported from there the first time (Key) [P3.7]
     D->>PU: opens the plugin in Figma [S4]
     PU->>PM: asks the key it keeps and the file it's open in (Key, File) [P4.2]
     PM-->>PU: the key, where it keeps one, and the file (Key, File) [P4.2]
-    PU->>SV: connects with the key, the file, and its version of the exchange (Key, File) [P8.1]
+    PU->>SV: connects with the key, the file, and its version of the protocol (Key, File) [P8.1]
     alt the version isn't the server's [P8.1]
       SV-->>PU: refuses, naming both versions [P8.1]
-      PU->>D: asks for the manifest to be imported again from where /utsushi:up said [P8.1]
+      PU->>D: asks the designer to open the plugin again, from the manifest that /utsushi:up named [P8.1]
     else the plugin keeps no key, or not the mod's [P4.2]
       SV-->>PU: refuses [P4.2]
       PU->>D: asks for the key [P4.2]
@@ -687,9 +728,17 @@ Strategies:
   Over: a listing in Figma Community, as Figma's review rejects a plugin that gives AI access to
   files outside Figma's own MCP server. Over a private plugin too, as it needs the Organization
   plan.
-- The designer imports the manifest from where Claude Code installed Utsushi, which `/utsushi:up`
-  names. [P3.6]\
-  Intent: the plugin that the designer runs is always the one built with the server it meets.
+- At each start, the mod copies the plugin's build from where Claude Code installed Utsushi to one
+  place in Utsushi's data folder that no update moves, and the designer imports the manifest from
+  there, which `/utsushi:up` names. [P3.7]\
+  Intent: the designer imports the plugin once, and each start brings the plugin built with the
+  server it meets.\
+  Over: the import from where Claude Code installed Utsushi, as that folder's path holds Utsushi's
+  version, so that each update would ask the designer to import the manifest again.
+- The plugin tells the designer to run `/utsushi:up` where no server answers at its address.
+  [P8.2]\
+  Intent: the designer learns the one step that starts Utsushi, whether they opened the plugin
+  first or the session that started the server ended.
 - The server listens on the loopback address, on the one port that the plugin's manifest names.
   [P4.1]\
   Intent: only the designer's computer reaches the server, and the plugin reaches it with no
@@ -749,7 +798,7 @@ Strategies:
 
 - The designer first installs Claude Code, Bun, and the Figma desktop app, then installs Utsushi
   in Claude Code from this repository's marketplace, and imports the plugin's manifest in the
-  Figma desktop app once. [P3.6]\
+  Figma desktop app once, from Utsushi's data folder, after the first `/utsushi:up`. [P3.6, P3.7]\
   Intent: the designer sets Utsushi up with the tools they already use, and builds nothing.
 - The Figma plugin's build lies inside what Claude Code installs, and CI fails where the build
   differs from its source. [P3.6]\
@@ -763,11 +812,20 @@ Strategies:
   a plugin from its manifest.\
   Assumption: the mod's Unix socket works on Windows, which no run has checked yet.
 - The check renders the built page in a headless browser that Utsushi fetches into its data
-  folder at its first use. [P2.3]\
+  folder at its first use, from Google's Chrome for Testing downloads, at the version that Utsushi
+  pins. [P2.3]\
   Intent: each check reads the values that the same browser gives, with nothing that the designer
   installs for it.\
   Over: the designer's own browser, as its kind and version differ from one designer to the next,
   and so would the values that a check reads.
+- The mod and the server write their logs in Utsushi's data folder, and the plugin writes its log
+  to the console of the Figma desktop app. [P8.2]\
+  Intent: the designer or the maintainer who meets a fault finds what each part did in one known
+  place, even where the plugin reaches no server.
+- CI runs every check on Linux, and the unit tests again on macOS and Windows. [P7.1, P3.1]\
+  Intent: every check runs beside the repository's other checks on a system without Figma, as
+  every decision lies in a part that a test runs without Figma or Claude Code, and the runs on
+  macOS and Windows find each fault that only those systems show before a release.
 - During the work, the maintainer has Claude Code load Utsushi from the worktree in place of the
   marketplace's copy, builds the Figma plugin into it, and imports that manifest in the Figma
   desktop app. [S5]\
@@ -782,7 +840,7 @@ Strategies:
 plugins/utsushi/                 what Claude Code installs for the designer, as it stands
 ├── .claude-plugin/plugin.json
 ├── hooks/                       the mod
-├── protocol/                    the exchange that the mod, the server, and the plugin share, with its version
+├── protocol/                    the protocol that the mod, the server, and the plugin share, with its version
 ├── server/                      the server on Bun
 │   ├── design/                  the design reader
 │   ├── organize/                the organizer
@@ -797,7 +855,7 @@ plugins/utsushi/                 what Claude Code installs for the designer, as 
 figma/                           the source of the Figma plugin
 ├── manifest.json
 ├── src/main/                    the plugin main
-└── src/ui/                      the plugin UI
+└── src/ui/                      the plugin UI, built with Solid
 tests/                           every test, apart from what Claude Code installs
 ├── unit/<part>/                 the unit tests of each part, such as server/ or figma/
 ├── security/                    the security tests of the server
@@ -810,8 +868,8 @@ docs/                            the documents for the designers and the maintai
 Strategies:
 
 - One repository holds the Claude Code plugin and the source of the Figma plugin, and both build
-  from the one module of their exchange. [P8.1]\
-  Intent: the exchange changes in one place, and both sides of a release speak the same version.\
+  from the one module of their protocol. [P8.1]\
+  Intent: the protocol changes in one place, and both sides of a release speak the same version.\
   Over: a repository for the Figma plugin, as the versions of two repositories could drift apart.
 - The source of the Figma plugin lies apart from its build, which lies inside what Claude Code
   installs. [P3.6, P7.3]\
@@ -822,6 +880,9 @@ Strategies:
 - Each target's mapping and measure share one folder by the target's name, and its guide takes
   the same name. [P6.3]\
   Intent: a new target adds its folders, and changes no other.
+- The plugin UI is built with Solid, in the layers of spot's page. [P3.2]\
+  Intent: spot's elements for a conversation, and their tests, serve again.\
+  Over: a page built with React, as spot's elements and their tests would then be written again.
 
 ## Test strategy
 
@@ -833,9 +894,9 @@ Strategies:
 | Unit testing | Parts | Quality | During the work | Every case passes. |
 | Code coverage | Parts | Quality | During the work | 100% statement (C0) and branch (C1) coverage. |
 | Data compatibility testing | Parts | Quality | During the work | The product reads, without loss, the widths and themes that each earlier version kept in a Figma file. |
-| Security testing | Architecture | Quality | During the work | Each request without the key, or naming a host or a port other than the server's own, is refused, and no value of the file goes to an address other than the designer's own computer. |
+| Security testing | Architecture | Quality | During the work | The server refuses each request without the key, or naming a host or a port other than its own, and Utsushi sends the file's values nowhere but the designer's own Claude Code session. What Claude Code sends its model lies outside Utsushi and this check. |
 | Contract testing | Architecture | Quality | Apart from the work | For each recorded step, Claude Code's mod engine, Figma's Plugin API, and the headless browser give the same result as their doubles. |
-| Scenario testing | Product | Quality | At stages | The user's E2E run in the Figma desktop app, with the plugin imported from where Claude Code installed Utsushi, reaches its result with no stop that a fault caused, and the page built shows each value of the design read. |
-| Installation testing | Product | Quality | At stages | The documented steps install, update, and uninstall Utsushi in Claude Code, and import the plugin in the Figma desktop app, on a fresh system. |
+| Scenario testing | Product | Quality | At stages | The user's E2E run in the Figma desktop app, with the plugin imported from where `/utsushi:up` names, reaches its result with no stop that a fault caused, and the page built shows each value of the design read. |
+| Installation testing | Product | Quality | At stages | The documented steps install, update, and uninstall Utsushi in Claude Code, and import the plugin in the Figma desktop app once, after which an update of Utsushi reaches the plugin with no import again, on a fresh system. |
 | Configuration testing | Product | Quality | At stages | Every unit test and the user's E2E run pass on macOS and on Windows. |
 | Conformance and compliance testing | Product | Quality | During the work | Claude Code's validation of the plugin and the marketplace finds 0 faults. |

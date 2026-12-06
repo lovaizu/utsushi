@@ -1,0 +1,8 @@
+{
+  "result": "made",
+  "files": [
+    "docs/architecture.md",
+    "docs/images/concept-model.svg",
+    "docs/images/deployment.svg"
+  ]
+}

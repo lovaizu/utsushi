@@ -59,7 +59,9 @@
   <path class="line" d="M590,190 L590,256" marker-end="url(#arrow)"/>
   <path class="line" d="M460,190 L460,225 L400,225 L400,510 L364,510" marker-end="url(#arrow)"/>
   <path class="line" d="M720,190 L720,225 L780,225 L780,510 L744,510" marker-end="url(#arrow)"/>
-  <path class="line" d="M950,190 L950,256" marker-end="url(#arrow)"/>
+  <path class="line" d="M1060,190 L1060,240 L1100,240 L1100,590 L744,590" marker-end="url(#arrow)"/>
+  <path class="line" d="M900,370 L900,560 L744,560" marker-end="url(#arrow)"/>
+  <path class="line" d="M590,610 L590,640 L1460,640 L1460,584" marker-end="url(#arrow)"/>
   <path class="line" d="M100,190 L100,446" marker-end="url(#arrow)"/>
   <path class="line" d="M1080,110 L1156,110" marker-end="url(#arrow)"/>
   <path class="line" d="M330,70 L330,56 L1560,56 L1560,270 L1424,270" marker-end="url(#arrow)"/>
@@ -82,9 +84,10 @@
   <text class="kind mid" x="950.0" y="114" text-anchor="middle">[Figma]</text>
   <text class="label small mid" x="950.0" y="131" text-anchor="middle">Plugin UI, plugin main</text>
   <text class="data mid" x="950.0" y="148" text-anchor="middle">the plugin's storage: Key</text>
+  <text class="data mid" x="950.0" y="165" text-anchor="middle">the console: the plugin's log</text>
   <rect class="unit" x="440" y="260" width="300" height="90" rx="6"/>
   <text class="name mid" x="590.0" y="286" text-anchor="middle">Headless browser</text>
-  <text class="kind mid" x="590.0" y="304" text-anchor="middle">[fetched at its first use]</text>
+  <text class="kind mid" x="590.0" y="304" text-anchor="middle">[Chrome for Testing, fetched at first use]</text>
   <text class="label small mid" x="590.0" y="321" text-anchor="middle">renders the built page</text>
   <rect class="unit" x="820" y="260" width="260" height="110" rx="6"/>
   <text class="name mid" x="950.0" y="286" text-anchor="middle">Utsushi's install folder</text>
@@ -97,12 +100,14 @@
   <text class="data mid" x="210.0" y="511" text-anchor="middle">Work folder: Design read, Image,</text>
   <text class="data mid" x="210.0" y="528" text-anchor="middle">Mapped code, Element map</text>
   <text class="data mid" x="210.0" y="545" text-anchor="middle">the project's code</text>
-  <rect class="unit" x="440" y="450" width="300" height="130" rx="6"/>
+  <rect class="unit" x="440" y="450" width="300" height="160" rx="6"/>
   <text class="name mid" x="590.0" y="476" text-anchor="middle">Utsushi's data folder</text>
   <text class="kind mid" x="590.0" y="494" text-anchor="middle">[one for each user]</text>
   <text class="data mid" x="590.0" y="511" text-anchor="middle">Key</text>
   <text class="data mid" x="590.0" y="528" text-anchor="middle">the mod's socket</text>
   <text class="data mid" x="590.0" y="545" text-anchor="middle">the headless browser</text>
+  <text class="data mid" x="590.0" y="562" text-anchor="middle">the Figma plugin's build and manifest</text>
+  <text class="data mid" x="590.0" y="579" text-anchor="middle">the logs of the mod and the server</text>
   <rect class="ext" x="1160" y="70" width="260" height="90" rx="6"/>
   <text class="name mid" x="1290.0" y="102.0" text-anchor="middle">Figma</text>
   <text class="kind mid" x="1290.0" y="121.0" text-anchor="middle">[outside Utsushi]</text>
@@ -113,6 +118,9 @@
   <rect class="ext" x="1160" y="390" width="260" height="80" rx="6"/>
   <text class="name mid" x="1290.0" y="426.0" text-anchor="middle">GitHub: this repository</text>
   <text class="kind mid" x="1290.0" y="445.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="ext" x="1330" y="500" width="260" height="80" rx="6"/>
+  <text class="name mid" x="1460.0" y="536.0" text-anchor="middle">Google: Chrome for Testing</text>
+  <text class="kind mid" x="1460.0" y="555.0" text-anchor="middle">[outside Utsushi]</text>
   <rect class="unit" x="60" y="760" width="1020" height="90" rx="6"/>
   <text class="name mid" x="570.0" y="786" text-anchor="middle">The checks of every change</text>
   <text class="kind mid" x="570.0" y="804" text-anchor="middle">[Linux, macOS, and Windows]</text>
@@ -125,12 +133,15 @@
   <text class="label small halo start" x="600" y="230" text-anchor="start">has it render the page</text>
   <text class="label small halo end" x="395" y="420" text-anchor="end">keeps reads and images</text>
   <text class="label small halo start" x="788" y="430" text-anchor="start">keeps the key and the socket</text>
-  <text class="label small halo start" x="960" y="230" text-anchor="start">imports the plugin from</text>
+  <text class="label small halo end" x="1092" y="580" text-anchor="end">imports the plugin once from</text>
+  <text class="label small halo start" x="908" y="470" text-anchor="start">the mod copies the</text>
+  <text class="label small halo start" x="908" y="485" text-anchor="start">plugin's build at each start</text>
+  <text class="label small halo mid" x="900" y="634" text-anchor="middle">downloads the headless browser from</text>
   <text class="label small halo start" x="110" y="320" text-anchor="start">writes the code</text>
   <text class="label small halo mid" x="1118" y="102" text-anchor="middle">syncs the file</text>
   <text class="label small halo start" x="1432" y="262" text-anchor="start">runs the model</text>
   <text class="label small halo start" x="1432" y="422" text-anchor="start">installs Utsushi</text>
-  <text class="label small halo start" x="1300" y="640" text-anchor="start">runs the checks on each push</text>
+  <text class="label small halo start" x="1300" y="700" text-anchor="start">runs the checks on each push</text>
   <text class="frame-name start" x="40" y="925" text-anchor="start">Legend</text>
   <text class="label small start" x="154" y="925" text-anchor="start">environment [technology]</text>
   <rect class="unit" x="360" y="910" width="36" height="22" rx="4"/>
