@@ -331,9 +331,9 @@ Strategies:
   [P5.4]\
   Intent: each step stands on the one before, and the first step goes on where a font is missing,
   as variables need no font loaded.
-- Where a step's frames differ, the organizer gives the changes that set each value back to its value
-  in the capture before the step, and the server has the plugin make those changes before it answers the
-  session. [P5.3]\
+- Where a step's frames differ, the organizer gives the changes that set each value back to its
+  value in the capture before the step, and the server has the plugin make those changes before
+  it answers the session. [P5.3]\
   Intent: the file never keeps a look that the designer didn't draw, whatever Claude Code does
   next.\
   Over: Claude Code taking the step back, as a guide can't make it do so on every run. Over
