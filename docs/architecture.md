@@ -56,8 +56,8 @@ against a look it guesses.
     width or its theme.
   - P3.6: the designer gets the Figma plugin with Utsushi itself, with nothing to build.
   - P3.7: the designer imports the Figma plugin once, and each update of Utsushi reaches it with
-    no import again, unless the update changed the part of the plugin that reaches into the file,
-    where the plugin asks them to import it again from the same place.
+    no import again, except an update of the part of the plugin that reaches into the file, for
+    which the plugin asks them to import it again from the same place.
 - P4: the design stays with the designer
   - P4.1: the file's values go from Figma to the designer's own Claude Code session through their
     own computer alone.
@@ -138,9 +138,9 @@ against a look it guesses.
   Holds what the built page shows of each layer, in the design read's terms, so that one
   comparison serves every target.
 - Difference\
-  Shows where the built page departs from the design, so that the code is mended there, and apart
-  from those, each value that the code writes in a nearest form, so that the designer knows where
-  the code only comes near the design.
+  Shows where the built page departs from the design, so that the code is mended there. Apart
+  from those, it shows each value that the code approximates, so that the designer knows where the
+  code only comes near the design.
 - Change\
   Holds one organizing change to the file, such as a layer's color tied to a variable of the same
   value.
@@ -239,18 +239,18 @@ Strategies:
   Intent: each value traces back to Figma, and each target converts it by its own rules.
 - The design reader resolves a text's Auto line height into the number of pixels that Figma laid
   the text out with. [P1.1]\
-  Intent: every target writes each line as tall as Figma laid it out, as the line height that a
-  browser gives Auto differs from Figma's.
+  Intent: every target writes each line as tall as Figma laid it out, as a browser's normal line
+  height differs from the one that Figma gives Auto.
 - The form of a design read changes only by adding. [P8.1]\
   Intent: each target keeps working as the form grows.
-- The element map lies in the code itself: the mapped code marks each element with the layer that
-  it builds, in an attribute of the element, such as a data attribute in HTML, and the marks stay
-  in the project's code, where a target may strip them at the project's build. [P2.3, P7.1]\
+- The element map lies in the code itself. The mapped code marks each element with the layer that
+  it builds, in an attribute of the element, such as a data attribute in HTML. The marks stay in
+  the project's code, and a target may strip them at the project's build. [P2.3, P7.1]\
   Intent: the check finds each layer's element by a rule that code keeps, however people edit the
   project's code later, and a mark does no harm in the project.\
   Over: an element map kept apart from the project's code, in which Claude Code notes which element
-  builds each layer, as a rule that must hold on every run would then rest on Claude Code, and
-  the map would go stale when people edit the code.
+  builds each layer. A rule that must hold on every run would then rest on Claude Code, and the map
+  would go stale when people edit the code.
 - A measurement gives each layer's box, colors, and text values in the design read's own terms,
   whatever the target. [P6.2]\
   Intent: one comparison serves every target.
@@ -278,8 +278,7 @@ Strategies:
   Tells whether a frame looks the same in two images that Figma drew.
 - Target mapping (script, one a target)\
   Turns a design read into its target's code by rules that give one result for each value, and
-  names each layer whose look the target can't write, and each value that it writes in a nearest
-  form.
+  names each layer whose look the target can't write and each value that the code approximates.
 - Target measure (script, one a target)\
   Reads back from the page that the project serves the values that each layer shows, in the design
   read's terms.
@@ -331,20 +330,20 @@ Strategies:
   parent, by its constraints. [P2.1, P5.6]\
   Intent: each layout that the designer builds with Auto Layout gives one form of code, with each
   layer where they placed it.
-- The mapping writes every line height of a text as an explicit value, and Figma's vertical trim
-  as the target's own trim of a text box where the browser supports one, such as text-box-trim in
-  CSS. [P2.1]\
-  Intent: each text lays out as tall as Figma laid it out, where a browser left to itself would
-  give it another height.
+- The mapping writes every line height of a text as an explicit value. Where the browser supports
+  a trim of a text box, such as text-box-trim in CSS, the mapping writes Figma's vertical trim as
+  that trim. [P2.1]\
+  Intent: each text lays out as tall as Figma laid it out, which a browser left to its defaults
+  doesn't do.
 - A value that a target can't write exactly, such as corner smoothing or a blend mode, goes in
-  one of two ways. Where the look depends little on it, it goes in the nearest form that the
-  target writes, marked as approximated in the mapped code's result. Where the look depends on
-  it, as with a vector or a diamond gradient, it goes as an image that Figma draws of its layer,
-  at the mapping's ask. Each target's mapping makes this choice for each kind of value.
+  one of two ways. Where the look depends little on it, the code approximates it in the nearest
+  form that the target writes, marked as approximated in the mapped code's result. Where the look
+  depends on it, as with a vector or a diamond gradient, it goes as an image that Figma draws of
+  its layer, at the mapping's ask. Each target's mapping makes this choice for each kind of value.
   [P1.2, P2.4]\
   Intent: the form keeps every value whatever a target can write, each target asks for an image
-  only where its nearest form would change the look, and the designer knows where the code only
-  comes near the design.
+  only where an approximated value would change the look, and the designer knows where the code
+  only comes near the design.
 - A target is a mapping, a measure, and a guide of the same name, and the server finds each by
   that name. [P6.3]\
   Intent: a new target adds its own three parts, and changes no other part.
@@ -388,8 +387,8 @@ Strategies:
   heights and the trim that the mapping writes give a faithful text the same boxes as in Figma.
 - The fidelity check names each layer of the read whose mark it can't find in the built page as a
   difference, and reports each approximated value apart from the differences. [P2.3, P2.4]\
-  Intent: a layer that the project's code lost or never built shows as a fault to mend, and a
-  value that the target can only come near never shows as one.
+  Intent: a layer that the project's code lost or never built shows as a fault to mend, and an
+  approximated value never shows as one.
 - Where a turn built code, the server adds to the turn's reply the last check's differences, or a
   note that no check ran since the code was built. [P2.4]\
   Intent: the designer knows how far to trust each build, whatever the reply says.
@@ -398,9 +397,8 @@ Strategies:
   Intent: the designer links the plugin once, and each new session connects with no step of
   theirs.
 - The server lets in only a request that carries the key and names the server's own host and
-  port, but for a request of the plugin UI's page, which needs no key, as the plugin loads the
-  page before it holds the key, and the page holds no value of the file or of the session.
-  [P4.2]\
+  port. A request for the plugin UI's page needs no key, as the plugin loads the page before it
+  holds the key, and the page holds no value of the file or of the session. [P4.2]\
   Intent: no page open in a browser on the same computer, nor any other program, puts words into
   the session or reads the file.\
   Over: no key, as any page in a browser can send a request to a port on the computer.
@@ -412,8 +410,8 @@ Strategies:
 - The plugin and the server share one protocol, which gives the form of each message and each ask
   that they send each other. At each connection, each says which version of the protocol it
   speaks, and the server refuses another version, naming both. [P8.1]\
-  Intent: a plugin whose main speaks another version than the server tells the designer to import
-  it again, instead of failing in the middle of a read.\
+  Intent: a plugin whose main speaks a version other than the server's tells the designer to
+  import it again, instead of failing in the middle of a read.\
   Over: a server that speaks every earlier version, as each version would then stay in the server
   and its tests.
 - The server refuses an ask that the plugin doesn't answer in time, and each refusal names what
@@ -643,7 +641,7 @@ sequenceDiagram
     SV->>DR: has the layers read, which goes as in S1 (Capture) [P6.1]
     DR-->>SV: the read (Design read) [P6.1]
     SV->>TM: has it map the read (Design read) [P2.1]
-    TM-->>SV: the code, with each element marked with its layer and each value approximated, and each layer whose look the target can't write (Mapped code, Element map, Layer) [P1.2]
+    TM-->>SV: the code, with each element marked with its layer, each value that it approximates, and each layer whose look the target can't write (Mapped code, Element map, Layer) [P1.2]
     opt the target can't write a layer's look [P1.2]
       SV->>PU: asks an image of each such layer, which goes as in S1 (Layer) [P1.2]
       PU->>SV: answers with the images (Image) [P1.2]
@@ -673,7 +671,7 @@ sequenceDiagram
     HB-->>TE: each marked element's layer, box, colors, and text values (Element map) [P2.3]
     TE-->>SV: the values that each layer whose mark it found shows (Measurement) [P6.2]
     SV->>FC: has it compare them with the read kept, given the values that the code approximates (Measurement, Design read, Mapped code) [P2.3]
-    FC-->>SV: each value that differs, with both values, each layer whose mark isn't in the built page, and apart from those, each value approximated (Difference) [P2.3]
+    FC-->>SV: each value that differs, with both values, and each layer whose mark isn't in the built page, and apart from those, each approximated value (Difference) [P2.3]
     SV-->>MD: the differences (Difference) [P2.3]
     MD-->>CC: the differences (Difference) [P2.3]
     opt a value differs, or a layer's mark isn't in the built page [P2.3]
@@ -743,7 +741,7 @@ sequenceDiagram
     MD-->>CC: the key, and where the plugin's manifest lies in Utsushi's data folder (Key) [P3.7]
     CC->>D: tells the key, and to open the plugin, imported from there the first time (Key) [P3.7]
     D->>PU: opens the plugin in Figma [S4]
-    PU->>SV: loads its page, as the server of this update serves it [P3.7]
+    PU->>SV: loads its page, which the server of the installed update serves [P3.7]
     PU->>PM: asks the key it keeps, the file it's open in, and its version of the protocol (Key, File) [P4.2]
     PM-->>PU: the key, where it keeps one, the file, and its version of the protocol (Key, File) [P8.1]
     PU->>SV: connects with the key, the file, and the plugin main's version of the protocol (Key, File) [P8.1]
@@ -776,11 +774,10 @@ Strategies:
   the server it meets.\
   Over: the import from where Claude Code installed Utsushi, as that folder's path holds Utsushi's
   version, so that each update would ask the designer to import the manifest again.
-- The plugin UI that the manifest names only loads into the plugin's window the page that the
-  server serves, which carries the plugin UI itself, and talks with the plugin main as Figma's
-  docs give for a page at an address of its own. Where the plugin main's version of the protocol
-  isn't the server's, the plugin asks the designer to import the manifest again from the same
-  place. [P3.7]\
+- The manifest names as the plugin's UI only a page that loads the plugin UI from the server into
+  the plugin's window. The plugin UI talks with the plugin main as Figma's docs give for a UI at an
+  address of its own. Where the plugin main's version of the protocol isn't the server's, the
+  plugin asks the designer to import the manifest again from the same place. [P3.7]\
   Intent: each update of the plugin UI reaches the designer at the next open of the plugin, and an
   update of the plugin main asks for the one step that brings it.\
   Over: the whole plugin UI in the build that the designer imports, as Figma keeps using the code
@@ -945,7 +942,7 @@ Strategies:
 | Unit testing | Parts | Quality | During the work | Every case passes. |
 | Code coverage | Parts | Quality | During the work | 100% statement (C0) and branch (C1) coverage. |
 | Data compatibility testing | Parts | Quality | During the work | The product reads, without loss, the widths and themes that each earlier version kept in a Figma file. |
-| Security testing | Architecture | Quality | During the work | The server refuses each request without the key, other than one of the plugin UI's page, or naming a host or a port other than its own, and Utsushi sends the file's values nowhere but the designer's own Claude Code session. What Claude Code sends its model lies outside Utsushi and this check. |
+| Security testing | Architecture | Quality | During the work | The server refuses each request without the key, other than a request for the plugin UI's page, or naming a host or a port other than its own, and Utsushi sends the file's values nowhere but the designer's own Claude Code session. What Claude Code sends its model lies outside Utsushi and this check. |
 | Contract testing | Architecture | Quality | Apart from the work | For each recorded step, Claude Code's mod engine, Figma's Plugin API, and the headless browser give the same result as their doubles. |
 | Scenario testing | Product | Quality | At stages | The user's E2E run in the Figma desktop app, with the plugin imported from where `/utsushi:up` names, reaches its result with no stop that a fault caused, and the page built shows each value of the design read. |
 | Installation testing | Product | Quality | At stages | The documented steps install, update, and uninstall Utsushi in Claude Code, and import the plugin in the Figma desktop app once, after which an update of Utsushi reaches the plugin with no import again, and an update that changed the plugin main asks for the import again, on a fresh system. |
