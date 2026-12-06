@@ -172,9 +172,10 @@ Strategies:
   | Text styles | Text style | None, as a style has no scope | `typography` |
   | Effect styles | Effect style of shadows | None, as a style has no scope | `shadow` |
 
-- Each token lies in one of two tiers, and a layer uses semantic tokens alone: a primitive token
-  is named by what the value is, such as a step of a color scale, and a semantic token is named
-  by what the value is for, and stands for a primitive token. [P1.3]\
+- Each token lies in one of two tiers, and a layer uses semantic tokens alone: the name of a
+  primitive token says what the value is, such as a step of a color scale, and the name of a
+  semantic token says what the value is for, as the semantic token stands for a primitive token.
+  [P1.3]\
   Intent: a change of a value changes one token, and the code reads by what each value is for.\
   Over: one tier, as a value that serves several purposes would then change for all of them at
   once.
@@ -330,8 +331,8 @@ Strategies:
   [P5.4]\
   Intent: each step stands on the one before, and the first step goes on where a font is missing,
   as variables need no font loaded.
-- Where a step's frames differ, the organizer gives the changes that set each value back as it was
-  captured before the step, and the server has the plugin make those changes before it answers the
+- Where a step's frames differ, the organizer gives the changes that set each value back to its value
+  in the capture before the step, and the server has the plugin make those changes before it answers the
   session. [P5.3]\
   Intent: the file never keeps a look that the designer didn't draw, whatever Claude Code does
   next.\
@@ -473,7 +474,7 @@ sequenceDiagram
 
 Strategies:
 
-- Each message names the file and the layers that were selected when the designer sent it. The
+- Each message names the file and the layers selected when the designer sent it. The
   read tool reads those layers, or, where no message names any, the layers selected at the call.
   [S1]\
   Intent: Claude Code answers about the part that the designer pointed at, even where they select
