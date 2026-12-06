@@ -1,0 +1,32 @@
+# setup.sh of lovaizu/repofiles puts this file. To change it, run that
+# setup.sh again, as the README of lovaizu/repofiles says.
+extends:
+  - lefthook-repo.yml
+# The default glob of each check is here, not in the remote configs:
+# lefthook applies lefthook.yml, then extends, then remotes, so
+# lefthook-repo.yml can change only what this file sets. It has two
+# patterns, as lefthook-repo.yml may set glob_matcher: *.md misses the
+# subdirectories with doublestar, and **/*.md misses the root with the
+# default matcher.
+pre-commit:
+  jobs:
+    - name: english
+      glob: ["*.md", "**/*.md"]
+    - name: japanese
+      glob: ["*.md", "**/*.md"]
+    - name: links
+      glob: ["*.md", "**/*.md"]
+# With the tool named, mise installs lefthook even under a shim of mise,
+# such as herdr, where a plain `mise exec` doesn't.
+lefthook: mise exec lefthook -- lefthook
+# lefthook fetches main again only after an hour, as a fetch before each
+# commit would slow every commit.
+remotes:
+  - git_url: https://github.com/lovaizu/repofiles
+    ref: main
+    refetch_frequency: 1h
+    configs:
+      - english.yml
+      - japanese.yml
+      - links.yml
+      - claude-code.yml
