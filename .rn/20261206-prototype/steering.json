@@ -55,13 +55,6 @@
   },
   "tasks": [
     {
-      "id": "002",
-      "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
-      "kind": "code",
-      "evaluated": 2,
-      "next": "fixer"
-    },
-    {
       "id": "003",
       "task": "Make the two-way chat: the skill starts the server, the plugin's UI connects to it, the words typed in the UI reach the Claude Code session as a prompt, and the reply comes back to the UI.",
       "kind": "code",

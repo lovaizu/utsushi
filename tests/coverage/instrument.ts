@@ -12,14 +12,24 @@ import { createInstrumenter } from "istanbul-lib-instrument";
 export const TOP = join(import.meta.dir, "..", "..");
 
 /** The globs, from the repository's top, of the modules that the tests count. */
-export const COUNTED = ["plugins/utsushi/{hooks,server,protocol}/**/*.ts", "figma/src/**/*.ts"];
+export const COUNTED = [
+  "plugins/utsushi/{hooks,server,protocol}/**/*.{ts,tsx}",
+  "figma/src/**/*.{ts,tsx}",
+];
 
-/** The settings of Istanbul's parser, which reads each counted module as TypeScript. */
-export const PARSER_PLUGINS = ["typescript", "importAttributes", "explicitResourceManagement"];
+/**
+ * Gives the settings of Istanbul's parser for the module at path, which it reads as TypeScript,
+ * with JSX too where the module is a .tsx file. A .ts file goes without JSX, as JSX reads its
+ * casts such as `<T>value` as elements.
+ */
+export function parserPlugins(path: string): string[] {
+  const plugins = ["typescript", "importAttributes", "explicitResourceManagement"];
+  return path.endsWith(".tsx") ? [...plugins, "jsx"] : plugins;
+}
 
 // A declaration file holds types alone, which run no line.
 const COUNTED_PATH = new RegExp(
-  `^${TOP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:plugins/utsushi/(?:hooks|server|protocol)|figma/src)/.+(?<!\\.d)\\.ts$`,
+  `^${TOP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:plugins/utsushi/(?:hooks|server|protocol)|figma/src)/.+(?:(?<!\\.d)\\.ts|\\.tsx)$`,
 );
 
 // The variable that Istanbul's counters live in, on the global object.
@@ -38,19 +48,20 @@ function counted(): Record<string, unknown> {
 export function count(): () => void {
   const folder = process.env.UTSUSHI_COVERAGE;
   if (folder === undefined || folder === "") return () => {};
-  const instrumenter = createInstrumenter({
-    esModules: true,
-    coverageVariable: COUNTERS,
-    // Each statement keeps its line, so that a failure's trace names the line in the source.
-    generatorOpts: { retainLines: true },
-    parserPlugins: PARSER_PLUGINS,
-  });
+  const instrumenter = (path: string) =>
+    createInstrumenter({
+      esModules: true,
+      coverageVariable: COUNTERS,
+      // Each statement keeps its line, so that a failure's trace names the line in the source.
+      generatorOpts: { retainLines: true },
+      parserPlugins: parserPlugins(path),
+    });
   plugin({
     name: "utsushi coverage",
     setup(build) {
       build.onLoad({ filter: COUNTED_PATH }, async ({ path }) => ({
-        contents: instrumenter.instrumentSync(await Bun.file(path).text(), path),
-        loader: "ts",
+        contents: instrumenter(path).instrumentSync(await Bun.file(path).text(), path),
+        loader: path.endsWith(".tsx") ? "tsx" : "ts",
       }));
     },
   });

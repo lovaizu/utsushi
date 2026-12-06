@@ -12,7 +12,7 @@ import { createCoverageMap, type CoverageMapData } from "istanbul-lib-coverage";
 import { createInstrumenter } from "istanbul-lib-instrument";
 import { createContext } from "istanbul-lib-report";
 import { create } from "istanbul-reports";
-import { COUNTED, PARSER_PLUGINS, TOP } from "./instrument";
+import { COUNTED, parserPlugins, TOP } from "./instrument";
 
 // Merges what each process counted in the folder, adds each module that no process loaded, prints
 // the report, and gives the code to exit with.
@@ -22,10 +22,13 @@ function report(folder: string): number {
     map.merge(JSON.parse(readFileSync(join(folder, name), "utf8")) as CoverageMapData);
   }
   // A module that no process loaded holds every statement and branch unrun.
-  const instrumenter = createInstrumenter({ esModules: true, parserPlugins: PARSER_PLUGINS });
   for (const pattern of COUNTED) {
     for (const path of new Glob(pattern).scanSync({ cwd: TOP, absolute: true })) {
       if (path.endsWith(".d.ts") || map.files().includes(path)) continue;
+      const instrumenter = createInstrumenter({
+        esModules: true,
+        parserPlugins: parserPlugins(path),
+      });
       instrumenter.instrumentSync(readFileSync(path, "utf8"), path);
       map.addFileCoverage(instrumenter.lastFileCoverage());
     }
