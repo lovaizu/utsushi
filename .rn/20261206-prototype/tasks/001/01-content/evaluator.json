@@ -1,0 +1,100 @@
+{
+  "result": "evaluated",
+  "good": [
+    {
+      "condition": "N1",
+      "lines": [
+        "- S1: the designer wants to talk with Claude Code from inside Figma about the part of the design",
+        "  they point at, and get answers from what the file holds.",
+        "- S3: the designer wants their design built as it is, in the code their project uses.",
+        "- S4: the designer wants to bring Claude Code into the Figma they already use, on Figma's free",
+        "  plan.",
+        "- S5: the maintainer wants to add another kind of code to build designs in, WordPress for one,"
+      ]
+    },
+    {
+      "condition": "N2",
+      "lines": [
+        "Utsushi links the designer's Figma to their own Claude Code session, and hands Claude Code each",
+        "value of the design as Figma holds it, by the name that the file gives it, so that Claude Code",
+        "builds and organizes the design from Figma's facts and never from a look it guesses."
+      ]
+    },
+    {
+      "condition": "N3",
+      "lines": [
+        "- P1: the file's facts, never a guess",
+        "- Key\\",
+        "  Links one copy of the plugin to Utsushi, so that only the designer's own plugin speaks to the",
+        "- Look check (script)\\",
+        "  Finds each frame that looks different after a step from how it looked before.",
+        "- The look check compares the images of each frame before and after a step, pixel by pixel, and",
+        "  names each frame that differs. [P4.2]\\"
+      ]
+    },
+    {
+      "condition": "N7",
+      "lines": [
+        "- Mod (Claude Code mod)\\",
+        "- Server (script on Bun)\\",
+        "- Design reader (script)\\",
+        "- Target mapping (script, one a target)\\",
+        "- Plugin main (Figma plugin code)\\"
+      ]
+    }
+  ],
+  "more": [
+    {
+      "condition": "N4",
+      "good_when": "A maintainer who tags a decision with a principle item points at exactly one decision. Today P2.4 holds three (the ending gives the width or the theme, one ending serves both, a mode's name counts as an ending), P1.6 two (Claude Code asks, the file keeps the answer), P4.2 two (images show the look stayed, images compare nothing else), and P4.5 several (the designer builds layout with Auto Layout, Claude Code names, ties, and groups the rest, and asks only what the file can't tell). So a tag such as [P4.5] on an arrow doesn't tell the maintainer which of these the arrow carries out."
+    },
+    {
+      "condition": "N5",
+      "good_when": "A maintainer reads in Concept model what each concept is for in the product, and the model holds without naming who acts. Today Message, Layer, Component, Token, Raw value, Mode, Image, Target, Mapped code, and Change say only what each is, with no purpose. Key, Message, Design read, Unread value, and Mapped code are defined by roles ('the designer sends', 'What Claude Code gets', 'which Claude Code fits into the project')."
+    },
+    {
+      "condition": "N6",
+      "good_when": "Each decision about Figma's values belongs to the one component that Components says owns it, so that a maintainer knows where to put it and where to test it. Components Strategies say 'Each decision about Figma's values lies in the design reader, the target mappings, and the look check, and the mod, the server, and the plugin only carry what they decide.' Yet the plugin main decides which layers have a look that no value carries and sends an image for each (S1: 'an image of each layer whose look no value tells'), and it decides which changes keep every value that the look rests on (P4.1, 'The plugin main makes a change only where every value that the look rests on stays'). Ownership is also split or missing for these: the mod decides when a read is 'larger than one tool result takes', but the server writes the read's file into the work folder. Nothing says which part finds the project's repository so the work folder can lie at its top, or which part makes the work folder tell Git to ignore what it holds."
+    },
+    {
+      "condition": "N8",
+      "good_when": "A maintainer reads, at each branch of a sequence, the story or principle item that the branch carries out. Today only the loop in S2 carries a tag ('loop each step: variables, then styles, then components [P4.3]'). Every alt and opt condition has none, for example 'alt the key isn't the one that the mod made', 'alt no plugin is connected', 'alt no such layer is in the file any longer', 'alt a change would alter a value that the look rests on', 'alt no mapping has the target's name', and 'alt another program uses the port that the plugin's manifest names'."
+    },
+    {
+      "condition": "N9",
+      "good_when": "A maintainer finds the decisions that a local bridge between a Figma plugin and a server commonly settles, each with its intent. Three are missing. First, how a plugin that the designer built and imported once keeps working with a server that the marketplace updates, or how either side detects that the other speaks another version. Second, which plugin answers when the plugin is open in more than one Figma file or window at once. Third, what the server and the session do when an ask to the plugin gets no answer, for example when the designer closes the plugin during a capture or a step of the organizing. (I couldn't read decision-examples.md, so this list rests on what this kind of product meets, not on that file.)"
+    },
+    {
+      "condition": "N10",
+      "good_when": "The figures, lists, and sentences agree on what each part does. Today: (1) Components Strategies say the plugin only carries what the design reader, the mappings, and the look check decide, but S1 and the plugin main's Strategies have it decide which layers go as images and which changes keep the look. (2) The first sentence of Principles says each value goes 'by the name that the file gives it', but Concept model Strategies send a paint style or a grid style as a raw value, so a color style's name, the most common name on the free plan, never reaches Claude Code. (3) Directory structure Strategies say 'the protocol between the plugin and the server changes in one place', but the tree puts the server under plugins/utsushi/server/ and the plugin under figma/src/, with no place that both share. (4) Components Strategies say the plugin keeps the key in Figma's storage for the plugin, but Deployment shows the key kept only in Utsushi's data folder."
+    },
+    {
+      "condition": "N11",
+      "good_when": "A maintainer, or a designer who follows Deployment, sets up every part without asking anyone. Today Deployment says the designer 'builds the plugin and imports its manifest', and that the server runs on Bun, which the mod starts. It doesn't say what must already be on the designer's computer for either: Bun, or the tool that builds the plugin. It doesn't say where the plugin keeps its key in the Figma desktop app, or that the Figma file holds the widths and themes as data of the plugin. It doesn't say how to run the parts on a maintainer's computer during the work, for example the server and the plugin without a marketplace install."
+    },
+    {
+      "condition": "N12",
+      "good_when": "A maintainer finds, from Directory structure, where each part and each test goes. Today the tree has no place for the protocol that the plugin and the server share, although the Strategies say it changes in one place. It shows only tests/unit/, so the maintainer can't tell where the security, contract, and scenario tests of Test strategy go, or where the contract tests' recorded steps and doubles live."
+    },
+    {
+      "condition": "N13",
+      "good_when": "The table gives the checks that tell the maintainers the product keeps its promise of a faithful reproduction. No row checks that the code a target gives looks as the Figma design does, for example the built HTML and CSS drawn and compared with Figma's drawing of the same frame. The scenario row checks only that the run 'reaches its result with no stop that a fault caused'. No row runs the parts together through the server, the mod's socket, and the plugin UI's HTTP and event stream (integration testing), although N14's 'unit or integration test' and the many hand-offs in Sequences need one. I couldn't read the test strategy guide, so I judge by the product's purpose alone."
+    },
+    {
+      "condition": "N14",
+      "good_when": "Each thing the document says the product does rests on a part that a unit or integration test checks. Today several guarantees rest only on Claude Code following a prompt, which no unit or integration test can check. 'Claude Code reverses a step whose frames differ before it takes the next' is behind the promise that 'the file never keeps a look that the designer didn't draw'. 'Claude Code organizes the file into variables first, then styles, then components' is behind the order of the steps. 'Claude Code takes each value as the mapped code gives it' is behind the promise that 'the code looks as the design does'."
+    },
+    {
+      "condition": "N15",
+      "good_when": "A skeleton of the parts, made from the document, gets every input that each part needs. Today the design reader must give each token a value for each mode from the endings of names (P2.4), and give each frame its width. But a Capture holds only 'the layers read, and ... each variable, style, and component that they use'. That leaves out the variables of other endings that the selected layers don't use, the frames of the same page at other widths, and the widths and themes that the file keeps as data of the plugin. So S3 can't build more than one width or theme from one selected frame. The same skeleton also meets the gaps named in N6 (who places the work folder and its ignore rule), in N9 (several plugins open, no answer from the plugin), and in N12 (where the shared protocol lives)."
+    },
+    {
+      "condition": "N16",
+      "good_when": "Each decision that a view shows has its Strategies entry, with its tag and intent. Today the Plugin UI's type 'Solid page in Figma' has no entry that says why Solid, or what it was weighed against. Deployment's '[macOS or Windows]' has no entry either, and the Unix socket that 'only the designer's user can open' isn't weighed for Windows. Some tags don't name what the decision carries out: 'The server runs on Bun. [S1]', 'One repository holds the Claude Code plugin and the Figma plugin. [S1]', and 'The tests lie outside plugins/utsushi/. [S5]'."
+    },
+    {
+      "condition": "N17",
+      "good_when": "The maintainers change how a part is built without making the document wrong, as long as the users' objectives and Principles stay. Outside Directory structure, the document fixes implementation names that a change of code would make wrong: 'Solid page in Figma', 'the key, 128 random bits', 'over a Unix socket', 'sends to the server by HTTP, and takes ... events over one stream', 'in layers as spot's page', and 'spot's server and its tests serve again'."
+    }
+  ]
+}
