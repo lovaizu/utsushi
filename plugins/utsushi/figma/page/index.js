@@ -3506,6 +3506,8 @@ var PORT = 7468;
 var ADDRESS = `http://localhost:${PORT}`;
 var KEY_HEADER = "X-Utsushi-Key";
 var VERSION_HEADER = "X-Utsushi-Version";
+var EVENTS_PATH = "/api/events";
+var MESSAGES_PATH = "/api/messages";
 
 // figma/src/ui/api/server.ts
 class Refused extends Error {
@@ -3524,7 +3526,7 @@ async function checked(response) {
   throw new Error(`the server answered ${response.status}: ${said}`);
 }
 async function post(key, draft) {
-  const response = await checked(await fetch("/api/messages", {
+  const response = await checked(await fetch(MESSAGES_PATH, {
     method: "POST",
     headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
     body: JSON.stringify(draft)
@@ -3537,7 +3539,7 @@ function eventOf(block) {
   return { event, data: JSON.parse(data) };
 }
 async function* events(key, version) {
-  const response = await checked(await fetch("/api/events", {
+  const response = await checked(await fetch(EVENTS_PATH, {
     headers: { [KEY_HEADER]: key, [VERSION_HEADER]: String(version) }
   }));
   const reader = response.body.pipeThrough(new TextDecoderStream).getReader();

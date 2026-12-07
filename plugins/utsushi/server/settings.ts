@@ -1,12 +1,13 @@
 // What the server is started with, read from the environment that the mod gives it.
 import { isAbsolute } from "node:path";
+import { KEY_FORM } from "../protocol";
 
 // The longest path a Unix socket takes on macOS, whose limit is the lowest.
 const SOCKET_BYTES = 103;
 
 /** The server's settings, each read and checked. */
 export type Settings = {
-  /** The key that lets the plugin in: 22 characters of URL-safe Base64, as scripts/prepare.ts makes it. */
+  /** The key that lets the plugin in, of protocol's KEY_FORM. */
   key: string;
   /** The absolute path, of at most 103 bytes, of the Unix socket that the mod reaches the server on. */
   socket: string;
@@ -21,7 +22,7 @@ export class WrongSetting extends Error {}
  */
 export function settingsOf(env: Record<string, string | undefined>): Settings {
   const key = env.UTSUSHI_KEY ?? "";
-  if (!/^[A-Za-z0-9_-]{22}$/.test(key)) {
+  if (!KEY_FORM.test(key)) {
     throw new WrongSetting(
       `UTSUSHI_KEY must be 22 characters of URL-safe Base64 without padding, not "${key}"`,
     );

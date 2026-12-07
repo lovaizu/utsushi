@@ -55,14 +55,6 @@
   },
   "tasks": [
     {
-      "id": "003",
-      "task": "Make the two-way chat: the skill starts the server, the plugin's UI connects to it, the words typed in the UI reach the Claude Code session as a prompt, and the reply comes back to the UI.",
-      "kind": "code",
-      "refactor": "refactor-code",
-      "evaluated": 2,
-      "next": "refactorer"
-    },
-    {
       "id": "004",
       "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
       "kind": "code",

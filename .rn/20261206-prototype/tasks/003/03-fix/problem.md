@@ -1,6 +1,0 @@
-Round 2 of the two-way chat left four problems.
-
-1. A request path that doesn't decode, such as GET /%E0%A4%A with the plugin's Host header, throws a URIError at server/serve.ts:44. Bun then answers 500 with its error page, which shows the server's folder and lines of serve.ts. The server must answer 404, as it does for any path that names no file of the page.
-2. Some cases have more than one test. The 401 for a missing or wrong key runs twice in tests/unit/server/guard.test.ts and six times in tests/security/server.test.ts. The 403 for a wrong host runs once in guard.test.ts and five times in the security tests. A relative data folder and a data folder that sets up fine each run twice in tests/unit/scripts/prepare.test.ts. Each case gets one test, and the security tests own the refusals of key and host.
-3. tests/unit/scripts/prepare.test.ts calls keyOf, copyPlugin, and prepare directly. The mod runs the script only by its command line, so the tests run it that way too.
-4. CI on Windows fails the two tests that expect file mode 0o600, one for the key file and one for the mod's socket. Windows has no Unix file modes: the key file reads 438, and stat of the socket gives EACCES. Every other test passes there, the socket's included. Those two tests run only on systems with Unix file modes.

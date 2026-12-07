@@ -3,7 +3,7 @@
 // settings.ts reads from the environment; it prints `ready` once it listens, and runs until Claude
 // Code ends it with the session that spawned it.
 import { PORT } from "../protocol";
-import { PROBE_ANSWER, PROBE_PATH, serve } from "./serve";
+import { LOOPBACK, PROBE_ANSWER, PROBE_PATH, serve } from "./serve";
 import { settingsOf, WrongSetting, type Settings } from "./settings";
 
 function fail(message: string): never {
@@ -15,14 +15,14 @@ function fail(message: string): never {
 // probe, or another program.
 async function holderOf(): Promise<string> {
   try {
-    const probed = await fetch(`http://127.0.0.1:${PORT}${PROBE_PATH}`);
+    const probed = await fetch(`http://${LOOPBACK}:${PORT}${PROBE_PATH}`);
     if ((await probed.text()) === PROBE_ANSWER) {
       return `the Utsushi server of another Claude Code session holds port ${PORT}; end that session, or talk to Claude Code from it`;
     }
   } catch {
     // A program that answers no HTTP holds the port all the same.
   }
-  return `another program holds port ${PORT} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again`;
+  return `another program holds port ${PORT} of ${LOOPBACK}, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again`;
 }
 
 let settings: Settings;

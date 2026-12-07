@@ -2,7 +2,9 @@
 // key, and what the server tells the plugin UI comes back as server-sent events on one stream,
 // which opens under the key and the plugin main's version of the protocol.
 import {
+  EVENTS_PATH,
   KEY_HEADER,
+  MESSAGES_PATH,
   VERSION_HEADER,
   type Draft,
   type ServerEvents,
@@ -35,7 +37,7 @@ async function checked(response: Response): Promise<Response> {
  */
 export async function post(key: string, draft: Draft): Promise<string> {
   const response = await checked(
-    await fetch("/api/messages", {
+    await fetch(MESSAGES_PATH, {
       method: "POST",
       headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
       body: JSON.stringify(draft),
@@ -60,7 +62,7 @@ function eventOf(block: string): ServerEvent {
  */
 export async function* events(key: string, version: number): AsyncGenerator<ServerEvent> {
   const response = await checked(
-    await fetch("/api/events", {
+    await fetch(EVENTS_PATH, {
       headers: { [KEY_HEADER]: key, [VERSION_HEADER]: String(version) },
     }),
   );

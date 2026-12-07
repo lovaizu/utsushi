@@ -2,13 +2,10 @@
 // port, and, for the API, those that carry the key, and, for a connection, those of the plugin main
 // that speaks the server's version of the protocol.
 import { timingSafeEqual } from "node:crypto";
-import { KEY_HEADER, PORT, VERSION, VERSION_HEADER } from "../protocol";
+import { ADDRESS, EVENTS_PATH, KEY_HEADER, VERSION, VERSION_HEADER } from "../protocol";
 
-/** The host and port that each request names, as the plugin reaches the server. */
-export const HOST = `localhost:${PORT}`;
-
-/** The path of the stream of events, by which the plugin UI connects. */
-export const EVENTS_PATH = "/api/events";
+// The host and port that each request names, as the plugin reaches the server.
+const HOST = new URL(ADDRESS).host;
 
 // The time a refusal takes tells nothing of how much of the key a guess got right.
 function sameInConstantTime(a: string, b: string): boolean {
@@ -27,7 +24,7 @@ function sameInConstantTime(a: string, b: string): boolean {
 export function refusalOf(request: Request, key: string): Response | undefined {
   const host = request.headers.get("Host");
   if (host !== HOST) {
-    return new Response(`utsushi: refused the host ${host}; the plugin reaches http://${HOST}`, {
+    return new Response(`utsushi: refused the host ${host}; the plugin reaches ${ADDRESS}`, {
       status: 403,
     });
   }

@@ -2,9 +2,9 @@
 // Unix socket that the mod reaches it on.
 import { chmodSync, rmSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
-import { draftOf, replyOf, WrongMessage } from "../protocol";
+import { draftOf, EVENTS_PATH, MESSAGES_PATH, replyOf, WrongMessage } from "../protocol";
 import { Conversation } from "./conversation";
-import { EVENTS_PATH, refusalOf } from "./guard";
+import { refusalOf } from "./guard";
 import type { Settings } from "./settings";
 
 /** The plugin UI's page as built, where figma/build.ts writes it. */
@@ -19,7 +19,8 @@ export const PROBE_PATH = "/utsushi";
 /** What a request for PROBE_PATH gets. */
 export const PROBE_ANSWER = "utsushi";
 
-const NO_CONTENT = () => new Response(null, { status: 204 });
+/** The loopback address that the plugin's side listens on. */
+export const LOOPBACK = "127.0.0.1";
 
 async function answerMessage<T>(
   request: Request,
@@ -61,7 +62,7 @@ async function file(pathname: string): Promise<Response> {
 
 function servePlugin(settings: Settings, port: number, conversation: Conversation): number {
   const server = Bun.serve({
-    hostname: "127.0.0.1",
+    hostname: LOOPBACK,
     port,
     async fetch(request) {
       const { pathname } = new URL(request.url);
@@ -75,7 +76,7 @@ function servePlugin(settings: Settings, port: number, conversation: Conversatio
           headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
         });
       }
-      if (pathname === "/api/messages" && request.method === "POST") {
+      if (pathname === MESSAGES_PATH && request.method === "POST") {
         return answerMessage(request, draftOf, (draft) =>
           Response.json({ id: conversation.post(draft).id }, { status: 202 }),
         );
@@ -102,7 +103,7 @@ function serveMod(settings: Settings, conversation: Conversation): void {
       if (pathname === "/replies" && request.method === "POST") {
         return answerMessage(request, replyOf, (reply) =>
           conversation.reply(reply)
-            ? NO_CONTENT()
+            ? new Response(null, { status: 204 })
             : new Response(`utsushi: no message of this run has the id ${reply.id}`, {
                 status: 404,
               }),
@@ -116,7 +117,7 @@ function serveMod(settings: Settings, conversation: Conversation): void {
 }
 
 /**
- * Serves the plugin on 127.0.0.1 at `port`, 0 taking a free one, and the mod on the Unix socket of
+ * Serves the plugin on LOOPBACK at `port`, 0 taking a free one, and the mod on the Unix socket of
  * `settings`, in place of any file there, which only the designer's user may open; gives the port
  * that the plugin's side listens on.
  *

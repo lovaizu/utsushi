@@ -5,13 +5,12 @@
 // to its standard output. Where it can't, it writes why to its standard error and exits with 2.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { KEY_FORM } from "../protocol";
 
 // The Figma plugin's build, as figma/build.ts writes it inside what Claude Code installs.
 const BUILD = join(import.meta.dir, "..", "figma");
 // The files of the build that the designer imports: the manifest and the two files it names.
 const IMPORTED = ["manifest.json", "code.js", "ui.html"];
-// A key as server/settings.ts takes it.
-const KEY = /^[A-Za-z0-9_-]{22}$/;
 
 /** A data folder or a key file that the mod can't prepare, named with what to do. */
 class Unprepared extends Error {}
@@ -21,7 +20,7 @@ function isSystemError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && typeof (error as NodeJS.ErrnoException).code === "string";
 }
 
-// 128 random bits in URL-safe Base64 without padding, 22 characters.
+// 128 random bits in URL-safe Base64 without padding, 22 characters, of protocol's KEY_FORM.
 function newKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Buffer.from(bytes).toString("base64url");
@@ -41,7 +40,7 @@ function keyOf(data: string): string {
     return key;
   }
   const kept = readFileSync(file, "utf8").trim();
-  if (!KEY.test(kept)) {
+  if (!KEY_FORM.test(kept)) {
     throw new Unprepared(
       `${file} holds no key of Utsushi; delete it and run /utsushi:up again, which makes a new key that you paste into the plugin once`,
     );

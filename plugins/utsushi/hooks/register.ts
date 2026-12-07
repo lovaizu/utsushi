@@ -46,7 +46,7 @@ type State = {
  * standard error, which names Utsushi, where it stops before that. `stopped` runs once the server
  * stops after it was ready.
  */
-function serve(
+function spawnServer(
   $: EngineInterface,
   env: Record<string, string>,
   stopped: () => void,
@@ -166,7 +166,7 @@ async function runStart(
   // server/settings.ts allows.
   const socket = `${data}/${hooked.CLAUDE_CODE_SESSION_ID?.slice(0, 8)}.sock`;
   try {
-    await serve($, { UTSUSHI_KEY: key, UTSUSHI_SOCKET: socket }, () => {
+    await spawnServer($, { UTSUSHI_KEY: key, UTSUSHI_SOCKET: socket }, () => {
       state.running?.pull.cancel();
       state.running = undefined;
       $.ui.toast("utsushi: the server stopped. Run /utsushi:up to start it again.");
@@ -183,7 +183,7 @@ async function runStart(
  * The reply that the turn `e` ends with: Claude Code's last text, or why the turn ended without
  * one, as where the designer interrupted it in Claude Code.
  */
-function replyOf(e: TurnCompleteInput): string {
+function replyOfTurn(e: TurnCompleteInput): string {
   if (e.reason === "aborted")
     return "utsushi: the turn was interrupted in Claude Code before it replied.";
   return e.answer === "" ? `utsushi: the turn ended without a reply, by ${e.reason}.` : e.answer;
@@ -224,7 +224,7 @@ export const register: Register = (on) => {
     const id = state.turns.get(e.turnId);
     if (id === undefined) return next(e);
     state.turns.delete(e.turnId);
-    await postReply($, state, id, replyOf(e));
+    await postReply($, state, id, replyOfTurn(e));
     state.inSession = undefined;
     void submitNext($, state);
     return next(e);

@@ -20,6 +20,18 @@ export const KEY_HEADER = "X-Utsushi-Key";
 /** The header in which the plugin UI gives the plugin main's version of the protocol. */
 export const VERSION_HEADER = "X-Utsushi-Version";
 
+/**
+ * The form of the key that lets the plugin in: 22 characters of URL-safe Base64 without padding, as
+ * scripts/prepare.ts makes it and the server takes it.
+ */
+export const KEY_FORM = /^[A-Za-z0-9_-]{22}$/;
+
+/** The path of the server's stream of events, by which the plugin UI connects. */
+export const EVENTS_PATH = "/api/events";
+
+/** The path at which the plugin UI posts the designer's draft to the server. */
+export const MESSAGES_PATH = "/api/messages";
+
 /** A layer of the Figma file, by Figma's id of the node and the name that the designer gave it. */
 export type Layer = { id: string; name: string };
 
