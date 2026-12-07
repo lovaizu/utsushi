@@ -43,12 +43,23 @@ test("Given a frame with a gap bound to a token and a child, when the design rea
   });
 });
 
-test("Given a layer with a paint style, when the design reader reads it, then it names its fills by the style", () => {
-  const box = { id: "1:2", name: "Box", type: "RECTANGLE", fills: [], styles: { fill: "5:2" } };
-  const from = { styles: { "5:2": { key: "p1", name: "Brand/Primary", styleType: "FILL" } } };
+test.each([
+  ["fill", "fills"],
+  ["fills", "fills"],
+  ["stroke", "strokes"],
+  ["strokes", "strokes"],
+  ["effect", "effects"],
+  ["effects", "effects"],
+  ["grid", "layoutGrids"],
+])(
+  "Given a layer with a style of the kind %s, when the design reader reads it, then it names its field %s by the style",
+  (kind, field) => {
+    const box = { id: "1:2", name: "Box", type: "FRAME", styles: { [kind]: "5:2" } };
+    const from = { styles: { "5:2": { key: "p1", name: "Brand/Primary", styleType: "FILL" } } };
 
-  expect(layerOf(box, reading(from)).names).toEqual({ fills: { style: "Brand/Primary" } });
-});
+    expect(layerOf(box, reading(from)).names).toEqual({ [field]: { style: "Brand/Primary" } });
+  },
+);
 
 test("Given a text with a text style that the capture holds, when the design reader reads it, then it names its style by the style's token", () => {
   const title = {

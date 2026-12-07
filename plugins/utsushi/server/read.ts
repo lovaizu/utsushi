@@ -45,8 +45,9 @@ async function capturedIn(plugins: Plugins, file: string, layers: string[]) {
   return captured;
 }
 
-// The capture of the layers of the ids `layers` in the file `file`, or the refusal where the file
-// holds none of them, or no layer is selected.
+// The capture of the layers of the ids `layers` in the file `file`, or the refusal, naming each id
+// that the file no longer holds, where it no longer holds any one of them, or where no layer is
+// selected.
 async function captureIn(plugins: Plugins, file: string, layers: string[]) {
   const captured = await capturedIn(plugins, file, layers);
   if ("missing" in captured) {
@@ -84,8 +85,9 @@ async function othersIn(plugins: Plugins, file: string, more: string[]): Promise
  * picture. Where the file no longer holds a frame that shows a layer read at another width, the
  * read names it among the values that couldn't be read, as design's readOf() gives it.
  *
- * Throws Unreadable where the file holds none of the layers, or no layer is selected, or where Figma
- * fails to capture or draw, naming what Figma said; Plugins's
+ * Throws Unreadable where the file no longer holds any one of the layers asked, naming each that it
+ * no longer holds, so that no read goes with part of the layers; where no layer is selected; or
+ * where Figma fails to capture or draw, naming what Figma said; Plugins's
  * Unanswered where the plugin can't be asked; design/capture.ts's WrongCapture where its answer
  * doesn't take the protocol's form; and work.ts's Unkept where the work folder can't keep the read.
  */

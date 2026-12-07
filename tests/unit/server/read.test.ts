@@ -2,7 +2,7 @@
 // file, the read kept in the work folder with its images, and each refusal of a read.
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { WrongCapture } from "../../../plugins/utsushi/server/design/capture";
 import type { Mode } from "../../../plugins/utsushi/server/design/modes";
 import { Plugins, Unanswered } from "../../../plugins/utsushi/server/plugins";
@@ -43,10 +43,15 @@ function capture(documents: Array<Record<string, unknown>>, modes = "", frames: 
   };
 }
 
-// The path of read.json in a new folder of a read in the work folder of the project `project`.
+// The text `text` as a regular expression matches it.
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The path of read.json in a new folder of a read in the work folder of the project `project`, with
+// the system's separator.
 function readPathIn(project: string) {
-  const reads = join(project, ".utsushi", "reads").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return expect.stringMatching(new RegExp(`^${reads}/[0-9a-f-]{36}/read\\.json$`));
+  const reads = escaped(join(project, ".utsushi", "reads"));
+  const slash = escaped(sep);
+  return expect.stringMatching(new RegExp(`^${reads}${slash}[0-9a-f-]{36}${slash}read\\.json$`));
 }
 
 const HERO = { id: "1:1", name: "Hero", type: "FRAME" };
@@ -90,6 +95,19 @@ test("Given layers that the file no longer holds, when Claude Code reads them, t
   ).rejects.toThrow(
     new Unreadable(
       'the Figma file "Landing page" holds no layer of the ids 1:8, 1:9 any longer; ask the designer to select the layers again',
+    ),
+  );
+});
+
+test("Given two layers of which the file still holds one, when Claude Code reads both, then the server refuses the whole read, naming the one gone", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, () => ({ missing: ["1:8"] }));
+
+  await expect(
+    readLayers(plugins, newFolder(), { file: FILE, layers: ["1:1", "1:8"] }),
+  ).rejects.toThrow(
+    new Unreadable(
+      'the Figma file "Landing page" holds no layer of the ids 1:8 any longer; ask the designer to select the layers again',
     ),
   );
 });
@@ -289,13 +307,13 @@ test("Given a frame with a vector and a picture, when Claude Code reads it, then
 });
 
 test.each([
-  ["a JPEG", [0xff, 0xd8, 0xff, 0xe0], "abc.jpg"],
-  ["a GIF", [0x47, 0x49, 0x46, 0x38, 0x39, 0x61], "abc.gif"],
-  ["a WebP", [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], "abc.webp"],
-  ["bytes of another kind", [0x00, 0x01, 0x02], "abc"],
+  ["a JPEG", "abc.jpg", [0xff, 0xd8, 0xff, 0xe0]],
+  ["a GIF", "abc.gif", [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]],
+  ["a WebP", "abc.webp", [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]],
+  ["bytes of another kind", "abc", [0x00, 0x01, 0x02]],
 ])(
   "Given a picture of %s, when Claude Code reads its layer, then the server keeps it as %s",
-  async (_, bytes, name) => {
+  async (_, name, bytes) => {
     const photo = { ...HERO, fills: [{ type: "IMAGE", imageRef: "abc" }] };
     const plugins = new Plugins();
     openPlugin(plugins, FILE, (ask) =>

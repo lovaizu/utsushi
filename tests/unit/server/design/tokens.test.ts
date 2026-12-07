@@ -86,7 +86,7 @@ test.each([
   ["letterSpacing", "FLOAT", "Letter spacing", "dimension"],
   ["paragraphSpacing", "FLOAT", "Paragraph spacing", "dimension"],
 ])(
-  "Given a variable of the type %s bound to the field %s, when the design reader takes the tokens, then the token's category is %s, of the type %s",
+  "Given a variable bound to the field %s, of Figma's type %s, when the design reader takes the tokens, then the token's category is %s, of the type %s",
   (field, resolvedType, category, type) => {
     const given = variable("V:1", "token", resolvedType, 1);
 
@@ -175,20 +175,42 @@ test("Given a semantic variable bound to a fill that stands for a primitive one,
   ]);
 });
 
-test("Given a variable that only a raw variable stands for, with the scope of gaps, when the design reader takes the tokens, then it takes its category from its scope", () => {
-  const four = variable("V:2", "four", "FLOAT", 4, { scopes: ["GAP"] });
-  const indent = variable("V:1", "indent", "FLOAT", alias("V:2"));
+test.each([
+  ["ALL_FILLS", "COLOR", "Colors"],
+  ["FRAME_FILL", "COLOR", "Colors"],
+  ["SHAPE_FILL", "COLOR", "Colors"],
+  ["TEXT_FILL", "COLOR", "Colors"],
+  ["STROKE_COLOR", "COLOR", "Colors"],
+  ["EFFECT_COLOR", "COLOR", "Colors"],
+  ["GAP", "FLOAT", "Spacing"],
+  ["WIDTH_HEIGHT", "FLOAT", "Sizes"],
+  ["CORNER_RADIUS", "FLOAT", "Radii"],
+  ["STROKE_FLOAT", "FLOAT", "Stroke widths"],
+  ["OPACITY", "FLOAT", "Opacity"],
+  ["FONT_FAMILY", "STRING", "Font family"],
+  ["FONT_WEIGHT", "FLOAT", "Font weight"],
+  ["FONT_STYLE", "STRING", "Font weight"],
+  ["FONT_SIZE", "FLOAT", "Font size"],
+  ["LINE_HEIGHT", "FLOAT", "Line height"],
+  ["LETTER_SPACING", "FLOAT", "Letter spacing"],
+  ["PARAGRAPH_SPACING", "FLOAT", "Paragraph spacing"],
+])(
+  "Given a variable of the scope %s alone, of Figma's type %s, that only a raw variable stands for, when the design reader takes the tokens, then it takes the category %s from its scope",
+  (scope, resolvedType, category) => {
+    const given = variable("V:2", "token", resolvedType, 1, { scopes: [scope] });
+    const raw = variable("V:1", "raw", resolvedType, alias("V:2"));
 
-  const { tokens, nameOf } = tokensOf(
-    [four, indent],
-    [collection()],
-    [bound("V:1", "paragraphIndent")],
-    [],
-  );
+    const { tokens, nameOf } = tokensOf(
+      [given, raw],
+      [collection()],
+      [bound("V:1", "paragraphIndent")],
+      [],
+    );
 
-  expect(nameOf("V:1")).toEqual({ variable: "indent" });
-  expect(tokens.map((token) => [token.name, token.category])).toEqual([["four", "Spacing"]]);
-});
+    expect(nameOf("V:1")).toEqual({ variable: "raw" });
+    expect(tokens.map((token) => [token.name, token.category])).toEqual([["token", category]]);
+  },
+);
 
 test("Given a variable that only a raw variable stands for, with every scope, when the design reader takes the tokens, then it names it as a raw variable", () => {
   const four = variable("V:2", "four", "FLOAT", 4, { scopes: ["ALL_SCOPES"] });

@@ -60,7 +60,8 @@
       "kind": "code",
       "refactor": "refactor-code",
       "evaluated": 2,
-      "next": "fixer"
+      "next": "fixer",
+      "entry": "04-fix"
     },
     {
       "id": "006",
@@ -119,7 +120,8 @@
     "Task 003 had its two evaluated Rounds; a fixer mends what Round 2 left: a request path that doesn't decode, such as /%E0%A4%A, answers 404 like any path that names no file of the page, never Bun's error page with the server's folder; each case of the server and of scripts/prepare.ts has one test, the refusals of a missing or wrong key and of a wrong host tested once, in the security tests, which own them; the tests of scripts/prepare.ts run it as the mod does, by its command line, not by the functions inside it; and the two tests of file mode 0o600, for the key file and the mod's socket, run only where the system has POSIX modes, as CI on Windows fails them while every other test, the socket's included, passes there.",
     "The architecture's other parts that Round 2's evaluator listed wait: the file that the plugin is open in goes with task 004's read; logs and the work folder go with the works that need them, as the user's try of the chat doesn't rest on them.",
     "Round 1 of task 004 is made again: where a frame of another width is on the page but its capture doesn't come back, the read names that frame as unread, as P1.4 and P1.7 ask, so Claude Code never builds one width believing it has them all; each test of the read and of the design reader checks the whole result, so a silent gap fails a test; the plugin main loads a page with loadAsync before it reads that page's children, as the manifest's dynamic-page access requires for a page not shown; and where a capture or a drawing throws in the plugin main, it answers the ask with what failed, so the designer hears that error at once, not the advice to keep the plugin open after 30 seconds.",
-    "Task 004 had its two evaluated Rounds; a fixer mends what Round 2 left: the docs say that a read is refused once any layer asked is gone, naming each, as the code does; every variable scope, every styled field, and the edge of the size limit of a whole read have a test; the names of the tokens' test.each read right; and the tests of the read's path pass on Windows."
+    "Task 004 had its two evaluated Rounds; a fixer mends what Round 2 left: the docs say that a read is refused once any layer asked is gone, naming each, as the code does; every variable scope, every styled field, and the edge of the size limit of a whole read have a test; the names of the tokens' test.each read right; and the tests of the read's path pass on Windows.",
+    "The test at the edge of the size up to which the read tool hands a read over whole has the double of Claude Code's engine answer the recorded fetch of a read with a body of the test's own, padded from the recorded read to the limit and one past it: the body is what Utsushi's server gives, while the call's form and the engine's behavior still come from the record, and a new recording would tell nothing new of Claude Code."
   ],
   "rn": "0.14.2"
 }

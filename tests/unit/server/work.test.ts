@@ -43,11 +43,7 @@ test("Given a file where the work folder goes, when the server makes a read's fo
 
   expect(() => readFolderOf(project)).toThrow(Unkept);
   expect(() => readFolderOf(project)).toThrow(
-    expect.objectContaining({
-      message: expect.stringMatching(
-        new RegExp(`^can't keep the read in ${join(project, ".utsushi")}, as ENOTDIR`),
-      ),
-    }),
+    `can't keep the read in ${join(project, ".utsushi")}, as ENOTDIR`,
   );
 });
 
@@ -66,10 +62,6 @@ test("Given a file where a folder of a read goes, when the server writes in it, 
   writeFileSync(join(folder, "images"), "");
 
   expect(() => writeIn(folder, "images/1-4.svg", "<svg/>")).toThrow(
-    expect.objectContaining({
-      message: expect.stringMatching(
-        new RegExp(`^can't keep the read in ${join(project, ".utsushi")}, as EEXIST`),
-      ),
-    }),
+    `can't keep the read in ${join(project, ".utsushi")}, as EEXIST`,
   );
 });
