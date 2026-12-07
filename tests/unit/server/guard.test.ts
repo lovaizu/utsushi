@@ -55,7 +55,10 @@ test("Given a connection that names no version, when the server checks it, then 
 test("Given a connection of another version without the key, when the server checks it, then it refuses it for the version", async () => {
   const headers = { Host: "localhost:7468", "X-Utsushi-Version": "2" };
 
-  expect((await seen(refusalOf(request("/api/events", headers), KEY))).status).toBe(409);
+  expect(await seen(refusalOf(request("/api/events", headers), KEY))).toEqual({
+    status: 409,
+    text: "utsushi: the plugin speaks version 2 of Utsushi's protocol, and the server speaks version 1",
+  });
 });
 
 test("Given a request of the API without a key, when the server checks it, then it refuses it with 401", async () => {
@@ -70,5 +73,8 @@ test("Given a request of the API without a key, when the server checks it, then 
 test("Given a request of the API with another key, when the server checks it, then it refuses it with 401", async () => {
   const headers = { Host: "localhost:7468", "X-Utsushi-Key": "BBBBBBBBBBBBBBBBBBBBBB" };
 
-  expect((await seen(refusalOf(request("/api/messages", headers), KEY))).status).toBe(401);
+  expect(await seen(refusalOf(request("/api/messages", headers), KEY))).toEqual({
+    status: 401,
+    text: "utsushi: refused a request without this server's key",
+  });
 });

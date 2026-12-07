@@ -46,7 +46,7 @@ test("Given a key file that holds no key, when the mod readies the folder, then 
   const data = newFolder();
   writeFileSync(join(data, "key"), "not a key\n");
 
-  expect(() => keyOf(data)).toThrow(
+  expect(() => prepare(data)).toThrow(
     new Unprepared(
       `${join(data, "key")} holds no key of Utsushi; delete it and run /utsushi:up again, which makes a new key that you paste into the plugin once`,
     ),
@@ -120,16 +120,17 @@ test("Given a relative data folder, when the mod runs the script on it, then the
   });
 });
 
-test("Given a data folder under a file, when the mod runs the script on it, then the script ends with 1, naming the path and the system's error", () => {
+test("Given a data folder under a file, when the mod runs the script on it, then the script ends with 2, naming the path, the system's error, and what the designer does", () => {
   const above = join(newFolder(), "file");
   writeFileSync(above, "");
+  const data = join(above, "data");
 
-  const ran = Bun.spawnSync(["bun", join(PLUGIN, "scripts", "prepare.ts"), join(above, "data")], {
+  const ran = Bun.spawnSync(["bun", join(PLUGIN, "scripts", "prepare.ts"), data], {
     env: envOf(),
   });
 
-  expect(ran.exitCode).toBe(1);
-  expect(ran.stderr.toString()).toContain(
-    `ENOTDIR: not a directory, mkdir '${join(above, "data")}'`,
-  );
+  expect({ exitCode: ran.exitCode, stderr: ran.stderr.toString() }).toEqual({
+    exitCode: 2,
+    stderr: `utsushi: can't ready the data folder ${data}, as ENOTDIR: not a directory, mkdir '${data}'; make ${data} a folder that your user may write in, and run /utsushi:up again\n`,
+  });
 });

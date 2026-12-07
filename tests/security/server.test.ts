@@ -47,7 +47,10 @@ for (const { name, path, init } of API) {
 
     const response = await ask(path, init);
 
-    expect(response.status).toBe(401);
+    expect({ status: response.status, text: await response.text() }).toEqual({
+      status: 401,
+      text: "utsushi: refused a request without this server's key",
+    });
   });
 
   test(`Given the server, when a request for ${name} carries another key, then it refuses it with 401`, async () => {
@@ -55,17 +58,12 @@ for (const { name, path, init } of API) {
 
     const response = await ask(path, init, { "X-Utsushi-Key": OTHER_KEY });
 
-    expect(response.status).toBe(401);
+    expect({ status: response.status, text: await response.text() }).toEqual({
+      status: 401,
+      text: "utsushi: refused a request without this server's key",
+    });
   });
 }
-
-test("Given the server, when a request for the plugin UI's page carries no key, then it gives the page", async () => {
-  const { ask } = started();
-
-  const response = await ask("/");
-
-  expect(response.status).toBe(200);
-});
 
 for (const host of ["evil.example", "evil.example:7468", "localhost:7469", "127.0.0.1:7468"]) {
   test(`Given the server, when a request with the key names the host ${host}, then it refuses it with 403`, async () => {
@@ -77,7 +75,10 @@ for (const host of ["evil.example", "evil.example:7468", "localhost:7469", "127.
       { Host: host, "X-Utsushi-Key": KEY, "X-Utsushi-Version": "1" },
     );
 
-    expect(response.status).toBe(403);
+    expect({ status: response.status, text: await response.text() }).toEqual({
+      status: 403,
+      text: `utsushi: refused the host ${host}; the plugin reaches http://localhost:7468`,
+    });
   });
 }
 
@@ -86,19 +87,10 @@ test("Given the server, when a request for the plugin UI's page names another ho
 
   const response = await ask("/", {}, { Host: "evil.example" });
 
-  expect(response.status).toBe(403);
-});
-
-test("Given the server, when a request with the key names the plugin's host, then it lets it in", async () => {
-  const { ask } = started();
-
-  const response = await ask(
-    "/api/messages",
-    { method: "POST", body: DRAFT },
-    { "X-Utsushi-Key": KEY },
-  );
-
-  expect(response.status).toBe(202);
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 403,
+    text: "utsushi: refused the host evil.example; the plugin reaches http://localhost:7468",
+  });
 });
 
 test("Given the server, when another user of the machine looks at the mod's socket, then only the designer's user may open it", () => {

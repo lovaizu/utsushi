@@ -16,6 +16,11 @@ const KEY = /^[A-Za-z0-9_-]{22}$/;
 /** A data folder or a key file that the mod can't prepare, named with what to do. */
 export class Unprepared extends Error {}
 
+// An error of the system on a file or a folder, such as ENOTDIR, which names the path and the call.
+function isSystemError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && typeof (error as NodeJS.ErrnoException).code === "string";
+}
+
 // 128 random bits in URL-safe Base64 without padding, 22 characters.
 function newKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -57,21 +62,30 @@ export function copyPlugin(data: string): string {
 
 /**
  * Readies the data folder `data`, which it makes where it isn't, and gives the key and the path of
- * the manifest. Throws Unprepared, naming what it takes, where `data` isn't an absolute path, and as
- * keyOf says.
+ * the manifest. Throws Unprepared, naming what it takes, where `data` isn't an absolute path; naming
+ * the system's error, with its path, where the system refuses to make or write a file or a folder in
+ * `data`, such as where `data` lies under a file; and as keyOf says.
  */
 export function prepare(data: string | undefined): { key: string; manifest: string } {
   if (data === undefined || !isAbsolute(data)) {
     throw new Unprepared(`the data folder must be an absolute path, not "${data ?? ""}"`);
   }
-  mkdirSync(data, { recursive: true });
-  return { key: keyOf(data), manifest: copyPlugin(data) };
+  try {
+    mkdirSync(data, { recursive: true });
+    return { key: keyOf(data), manifest: copyPlugin(data) };
+  } catch (error) {
+    if (!isSystemError(error)) throw error;
+    throw new Unprepared(
+      `can't ready the data folder ${data}, as ${error.message}; make ${data} a folder that your user may write in, and run /utsushi:up again`,
+    );
+  }
 }
 
 if (import.meta.main) {
   try {
     console.log(JSON.stringify(prepare(process.argv[2])));
   } catch (error) {
+    /* istanbul ignore if -- prepare() refuses with Unprepared alone; any other error is a fault of the code, which stops with its trace */
     if (!(error instanceof Unprepared)) throw error;
     console.error(`utsushi: ${error.message}`);
     process.exit(2);

@@ -105,7 +105,10 @@ test("Given the server, when a request names a file outside the page's folder, t
 
   const response = await served.ask("/..%2Fmanifest.json");
 
-  expect(response.status).toBe(404);
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 404,
+    text: "utsushi: no such file",
+  });
 });
 
 test("Given the server, when the plugin UI posts a draft with the key, then it answers 202 with the message's id, and the mod takes the message", async () => {
@@ -115,10 +118,13 @@ test("Given the server, when the plugin UI posts a draft with the key, then it a
     method: "POST",
     body: JSON.stringify(DRAFT),
   });
-  const { id } = (await response.json()) as { id: string };
+  const body = (await response.json()) as { id: string };
 
-  expect(response.status).toBe(202);
-  expect(await (await served.tell("/messages")).json()).toEqual([{ id, ...DRAFT }]);
+  expect({ status: response.status, body }).toEqual({
+    status: 202,
+    body: { id: expect.any(String) },
+  });
+  expect(await (await served.tell("/messages")).json()).toEqual([{ id: body.id, ...DRAFT }]);
 });
 
 test("Given the server, when the plugin UI posts what isn't a draft, then it answers 400, naming what a draft takes", async () => {
@@ -148,8 +154,47 @@ test("Given the server, when the plugin posts to a path of the page, then it ans
 
   const response = await served.ask("/index.js", { method: "POST" });
 
-  expect(response.status).toBe(404);
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 404,
+    text: "utsushi: no such request",
+  });
 });
+
+test("Given the server, when the plugin UI connects, then it answers 200 with a stream of events that no cache keeps", async () => {
+  const served = started();
+
+  const response = await served.askWithKey("/api/events", {
+    headers: { "X-Utsushi-Version": "1" },
+  });
+
+  expect({
+    status: response.status,
+    type: response.headers.get("Content-Type"),
+    cache: response.headers.get("Cache-Control"),
+  }).toEqual({ status: 200, type: "text/event-stream", cache: "no-store" });
+  await response.body!.cancel();
+});
+
+// Longer than the 10 seconds that Bun's server waits on a quiet connection before it closes it.
+const QUIET = 15_000;
+
+test(
+  "Given a plugin UI that follows the stream, when no event goes for longer than Bun's idle timeout, then the stream stays open and tells the next reply",
+  async () => {
+    const served = started();
+    const id = await posted(served);
+    const reader = await follow(served);
+    await read(reader, 1);
+    await Bun.sleep(QUIET);
+
+    await served.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Yes" }) });
+
+    expect(await read(reader, 1)).toBe(
+      `event: reply\ndata: ${JSON.stringify({ id, reply: "Yes" })}\n\n`,
+    );
+  },
+  QUIET + 10_000,
+);
 
 test("Given a message of the run, when the plugin UI connects, then the stream starts with the message", async () => {
   const served = started();
@@ -173,7 +218,10 @@ test("Given a plugin UI that follows the stream, when the mod posts a reply, the
     body: JSON.stringify({ id, reply: "Yes" }),
   });
 
-  expect(response.status).toBe(204);
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 204,
+    text: "",
+  });
   expect(await read(reader, 1)).toBe(
     `event: reply\ndata: ${JSON.stringify({ id, reply: "Yes" })}\n\n`,
   );
