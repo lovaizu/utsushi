@@ -111,6 +111,17 @@ test("Given the server, when a request names a file outside the page's folder, t
   });
 });
 
+test("Given the server, when a request names a path that doesn't decode, then it answers 404", async () => {
+  const served = started();
+
+  const response = await served.ask("/%E0%A4%A");
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 404,
+    text: "utsushi: no such file",
+  });
+});
+
 test("Given the server, when the plugin UI posts a draft with the key, then it answers 202 with the message's id, and the mod takes the message", async () => {
   const served = started();
 

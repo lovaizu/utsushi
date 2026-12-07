@@ -37,13 +37,22 @@ async function answerMessage<T>(
   return answer(value);
 }
 
+// The path in the system that the request's path names, or undefined where it doesn't decode.
+function pathOf(pathname: string): string | undefined {
+  try {
+    return normalize(join(PAGE, decodeURIComponent(pathname === "/" ? "/index.html" : pathname)));
+  } catch (error) {
+    /* istanbul ignore if -- decodeURIComponent() throws URIError alone */
+    if (!(error instanceof URIError)) throw error;
+    return undefined;
+  }
+}
+
 // A file of the plugin UI's page, index.html for the page's own address, or 404 for a path that
-// names no file of it.
+// names no file of it or doesn't decode.
 async function file(pathname: string): Promise<Response> {
-  const path = normalize(
-    join(PAGE, decodeURIComponent(pathname === "/" ? "/index.html" : pathname)),
-  );
-  const found = path.startsWith(PAGE + sep) ? Bun.file(path) : undefined;
+  const path = pathOf(pathname);
+  const found = path?.startsWith(PAGE + sep) ? Bun.file(path) : undefined;
   if (found === undefined || !(await found.exists())) {
     return new Response("utsushi: no such file", { status: 404 });
   }
@@ -115,7 +124,8 @@ function serveMod(settings: Settings, conversation: Conversation): void {
  * guard.ts's refusalOf says. It gives the plugin UI's page from PAGE with no key; the stream of the
  * conversation's events at GET /api/events; and, at POST /api/messages, takes a draft of the
  * protocol's form, giving 202 with `{ "id": <the message's id> }`, or 400 naming what it takes.
- * Any other path under /api/ or method gets 404, as does a path that names no file of the page.
+ * Any other path under /api/ or method gets 404, as does a path that names no file of the page or
+ * doesn't decode.
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and holds none after; takes,
  * at POST /replies, a reply of the protocol's form, giving 204, 404 where no message of this run has
