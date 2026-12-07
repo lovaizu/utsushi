@@ -53,14 +53,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "006",
-      "task": "Add plugins/utsushi/scripts/, which holds the script that the mod runs at each start to ready the data folder and copy the plugin's build to its stable place, to the Directory structure of docs/architecture.md.",
-      "kind": "architecture",
-      "next": "fixer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",

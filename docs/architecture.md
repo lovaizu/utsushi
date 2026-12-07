@@ -888,6 +888,7 @@ Strategies:
 plugins/utsushi/                 what Claude Code installs for the designer, as it stands
 ├── .claude-plugin/plugin.json
 ├── hooks/                       the mod
+├── scripts/                     what the mod runs at each start to ready Utsushi's data folder and copy the plugin's build there, to a place that no update moves
 ├── protocol/                    the protocol that the mod, the server, and the plugin share, with its version
 ├── server/                      the server on Bun
 │   ├── design/                  the design reader
