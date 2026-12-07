@@ -1,0 +1,72 @@
+{
+ "result": "evaluated",
+ "good": [
+  {
+   "condition": "N1",
+   "lines": [
+    "// The one meeting point of the Claude Code session and the Figma plugin: on which port it listens,",
+    "// Which answer each request gets: on the address at which the plugin reaches the server, and on the",
+    "// Which requests of the plugin the server lets in: only those that name the server's own host and",
+    "// What the server is started with, read from the environment that the mod gives it.",
+    "// The conversation of this run: each message of the designer, held until the mod takes it, each",
+    "// How a message of the designer reads as a prompt in the session, and how the mod finds the message",
+    "// What the plugin main answers to each ask of the plugin UI: the key it keeps, the file it's open in,",
+    "// How the plugin UI asks the plugin main: each ask goes to Figma's window, which holds the plugin UI,",
+    "// How the plugin UI talks to Utsushi's server, which serves it: each message goes as JSON under the"
+   ]
+  },
+  {
+   "condition": "N3",
+   "lines": [
+    " * Submits the first message that waits, where none is in the session, so that each has a turn of its",
+    "  if (state.inSession !== undefined) return;",
+    "      return `the Utsushi server of another Claude Code session holds port ${PORT}; end that session, or talk to Claude Code from it`;",
+    "  chmodSync(settings.socket, 0o600);",
+    "    hostname: \"127.0.0.1\",",
+    "  if (host !== HOST) {"
+   ]
+  },
+  {
+   "condition": "N5",
+   "lines": [
+    "import { register } from \"../../../plugins/utsushi/hooks/register\";",
+    "import { events, post, Refused, WrongVersion } from \"../../../../../figma/src/ui/api/server\";",
+    "import { answerOf, askOf } from \"../../../../figma/src/main/asks\";",
+    "  const port = serve({ key: KEY, socket }, 0);"
+   ]
+  },
+  {
+   "condition": "N7",
+   "lines": [
+    "bun = \"1.4.5\"",
+    "mise install",
+    "bun install --frozen-lockfile",
+    "    \"test\": \"bun test --isolate --conditions=browser\","
+   ]
+  },
+  {
+   "condition": "N8",
+   "lines": [
+    "      `UTSUSHI_KEY must be 22 characters of URL-safe Base64 without padding, not \"${key}\"`,",
+    "      `${file} holds no key of Utsushi; delete it and run /utsushi:up again, which makes a new key that you paste into the plugin once`,",
+    "  return `another program holds port ${PORT} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again`;",
+    "    throw new WrongMessage(\"a message's \\\"text\\\" must be the designer's words\");",
+    "    return `${refused}Paste the key that /utsushi:up gave in Claude Code.`;"
+   ]
+  }
+ ],
+ "more": [
+  {
+   "condition": "N2",
+   "good_when": "A maintainer who reads only the opening of scripts/prepare.ts, which states how the mod runs the script and what it gives, knows every way it ends. The opening says that wherever the script can't ready the folder it writes why and exits with 2. But a data folder it can't make, such as one under a file, ends it with 1 and Bun's code frame and stack trace, and /utsushi:up passes that whole text to the designer as the refusal. Their own test, 'Given a data folder under a file, ... then the script ends with 1', agrees with the code, not with the opening. Once this is good, the opening and the script's real ends agree, so a caller that relies on exit 2 and one line of why gets what it was promised."
+  },
+  {
+   "condition": "N4",
+   "good_when": "Each behavior that the designer relies on has a test case that names it, so that a maintainer's change that breaks it fails a test. The server keeps the plugin UI's stream of events open while no message goes, the line `server.timeout(request, 0);` in server/serve.ts, but no case names it. In the trial, with that line removed, all 168 tests and the 100% coverage still passed, while a stream left quiet broke after about 10 seconds (curl: partial transfer at 12 s, where the code as it stands stayed open past 16 s). The designer would then see 'Utsushi's server stopped answering' after any pause of 10 seconds. The stream's Content-Type and Cache-Control likewise have no case."
+  },
+  {
+   "condition": "N6",
+   "good_when": "Each test fails whenever any part of its case's result changes, and each case has one test. In the trial, a change to the server's answer for a POST to a page path ('no such file' in place of 'no such request'), and one to the 401 body for a wrong key on /api/messages, both passed every test under tests/unit/server and tests/security. Those tests check the status alone: 'Given the server, when the plugin posts to a path of the page, then it answers 404', 'Given the server, when a request names a file outside the page's folder, then it answers 404', 'Given a request of the API with another key, when the server checks it, then it refuses it with 401', and every case in tests/security/server.test.ts. Some cases are also tested twice through the same branch of the server: 'Given the server, when a request for the plugin UI's page carries no key, then it gives the page' (security, status only) and 'Given the server, when the plugin's window loads its address without the key, then it gives the plugin UI's page' (unit). Once this is good, a maintainer who changes an answer gets the one test of that case failing, and doesn't have to update a duplicate."
+  }
+ ]
+}
