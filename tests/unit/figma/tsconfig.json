@@ -1,0 +1,19 @@
+// The Figma plugin's tests, which run on Bun with the plugin's code as Figma and a browser run it:
+// Bun's globals, the globals of Figma's Plugin API, which the plugin main reads, and the DOM, with
+// Solid's JSX, which the plugin UI reads.
+{
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["bun", "@figma/plugin-typings"]
+  },
+  "include": ["."]
+}

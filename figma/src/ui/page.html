@@ -1,0 +1,57 @@
+<!doctype html>
+<!--
+  The page of the plugin UI that the server serves, as figma/build.ts writes it beside index.js, the
+  bundle of index.tsx.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Utsushi</title>
+    <style>
+      body {
+        margin: 0;
+        font: 12px/1.5 system-ui, sans-serif;
+        color: #1e1e1e;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+      }
+      ol {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      p {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+      .message {
+        font-weight: 600;
+      }
+      .layers {
+        color: #6e6e6e;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      textarea {
+        min-height: 4em;
+        font: inherit;
+      }
+      button {
+        align-self: flex-end;
+        font: inherit;
+      }
+    </style>
+    <script type="module" src="/index.js"></script>
+  </head>
+  <body></body>
+</html>

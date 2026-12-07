@@ -1,0 +1,51 @@
+// Utsushi's mod as the tests of its hooks drive it, on the double of Claude Code's engine: a session
+// started, /utsushi:up run, the designer's messages pulled, and what the mod posted to the server.
+import { register } from "../../../plugins/utsushi/hooks/register";
+import {
+  engineFor,
+  eventOf,
+  settle,
+  type CallName,
+  type Engine,
+} from "../../contract/claude-code/engine";
+
+/** What the mod posted to the server's `path`, each body read from its JSON, in order. */
+export function postedTo(engine: Engine, path: string): unknown[] {
+  return engine
+    .argsOf("http.fetch")
+    .filter(([url]) => url === `http://utsushi${path}`)
+    .map(([, init]) => JSON.parse((init as { body: string }).body));
+}
+
+/** Gives the engine with the mod, as a session has started, each reply reaching the server. */
+export async function started(): Promise<Engine> {
+  const engine = engineFor(register);
+  engine.always("tool.register", "tool.register");
+  engine.always("http.fetch /replies", "http.fetch, a post to the server");
+  engine.always("ui.toast", "ui.toast");
+  await engine.raise("session.start", eventOf("session.start"));
+  return engine;
+}
+
+/**
+ * Has /utsushi:up ready the data folder and start the server, with `spawned` as its process, and
+ * gives what the tool gave.
+ */
+export async function up(
+  engine: Engine,
+  spawned: CallName = "process.spawn, the server ready, then stopped",
+): Promise<unknown> {
+  engine.answer("process.hookEnv", "process.hookEnv");
+  engine.answer("process.run scripts/prepare.ts", "process.run, scripts/prepare.ts");
+  engine.answer("process.spawn", spawned);
+  const result = await engine.raise("tool.run mcp__utsushi__start", eventOf("tool.run, start"));
+  await settle();
+  return result;
+}
+
+/** Has the mod pull the designer's messages once, which the server answers with the record `pulled`. */
+export async function pull(engine: Engine, pulled: CallName): Promise<void> {
+  engine.answer("http.fetch /messages", pulled);
+  engine.tick();
+  await settle();
+}

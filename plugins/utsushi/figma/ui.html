@@ -1,6 +1,30 @@
+<!doctype html>
 <!--
-  What the plugin's window loads first: where it finds the plugin UI, which the server serves.
-  TODO(rn@ccpm): navigate the window to http://localhost:7468, which figma/manifest.json names, and
-  tell the designer to run /utsushi:up in Claude Code in their project, then to open the plugin
-  again, where no server answers there.
+  What the plugin's window loads first, as the manifest names it: the page in which loader.ts runs,
+  which figma/build.ts writes into ui.html in place of the comment in the script.
 -->
+<html lang="en">
+  <body style="margin: 16px; font: 12px/1.5 system-ui, sans-serif">
+    <script>
+      (() => {
+  // plugins/utsushi/protocol/index.ts
+  var PORT = 7468;
+  var ADDRESS = `http://localhost:${PORT}`;
+
+  // figma/src/ui/loader.ts
+  var NO_SERVER = "Utsushi's server doesn't answer. Run /utsushi:up in Claude Code in your project, then open this plugin again.";
+  async function load() {
+    try {
+      await fetch(`${ADDRESS}/`, { mode: "no-cors" });
+    } catch {
+      document.body.textContent = NO_SERVER;
+      return;
+    }
+    location.replace(`${ADDRESS}/`);
+  }
+  load();
+})();
+
+    </script>
+  </body>
+</html>

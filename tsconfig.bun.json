@@ -1,5 +1,6 @@
-// The code that runs on Bun: the server, the protocol, the build of the Figma plugin, the tests but
-// those of the mod, and the checks' settings.
+// The code that runs on Bun: the server, the protocol, the script that the mod runs, the build of
+// the Figma plugin, the tests but those of the mod, with the double of Claude Code's engine, and
+// those of the Figma plugin, and the checks' settings.
 {
   "compilerOptions": {
     "target": "ESNext",
@@ -15,8 +16,10 @@
     "*.ts",
     "plugins/utsushi/server",
     "plugins/utsushi/protocol",
+    "plugins/utsushi/scripts",
     "figma/build.ts",
+    "figma/solid.ts",
     "tests"
   ],
-  "exclude": ["tests/unit/hooks"]
+  "exclude": ["tests/unit/hooks", "tests/contract/claude-code", "tests/unit/figma"]
 }

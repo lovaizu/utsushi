@@ -1,8 +1,8 @@
-// The conversation that the designer has inside Figma, and the carrying of each ask of the server
-// to the plugin main and its answer back.
+// The page that the server serves in the plugin's window, as figma/build.ts bundles it: the plugin UI
+// shown in the page's body, and its connection to the server, made as the page opens.
+import { render } from "@solidjs/web";
+import App from "./App";
+import { connect } from "./state/conversation";
 
-// TODO(rn@ccpm): connect to the server with the key, the file, and the plugin main's version of the
-// protocol, and ask the designer for the key where the server refuses the one the plugin keeps.
-// TODO(rn@ccpm): send each message that the designer types, naming the file and the layers
-// selected, and show each reply under its message.
-// TODO(rn@ccpm): carry each ask of the server to the plugin main, and its answer back.
+render(() => <App />, document.body);
+void connect();

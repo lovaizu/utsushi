@@ -1,7 +1,9 @@
-// The plugin UI, which runs in the plugin's window as a page of a browser.
-// TODO(rn@ccpm): the settings of Solid's JSX, once the plugin UI is built with Solid.
+// The plugin UI, which runs in the plugin's window as a page of a browser, its JSX Solid's, which
+// figma/solid.ts compiles.
 {
   "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
     "target": "ES2020",
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "module": "ESNext",

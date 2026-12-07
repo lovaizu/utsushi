@@ -1,19 +1,21 @@
 // Which of Utsushi's code the unit tests count lines and branches of, and how: each module of the
-// mod, the server, the protocol, and the Figma plugin's source, counted by Istanbul as Bun loads
-// it, where UTSUSHI_COVERAGE names the folder that each process writes what it counted to. Bun's
-// own coverage counts lines and functions alone, and docs/architecture.md's Test strategy asks for
-// every branch too.
+// mod, the server, the protocol, the script that the mod runs, and the Figma plugin's source,
+// counted by Istanbul as Bun loads it, where UTSUSHI_COVERAGE names the folder that each process
+// writes what it counted to; a Solid component is counted in its source, and then compiled as
+// figma/solid.ts compiles it. Bun's own coverage counts lines and functions alone, and
+// docs/architecture.md's Test strategy asks for every branch too.
 import { plugin } from "bun";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInstrumenter } from "istanbul-lib-instrument";
+import { compiled } from "../../figma/solid";
 
 /** The top of the repository, from which each counted module is named. */
 export const TOP = join(import.meta.dir, "..", "..");
 
 /** The globs, from the repository's top, of the modules that the tests count. */
 export const COUNTED = [
-  "plugins/utsushi/{hooks,server,protocol}/**/*.{ts,tsx}",
+  "plugins/utsushi/{hooks,server,protocol,scripts}/**/*.{ts,tsx}",
   "figma/src/**/*.{ts,tsx}",
 ];
 
@@ -29,7 +31,7 @@ export function parserPlugins(path: string): string[] {
 
 // A declaration file holds types alone, which run no line.
 const COUNTED_PATH = new RegExp(
-  `^${TOP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:plugins/utsushi/(?:hooks|server|protocol)|figma/src)/.+(?:(?<!\\.d)\\.ts|\\.tsx)$`,
+  `^${TOP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:plugins/utsushi/(?:hooks|server|protocol|scripts)|figma/src)/.+(?:(?<!\\.d)\\.ts|\\.tsx)$`,
 );
 
 // The variable that Istanbul's counters live in, on the global object.
@@ -59,10 +61,13 @@ export function count(): () => void {
   plugin({
     name: "utsushi coverage",
     setup(build) {
-      build.onLoad({ filter: COUNTED_PATH }, async ({ path }) => ({
-        contents: instrumenter(path).instrumentSync(await Bun.file(path).text(), path),
-        loader: path.endsWith(".tsx") ? "tsx" : "ts",
-      }));
+      build.onLoad({ filter: COUNTED_PATH }, async ({ path }) => {
+        const counting = instrumenter(path).instrumentSync(await Bun.file(path).text(), path);
+        return {
+          contents: path.endsWith(".tsx") ? compiled(counting, path) : counting,
+          loader: "ts",
+        };
+      });
     },
   });
   return () => {

@@ -1,0 +1,223 @@
+{
+ "claudeCode": "2.1.337",
+ "how": "Recorded from real Claude Code 2.1.337 sessions of claude -p with stream-json input that ran Utsushi's mod from a copy of plugins/utsushi whose hooks/register.ts logged, by $.process.run of tee, each event that reached its hooks and each call of $ that it made, with what came back; then curated: each call's value as the caller of $ gets it, the paths of the machine put as /work and /home/user, and Claude Code's process id put as 1000. The main session ran /utsushi:up, took two messages that curl posted to the server as the plugin UI does, the second interrupted by stream-json's control request interrupt, and a third message that Claude Code dropped after the interrupt; the http.fetch to a socket that isn't there was made once as the session started, and the process.run of a command that isn't installed once as another session started. Three more sessions ran /utsushi:up alone: one with a key file that held no key, one while a server of another program held port 7468, and one while the Utsushi server of another session held it. The call ui.toast gives nothing, as the engine's types say; a process.spawn's chunks are what the mod read, and the value that the stream ended with went unrecorded, as the mod reads none.",
+ "calls": {
+  "tool.register": {
+   "result": {
+    "tool": "mcp__utsushi__start"
+   }
+  },
+  "http.fetch, a socket that isn't there": {
+   "error": {
+    "name": "HooksError",
+    "message": "utsushi: $.http.fetch(http://utsushi/replies) over /nonexistent/utsushi.sock failed: ENOENT: ENOENT: Was there a typo in the url or port?"
+   }
+  },
+  "http.fetch, the messages, none": {
+   "result": {
+    "status": 200,
+    "ok": true,
+    "headers": {
+     "content-length": "2",
+     "content-type": "application/json;charset=utf-8",
+     "date": "Sun, 06 Dec 2026 14:01:33 GMT"
+    },
+    "text": "[]"
+   }
+  },
+  "http.fetch, the messages, one": {
+   "result": {
+    "status": 200,
+    "ok": true,
+    "headers": {
+     "content-length": "192",
+     "content-type": "application/json;charset=utf-8",
+     "date": "Sun, 06 Dec 2026 14:01:38 GMT"
+    },
+    "text": "[{\"id\":\"702abb15-c1e3-457d-be88-c773a1e0ecc7\",\"text\":\"What is 2 + 3? Answer with the number alone.\",\"file\":\"Landing page\",\"layers\":[{\"id\":\"1:23\",\"name\":\"Hero\"},{\"id\":\"4:56\",\"name\":\"Button\"}]}]"
+   }
+  },
+  "http.fetch, the messages, the next, to be interrupted": {
+   "result": {
+    "status": 200,
+    "ok": true,
+    "headers": {
+     "content-length": "155",
+     "content-type": "application/json;charset=utf-8",
+     "date": "Sun, 06 Dec 2026 14:01:42 GMT"
+    },
+    "text": "[{\"id\":\"21fbddea-19d6-4164-a21f-8e89901ed49e\",\"text\":\"Count from 1 to 300 in words, one number per line, with no tool.\",\"file\":\"Landing page\",\"layers\":[]}]"
+   }
+  },
+  "http.fetch, the messages, the next after the interrupt": {
+   "result": {
+    "status": 200,
+    "ok": true,
+    "headers": {
+     "content-length": "101",
+     "content-type": "application/json;charset=utf-8",
+     "date": "Sun, 06 Dec 2026 14:01:46 GMT"
+    },
+    "text": "[{\"id\":\"d0db0ee6-c165-4c59-bec2-fa67980ba227\",\"text\":\"Say hello.\",\"file\":\"Landing page\",\"layers\":[]}]"
+   }
+  },
+  "http.fetch, a post to the server": {
+   "result": {
+    "status": 204,
+    "ok": true,
+    "headers": {
+     "date": "Sun, 06 Dec 2026 14:01:41 GMT"
+    },
+    "text": ""
+   }
+  },
+  "process.hookEnv": {
+   "result": {
+    "CLAUDECODE": "1",
+    "CLAUDE_CODE_SESSION_ID": "5bc4503f-e266-4e1c-bfaf-0db60ce4232c",
+    "CLAUDE_CODE_CHILD_SESSION": "1",
+    "CLAUDE_CODE_SESSION_ATTENDED": "0",
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": "0",
+    "CLAUDE_PID": "1000",
+    "CLAUDE_CODE_CHILD_NOTES_DIR": "/tmp/user/-work-project/5bc4503f-e266-4e1c-bfaf-0db60ce4232c/started",
+    "CLAUDE_PROJECT_DIR": "/work/project",
+    "CLAUDE_PLUGIN_ROOT": "/work/plugins/utsushi",
+    "CLAUDE_PLUGIN_DATA": "/home/user/.claude/plugins/data/utsushi-inline"
+   }
+  },
+  "process.run, scripts/prepare.ts": {
+   "result": {
+    "exitCode": 0,
+    "stdout": "{\"key\":\"6N89em3bqm0f0w2DCaP33g\",\"manifest\":\"/home/user/.claude/plugins/data/utsushi-inline/figma/manifest.json\"}\n",
+    "stderr": "",
+    "isStdoutTruncated": false,
+    "isStderrTruncated": false
+   }
+  },
+  "process.run, scripts/prepare.ts, a key file that holds no key": {
+   "result": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "utsushi: /home/user/.claude/plugins/data/utsushi-inline/key holds no key of Utsushi; delete it and run /utsushi:up again, which makes a new key that you paste into the plugin once\n",
+    "isStdoutTruncated": false,
+    "isStderrTruncated": false
+   }
+  },
+  "process.spawn, the server ready, then stopped": {
+   "chunks": [
+    {
+     "stream": "stdout",
+     "text": "ready\n"
+    }
+   ]
+  },
+  "process.spawn, another program holds the port": {
+   "chunks": [
+    {
+     "stream": "stderr",
+     "text": "utsushi: another program holds port 7468 of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n"
+    }
+   ]
+  },
+  "process.spawn, another session's server holds the port": {
+   "chunks": [
+    {
+     "stream": "stderr",
+     "text": "utsushi: the Utsushi server of another Claude Code session holds port 7468; end that session, or talk to Claude Code from it\n"
+    }
+   ]
+  },
+  "prompt.submit, taken": {
+   "result": {
+    "text": "[Utsushi 702abb15-c1e3-457d-be88-c773a1e0ecc7] The designer wrote this in the Utsushi plugin in Figma, in the file \"Landing page\", with the layers selected: \"Hero\" (1:23), \"Button\" (4:56). Your reply that ends this turn shows to them in the plugin.\n\nWhat is 2 + 3? Answer with the number alone.",
+    "origin": {
+     "kind": "plugin",
+     "name": "utsushi"
+    }
+   }
+  },
+  "prompt.submit, dropped after an interrupt": {
+   "result": {
+    "drop": "the session was stopped and nobody has sent input since"
+   }
+  },
+  "ui.toast": {
+   "result": null
+  },
+  "process.run, a command that isn't installed": {
+   "error": {
+    "name": "HooksError",
+    "message": "utsushi: $.process.run(utsushi-no-such-command) failed to start: ENOENT: Executable not found in $PATH: \"utsushi-no-such-command\""
+   }
+  }
+ },
+ "events": {
+  "session.start": {
+   "cwd": "/work/project",
+   "surface": null,
+   "isInteractive": false
+  },
+  "tool.run, start": {
+   "tool": "mcp__utsushi__start",
+   "tool_use_id": "toolu_019RJHMgDdUX89gBzTGExWun"
+  },
+  "turn.start, the user's prompt": {
+   "text": "<command-message>utsushi:up</command-message>\n<command-name>/utsushi:up</command-name>",
+   "turnId": "a0308f2f-bdfb-4cf2-a9a5-e72dcbb43e88"
+  },
+  "turn.start, a message of Utsushi's": {
+   "text": "The utsushi plugin sent a message:\n[Utsushi 702abb15-c1e3-457d-be88-c773a1e0ecc7] The designer wrote this in the Utsushi plugin in Figma, in the file \"Landing page\", with the layers selected: \"Hero\" (1:23), \"Button\" (4:56). Your reply that ends this turn shows to them in the plugin.\n\nWhat is 2 + 3? Answer with the number alone.\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.",
+   "turnId": "32a0c5dc-6383-4574-8643-6a564c909b6f"
+  },
+  "turn.start, a message of Utsushi's interrupted": {
+   "text": "The utsushi plugin sent a message:\n[Utsushi 21fbddea-19d6-4164-a21f-8e89901ed49e] The designer wrote this in the Utsushi plugin in Figma, in the file \"Landing page\", with no layer selected. Your reply that ends this turn shows to them in the plugin.\n\nCount from 1 to 300 in words, one number per line, with no tool.\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.",
+   "turnId": "3196a561-98ba-4789-92e1-ba65b616527b"
+  },
+  "turn.complete, the user's prompt": {
+   "answer": "このセッション用の Utsushi サーバーが動いています。\n\nキー:\n```\n6N89em3bqm0f0w2DCaP33g\n```\n\nマニフェスト:\n```\n/home/user/.claude/plugins/data/utsushi-inline/figma/manifest.json\n```\n\n1. Figma デスクトップアプリで Utsushi プラグインを開いてください。初めて使うときは、Plugins > Development > Import plugin from manifest から上のマニフェストを読み込んでください。\n2. プラグインがキーを求めたら、上のキーを貼り付けてください。キーはプラグインが覚えておきます。",
+   "durationMs": 9980,
+   "isAborted": false,
+   "turnId": "a0308f2f-bdfb-4cf2-a9a5-e72dcbb43e88",
+   "reason": "answer",
+   "usage": {
+    "input_tokens": 6,
+    "output_tokens": 380,
+    "cache_read_input_tokens": 88483,
+    "cache_creation_input_tokens": 0,
+    "model": "claude-opus-5-5"
+   }
+  },
+  "turn.complete, a message of Utsushi's": {
+   "answer": "5",
+   "durationMs": 3398,
+   "isAborted": false,
+   "turnId": "32a0c5dc-6383-4574-8643-6a564c909b6f",
+   "reason": "answer",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 3,
+    "cache_read_input_tokens": 29946,
+    "cache_creation_input_tokens": 477,
+    "ephemeral_5m_input_tokens": 0,
+    "ephemeral_1h_input_tokens": 477,
+    "model": "claude-opus-5-5"
+   }
+  },
+  "turn.complete, a message of Utsushi's interrupted": {
+   "answer": "one\ntwo\nthree\nfour\nfive",
+   "durationMs": 3320,
+   "isAborted": true,
+   "turnId": "3196a561-98ba-4789-92e1-ba65b616527b",
+   "reason": "aborted",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 4,
+    "cache_read_input_tokens": 30423,
+    "cache_creation_input_tokens": 181,
+    "ephemeral_5m_input_tokens": 0,
+    "ephemeral_1h_input_tokens": 181,
+    "model": "claude-opus-5-5"
+   }
+  }
+ }
+}

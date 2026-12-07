@@ -1,16 +1,232 @@
-// Utsushi in the Claude Code session: which tools Claude Code gets to start the server and reach
-// the Figma file, and the order in which the designer's words reach the session, one turn at a time.
-import type { Register } from "claude-code";
+// Utsushi in the Claude Code session: the tool that /utsushi:up calls, which readies Utsushi's data
+// folder, starts the server, and gives what /utsushi:up tells the designer; the order in which the
+// designer's messages reach the session, one turn at a time; and which reply goes back to each. The
+// server runs as a process that the session spawned, which Claude Code ends as the session's
+// process ends, before the session's end reaches the mod, as the record in tests/contract/claude-code/ shows.
+import type {
+  EngineInterface,
+  ProcessRunResult,
+  Register,
+  Timer,
+  TurnCompleteInput,
+} from "claude-code";
+import type { Message } from "../protocol";
+import { idOfPrompt, promptOf } from "./prompt";
+
+// How often the mod asks the server for the designer's messages.
+const PULL_MS = 250;
+// The host that the mod's requests name; the Unix socket, not the name, reaches the server.
+const SOCKET_URL = "http://utsushi";
+// What the server prints once it listens.
+const READY = /^ready$/m;
+// The input schema of the tool start, which takes no input.
+const NO_INPUT = { type: "object", properties: {}, additionalProperties: false };
 
 /**
- * Gives the session Utsushi's tools, and carries the designer's words in and the replies out.
- * Registers nothing yet.
+ * The server that this session runs: what /utsushi:up tells the designer of it, the mod's socket,
+ * and the pull of the designer's messages.
  */
-// TODO(rn@ccpm): the tool mcp__utsushi__start, which /utsushi:up calls: it copies the Figma
-// plugin's build to Utsushi's data folder, makes the key once, starts server/index.ts on Bun with
-// the key and a Unix socket, and gives the key and where the manifest lies, or the server's refusal.
-// TODO(rn@ccpm): the pull of the designer's messages from the server, each submitted as a prompt in
-// a turn of its own, and the reply that ends the turn posted back to the server.
-// TODO(rn@ccpm): the stop of the server as the session that started it ends.
-// TODO(rn@ccpm): the read tool, which asks the server for a design read of the layers of a file.
-export const register: Register = () => {};
+type Running = { told: string; socket: string; pull: Timer };
+
+/**
+ * The server that this session runs, where /utsushi:up started one; whether a pull is under way;
+ * the designer's messages waiting to go to the session; the id of the one in the session whose turn
+ * hasn't ended; and the id of the message that each turn under way started, by the turn's id.
+ */
+type State = {
+  running?: Running;
+  isPulling: boolean;
+  waiting: Message[];
+  inSession?: string;
+  turns: Map<string, string>;
+};
+
+/**
+ * Starts the server, resolving once it prints `ready`, and rejecting with what it wrote on its
+ * standard error, which names Utsushi, where it stops before that. `stopped` runs once the server
+ * stops after it was ready.
+ */
+function serve(
+  $: EngineInterface,
+  env: Record<string, string>,
+  stopped: () => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let isReady = false;
+    let printed = "";
+    let said = "";
+    // Bun started the script before it, so the spawn of the server starts.
+    void (async () => {
+      const server = $.process.spawn({ argv: ["bun", `${$.plugin.root}/server/index.ts`], env });
+      for await (const { stream, text } of server) {
+        if (stream === "stderr") said += text;
+        else printed += text;
+        if (!isReady && READY.test(printed)) {
+          isReady = true;
+          resolve();
+        }
+      }
+      if (isReady) stopped();
+      else reject(new Error(said.trim()));
+    })();
+  });
+}
+
+/** Posts the reply to the message `id` to the server, telling the designer in Claude Code where it can't. */
+async function postReply(
+  $: EngineInterface,
+  state: State,
+  id: string,
+  reply: string,
+): Promise<void> {
+  if (state.running === undefined) return;
+  try {
+    await $.http.fetch(`${SOCKET_URL}/replies`, {
+      method: "POST",
+      body: JSON.stringify({ id, reply }),
+      socketPath: state.running.socket,
+    });
+  } catch (error) {
+    $.ui.toast(`utsushi: a reply didn't reach the Figma plugin: ${String(error)}`);
+  }
+}
+
+/**
+ * Submits the first message that waits, where none is in the session, so that each has a turn of its
+ * own, as Claude Code may take prompts queued together in one turn. The next goes once that turn
+ * ends, or, where Claude Code dropped the prompt, at the next pull, the drop going back as the
+ * message's reply.
+ */
+async function submitNext($: EngineInterface, state: State): Promise<void> {
+  if (state.inSession !== undefined) return;
+  const next = state.waiting.shift();
+  if (next === undefined) return;
+  // The turn may start before the submission resolves.
+  state.inSession = next.id;
+  const submitted = await $.prompt.submit({ text: promptOf(next) });
+  if (submitted.drop === undefined) return;
+  state.inSession = undefined;
+  await postReply(
+    $,
+    state,
+    next.id,
+    `utsushi: Claude Code didn't take the message: ${submitted.drop}`,
+  );
+}
+
+async function pull($: EngineInterface, state: State, socket: string): Promise<void> {
+  if (state.isPulling) return;
+  state.isPulling = true;
+  try {
+    const taken = await $.http.fetch(`${SOCKET_URL}/messages`, { socketPath: socket });
+    state.waiting.push(...(JSON.parse(taken.text) as Message[]));
+    await submitNext($, state);
+  } finally {
+    state.isPulling = false;
+  }
+}
+
+/** What /utsushi:up tells the designer once the server runs. */
+function toldOf(key: string, manifest: string): string {
+  return [
+    "Utsushi's server runs for this session.",
+    `Key: ${key}`,
+    `Manifest: ${manifest}`,
+    "Open the Utsushi plugin in the Figma desktop app. The first time, import it from the manifest above, by Plugins > Development > Import plugin from manifest. Where the plugin asks for the key, paste the key above; the plugin keeps it.",
+  ].join("\n");
+}
+
+/**
+ * Readies Utsushi's data folder, starts the server with the key and a socket of this session's, and
+ * gives what /utsushi:up tells the designer; or, where this session already runs the server, gives
+ * the same again. Gives a refusal, with what failed, where Claude Code can't run Bun, where the
+ * folder can't be readied, or where the server doesn't start.
+ */
+async function runStart(
+  $: EngineInterface,
+  state: State,
+): Promise<{ result: string } | { deny: string }> {
+  if (state.running !== undefined) return { result: state.running.told };
+  const hooked = await $.process.hookEnv();
+  const data =
+    hooked.CLAUDE_PLUGIN_DATA ??
+    /* istanbul ignore next -- Claude Code names each plugin's data folder */ "";
+  let prepared: ProcessRunResult;
+  try {
+    prepared = await $.process.run(["bun", `${$.plugin.root}/scripts/prepare.ts`, data]);
+  } catch (error) {
+    // The engine rejects the run where it can't start Bun, which the designer installs first.
+    return {
+      deny: `utsushi: Claude Code can't run Bun, which Utsushi runs on: ${(error as Error).message}. Install Bun from https://bun.sh, and run /utsushi:up again.`,
+    };
+  }
+  if (prepared.exitCode !== 0) return { deny: prepared.stderr.trim() };
+  const { key, manifest } = JSON.parse(prepared.stdout) as { key: string; manifest: string };
+  // The session's id in full would take the socket's path past the 103 bytes that
+  // server/settings.ts allows.
+  const socket = `${data}/${hooked.CLAUDE_CODE_SESSION_ID?.slice(0, 8)}.sock`;
+  try {
+    await serve($, { UTSUSHI_KEY: key, UTSUSHI_SOCKET: socket }, () => {
+      state.running?.pull.cancel();
+      state.running = undefined;
+      $.ui.toast("utsushi: the server stopped. Run /utsushi:up to start it again.");
+    });
+  } catch (error) {
+    return { deny: (error as Error).message };
+  }
+  const told = toldOf(key, manifest);
+  state.running = { told, socket, pull: $.clock.every(PULL_MS, () => void pull($, state, socket)) };
+  return { result: told };
+}
+
+/**
+ * The reply that the turn `e` ends with: Claude Code's last text, or why the turn ended without
+ * one, as where the designer interrupted it in Claude Code.
+ */
+function replyOf(e: TurnCompleteInput): string {
+  if (e.reason === "aborted")
+    return "utsushi: the turn was interrupted in Claude Code before it replied.";
+  return e.answer === "" ? `utsushi: the turn ended without a reply, by ${e.reason}.` : e.answer;
+}
+
+/**
+ * Gives the session the tool mcp__utsushi__start, which /utsushi:up's skill calls, and serves it;
+ * once the server runs, submits the designer's messages one at a time, each as a prompt that
+ * prompt.ts writes, and posts to the server, under each message's id, the reply that ends the turn
+ * that the message started, or the session's refusal of its prompt; and tells the designer in Claude
+ * Code where the server stops.
+ */
+export const register: Register = (on) => {
+  const state: State = { isPulling: false, waiting: [], turns: new Map() };
+
+  on("session.start", async ($, e, next) => {
+    // TODO(rn@ccpm): the read tool, which asks the server for a design read of the layers of a file.
+    await $.tool.register({
+      name: "start",
+      description:
+        "Starts Utsushi's server for /utsushi:up, or finds the one this session runs, and gives what /utsushi:up tells the designer, for /utsushi:up to say in the designer's language. Call it only as /utsushi:up says.",
+      inputSchema: NO_INPUT,
+    });
+    return next(e);
+  });
+
+  on("tool.run", { tool: "mcp__utsushi__start" }, ($) => runStart($, state));
+
+  // A turn of the main loop that a message started names the message's id in its prompt.
+  on("turn.start", ($, e, next) => {
+    const id = e.agentId === undefined ? idOfPrompt(e.text) : undefined;
+    if (id !== undefined && id === state.inSession) state.turns.set(e.turnId, id);
+    return next(e);
+  });
+
+  // Only the turn of the message in the session is kept, so the next message goes once it ends.
+  on("turn.complete", async ($, e, next) => {
+    const id = state.turns.get(e.turnId);
+    if (id === undefined) return next(e);
+    state.turns.delete(e.turnId);
+    await postReply($, state, id, replyOf(e));
+    state.inSession = undefined;
+    void submitNext($, state);
+    return next(e);
+  });
+};

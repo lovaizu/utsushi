@@ -1,12 +1,42 @@
-// The one meeting point of the Claude Code session and the Figma plugin: which requests the server
-// lets in, and to which plugin each ask of the session goes.
+// The one meeting point of the Claude Code session and the Figma plugin: on which port it listens,
+// and what its start says where it can't. Run it with Bun, as the mod does, with the settings that
+// settings.ts reads from the environment; it prints `ready` once it listens, and runs until Claude
+// Code ends it with the session that spawned it.
+import { PORT } from "../protocol";
+import { PROBE_ANSWER, PROBE_PATH, serve } from "./serve";
+import { settingsOf, WrongSetting, type Settings } from "./settings";
 
-// TODO(rn@ccpm): listen on 127.0.0.1 at the port that figma/manifest.json names, and refuse the
-// start where another session's server or another program holds that port, naming which.
-// TODO(rn@ccpm): serve the plugin UI's page with no key, and let in each other request only where
-// it carries the key and names the server's own host and port.
-// TODO(rn@ccpm): take the designer's messages from the plugin UI and hand them to the mod over its
-// Unix socket, one at a time, and send each reply that the mod posts back to the plugin UI.
-// TODO(rn@ccpm): send each ask of a read to the plugin open in the file that the ask names, and
-// refuse it where no plugin or more than one is open there, or where the plugin doesn't answer in
-// time.
+function fail(message: string): never {
+  console.error(`utsushi: ${message}`);
+  process.exit(2);
+}
+
+// What holds PORT where the server can't take it: the server of another session, which answers its
+// probe, or another program.
+async function holderOf(): Promise<string> {
+  try {
+    const probed = await fetch(`http://127.0.0.1:${PORT}${PROBE_PATH}`);
+    if ((await probed.text()) === PROBE_ANSWER) {
+      return `the Utsushi server of another Claude Code session holds port ${PORT}; end that session, or talk to Claude Code from it`;
+    }
+  } catch {
+    // A program that answers no HTTP holds the port all the same.
+  }
+  return `another program holds port ${PORT} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again`;
+}
+
+let settings: Settings;
+try {
+  settings = settingsOf(process.env);
+} catch (error) {
+  /* istanbul ignore if -- settingsOf() throws WrongSetting alone */
+  if (!(error instanceof WrongSetting)) throw error;
+  fail(error.message);
+}
+try {
+  serve(settings, PORT);
+} catch (error) {
+  if ((error as { code?: string }).code !== "EADDRINUSE") throw error;
+  fail(await holderOf());
+}
+console.log("ready");

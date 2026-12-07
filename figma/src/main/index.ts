@@ -1,7 +1,15 @@
-// The only part of Utsushi that reaches into the Figma file: what the plugin captures of it, which
-// images it has Figma draw, and how it makes the changes it's given, keeping the key.
+// The only part of Utsushi that reaches into the Figma file: the plugin's window, which shows the
+// page of ui.html, and which of the plugin UI's messages reach the answers of asks.ts.
+import { ADDRESS } from "../../../plugins/utsushi/protocol";
+import { answerOf, askOf } from "./asks";
 
-// TODO(rn@ccpm): show the page of src/ui/loader.html in the plugin's window, and answer its asks of
-// the key, the file the plugin is open in, and the plugin main's version of the protocol.
-// TODO(rn@ccpm): capture Figma's values of the layers that an ask names, or refuse, naming each
-// layer it can't find.
+// The size of the plugin's window, tall enough for a conversation.
+const WINDOW = { width: 360, height: 560 };
+
+figma.showUI(__html__, { ...WINDOW, title: "Utsushi" });
+figma.ui.onmessage = async (message: unknown, { origin }) => {
+  const ask = askOf(message, origin);
+  if (ask === undefined) return;
+  // The plugin UI's page has the origin of the server, so the answer names it.
+  figma.ui.postMessage(await answerOf(figma, ask), { origin: ADDRESS });
+};

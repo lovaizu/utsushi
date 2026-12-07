@@ -7,13 +7,15 @@
     "lint": "oxlint -c oxlint.config.ts --ignore-pattern 'plugins/utsushi/figma/**' --deny-warnings .",
     "format": "oxfmt -c .oxfmtrc.json --check '**/*.{ts,tsx,js}' '!plugins/utsushi/figma/**'",
     "types": "bun check -b -p tsconfig.json",
-    "test": "bun test",
+    "test": "bun test --isolate --conditions=browser",
     "coverage": "bun tests/coverage/run.ts",
     "conformance": "claude plugin validate plugins/utsushi --strict && claude plugin validate . --strict"
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.337",
     "@figma/plugin-typings": "1.143.0",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@solidjs/compiler": "2.0.4",
     "@types/bun": "1.4.5",
     "@types/istanbul-lib-coverage": "2.0.6",
     "@types/istanbul-lib-instrument": "1.7.8",
@@ -26,5 +28,9 @@
     "istanbul-reports": "3.2.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4"
   }
 }

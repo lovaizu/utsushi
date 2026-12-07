@@ -49,7 +49,8 @@ function report(folder: string): number {
 }
 
 const folder = mkdtempSync(join(tmpdir(), "utsushi-coverage-"));
-const tests = Bun.spawnSync([process.execPath, "test"], {
+// The tests as package.json's test script runs them, with the flags that it gives bun test.
+const tests = Bun.spawnSync([process.execPath, "run", "test"], {
   cwd: TOP,
   env: { ...process.env, UTSUSHI_COVERAGE: folder },
   stdio: ["inherit", "inherit", "inherit"],

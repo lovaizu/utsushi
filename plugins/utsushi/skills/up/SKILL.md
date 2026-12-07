@@ -5,9 +5,6 @@ disable-model-invocation: true
 allowed-tools: mcp__utsushi__start
 ---
 
-<!-- TODO(rn@ccpm): the tool `mcp__utsushi__start`, which Utsushi's mod gives the session, so
-that the steps below work. -->
-
 The designer wants to talk with this session from inside the Figma plugin of Utsushi.
 
 Call `mcp__utsushi__start`, and answer the designer in the language of your conversation with
