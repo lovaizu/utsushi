@@ -39,7 +39,7 @@ function failedIn(file: string, what: string, failed: string): Unreadable {
 
 // The capture of the layers of the ids `layers` in the file `file`, or the ids of those that the
 // file no longer holds; or the refusal where Figma failed at it.
-async function capturedIn(plugins: Plugins, file: string, layers: string[]) {
+async function captureOrMissingIn(plugins: Plugins, file: string, layers: string[]) {
   const captured = capturedOf(await plugins.ask(file, "capture", { layers }), layers);
   if ("failed" in captured) throw failedIn(file, "capture the layers", captured.failed);
   return captured;
@@ -49,7 +49,7 @@ async function capturedIn(plugins: Plugins, file: string, layers: string[]) {
 // that the file no longer holds, where it no longer holds any one of them, or where no layer is
 // selected.
 async function captureIn(plugins: Plugins, file: string, layers: string[]) {
-  const captured = await capturedIn(plugins, file, layers);
+  const captured = await captureOrMissingIn(plugins, file, layers);
   if ("missing" in captured) {
     throw new Unreadable(
       `the Figma file "${file}" holds no layer of the ids ${captured.missing.join(", ")} any longer; ask the designer to select the layers again`,
@@ -69,12 +69,43 @@ async function othersIn(plugins: Plugins, file: string, more: string[]): Promise
   const gone: string[] = [];
   let left = more;
   while (left.length > 0) {
-    const captured = await capturedIn(plugins, file, left);
+    const captured = await captureOrMissingIn(plugins, file, left);
     if (!("missing" in captured)) return { captured, gone };
     gone.push(...captured.missing);
     left = left.filter((id) => !captured.missing.includes(id));
   }
   return { gone };
+}
+
+// The read `read` of the file `file` with the path of each image and picture of it that Figma
+// drew, each kept in the folder of the read, `folder`; or the refusal where Figma failed at it.
+async function withDrawingsIn(
+  plugins: Plugins,
+  file: string,
+  folder: string,
+  read: DesignRead,
+): Promise<DesignRead> {
+  const drawn = drawnOf(
+    await plugins.ask(file, "images", {
+      layers: read.images.map(({ layer }) => layer),
+      pictures: read.pictures.map(({ hash }) => hash),
+    }),
+  );
+  if ("failed" in drawn) throw failedIn(file, "draw the images", drawn.failed);
+  const layers = new Map(
+    drawn.layers.map(({ id, svg }) => [
+      id,
+      svg === null ? null : writeIn(folder, `images/${fileNameOf(id)}.svg`, svg),
+    ]),
+  );
+  const pictures = new Map(
+    drawn.pictures.map(({ hash, data }) => {
+      if (data === null) return [hash, null];
+      const bytes = Buffer.from(data, "base64");
+      return [hash, writeIn(folder, `pictures/${hash}${extensionOf(bytes)}`, bytes)];
+    }),
+  );
+  return withFiles(read, { layers, pictures });
 }
 
 /**
@@ -87,9 +118,9 @@ async function othersIn(plugins: Plugins, file: string, more: string[]): Promise
  *
  * Throws Unreadable where the file no longer holds any one of the layers asked, naming each that it
  * no longer holds, so that no read goes with part of the layers; where no layer is selected; or
- * where Figma fails to capture or draw, naming what Figma said; Plugins's
- * Unanswered where the plugin can't be asked; design/capture.ts's WrongCapture where its answer
- * doesn't take the protocol's form; and work.ts's Unkept where the work folder can't keep the read.
+ * where Figma fails to capture or draw, naming what Figma said; Plugins's Unanswered where the
+ * plugin can't be asked; design/capture.ts's WrongCapture where its answer doesn't take the
+ * protocol's form; and work.ts's Unkept where the work folder can't keep the read.
  */
 export async function readLayers(
   plugins: Plugins,
@@ -101,27 +132,7 @@ export async function readLayers(
   if (more.length > 0) ({ read } = readOf(capture, await othersIn(plugins, ask.file, more)));
   const folder = readFolderOf(project);
   if (read.images.length > 0 || read.pictures.length > 0) {
-    const drawn = drawnOf(
-      await plugins.ask(ask.file, "images", {
-        layers: read.images.map(({ layer }) => layer),
-        pictures: read.pictures.map(({ hash }) => hash),
-      }),
-    );
-    if ("failed" in drawn) throw failedIn(ask.file, "draw the images", drawn.failed);
-    const layers = new Map(
-      drawn.layers.map(({ id, svg }) => [
-        id,
-        svg === null ? null : writeIn(folder, `images/${fileNameOf(id)}.svg`, svg),
-      ]),
-    );
-    const pictures = new Map(
-      drawn.pictures.map(({ hash, data }) => {
-        if (data === null) return [hash, null];
-        const bytes = Buffer.from(data, "base64");
-        return [hash, writeIn(folder, `pictures/${hash}${extensionOf(bytes)}`, bytes)];
-      }),
-    );
-    read = withFiles(read, { layers, pictures });
+    read = await withDrawingsIn(plugins, ask.file, folder, read);
   }
   return { path: writeIn(folder, "read.json", JSON.stringify(read, null, 1)), read };
 }

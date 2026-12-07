@@ -2,7 +2,7 @@
 // its tier, its value in each width and theme, and the name by which a layer or another token
 // refers to it; and the name of each other variable and style, which goes with its raw value.
 import type { CapturedCollection, CapturedStyle, CapturedVariable } from "../../protocol";
-import { boundIn, withoutBound, type Bound } from "./bound";
+import { aliasOf, boundInStyle, withoutBound, type Bound } from "./bound";
 import { isJson } from "./capture";
 import { suffixOf, type Mode } from "./modes";
 
@@ -133,12 +133,6 @@ export function byName(a: { name: string }, b: { name: string }): number {
   return a.name < b.name ? -1 : 1;
 }
 
-function aliasOf(value: unknown): string | undefined {
-  return isJson(value) && value.type === "VARIABLE_ALIAS" && typeof value.id === "string"
-    ? value.id
-    : undefined;
-}
-
 function aliasesIn(variable: CapturedVariable): string[] {
   return Object.values(variable.valuesByMode).flatMap((value) => aliasOf(value) ?? []);
 }
@@ -207,20 +201,16 @@ function categoriesOf(
   const categoryOf = (variable: CapturedVariable, seen: Set<string>): VariableCategory | null => {
     if (found.has(variable.id)) return found.get(variable.id)!;
     const bound = [...(fields.get(variable.id) ?? [])].flatMap((field) => FIELDS[field] ?? []);
-    let category: VariableCategory | null;
+    let category: VariableCategory | null = null;
     if (bound.length > 0) category = narrowed(variable, new Set(bound));
     else {
       const standers = (standing.get(variable.id) ?? []).filter((id) => !seen.has(id));
+      const fromScopes = new Set(variable.scopes.flatMap((scope) => SCOPES[scope] ?? []));
       const fromStanders = standers.flatMap(
         (id) => categoryOf(byId.get(id)!, new Set([...seen, variable.id])) ?? [],
       );
-      const fromScopes = variable.scopes.flatMap((scope) => SCOPES[scope] ?? []);
-      category =
-        fromStanders.length > 0
-          ? narrowed(variable, new Set(fromStanders))
-          : new Set(fromScopes).size === 1
-            ? narrowed(variable, new Set(fromScopes))
-            : null;
+      if (fromStanders.length > 0) category = narrowed(variable, new Set(fromStanders));
+      else if (fromScopes.size === 1) category = narrowed(variable, fromScopes);
     }
     found.set(variable.id, category);
     return category;
@@ -255,6 +245,22 @@ function memberOf(
   return { variable, token: variable.name, collection: collection.name };
 }
 
+// Which width or theme each Figma mode of `collections` stands for, where the file keeps none of
+// its name, once for each mode of each collection, in the order of the collections and their modes.
+function modeLacksIn(collections: CapturedCollection[], modes: Mode[]): string[] {
+  const kept = new Set(modes.map(({ name }) => name));
+  return [...new Set(collections)]
+    .filter((collection) => collection.modes.length > 1)
+    .flatMap((collection) =>
+      [...new Set(collection.modes.map(({ name }) => name))]
+        .filter((mode) => !kept.has(mode))
+        .map(
+          (mode) =>
+            `which width or theme the mode "${mode}" of the collection "${collection.name}" stands for`,
+        ),
+    );
+}
+
 /**
  * Gives the tokens of the variables that the fields `bound` bind, and of each that those stand for
  * in turn, as Tokens says, from the variables and collections of the capture, and the file's modes.
@@ -275,7 +281,6 @@ export function tokensOf(
   for (const { id, field } of bound) fields.set(id, (fields.get(id) ?? new Set()).add(field));
   const used = usedOf(byId, fields.keys());
   const unread: Unread[] = [];
-  const lacks: string[] = [];
   const categories = categoriesOf(used, fields, unread);
   const members = new Map<string, Member[]>();
   const names = new Map<string, Name>();
@@ -303,7 +308,6 @@ export function tokensOf(
     });
     return null;
   };
-  const lacked = new Set<string>();
   const tokens = [...members.entries()].map(([name, group]): Token => {
     const [first] = group as [Member];
     const { variable } = first;
@@ -320,15 +324,6 @@ export function tokensOf(
       scopes: variable.scopes,
     };
     if (collection.modes.length > 1) {
-      for (const { name: mode } of collection.modes) {
-        if (modes.some((kept) => kept.name === mode) || lacked.has(`${collection.id}/${mode}`)) {
-          continue;
-        }
-        lacked.add(`${collection.id}/${mode}`);
-        lacks.push(
-          `which width or theme the mode "${mode}" of the collection "${collection.name}" stands for`,
-        );
-      }
       token.values = Object.fromEntries(
         collection.modes.map(({ modeId, name: mode }) => [
           mode,
@@ -356,7 +351,10 @@ export function tokensOf(
     }
     return token;
   });
-  return { tokens, nameOf: (id) => names.get(id), lacks, unread };
+  const ofTokens = [...members.values()].map(([first]) =>
+    collectionOf.get(first!.variable.variableCollectionId)!,
+  );
+  return { tokens, nameOf: (id) => names.get(id), lacks: modeLacksIn(ofTokens, modes), unread };
 }
 
 /** What styleTokensOf() gives. */
@@ -393,7 +391,7 @@ export function styleTokensOf(
     }
     names.set(style.key, { token: style.name });
     const valueNames = Object.fromEntries(
-      boundIn({ ...style.values, boundVariables: style.boundVariables }).flatMap(({ path, id }) => {
+      boundInStyle(style).flatMap(({ path, id }) => {
         const name = nameOf(id);
         return name === undefined ? [] : [[path, name]];
       }),

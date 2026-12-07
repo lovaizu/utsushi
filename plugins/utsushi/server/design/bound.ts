@@ -1,5 +1,6 @@
 // Where a capture binds a variable to a value: each alias that Figma's boundVariables holds, by the
 // path of the value it binds, and a value of the capture without them.
+import type { CapturedStyle } from "../../protocol";
 import { isJson, type Json } from "./capture";
 
 /**
@@ -12,21 +13,31 @@ function join(path: string, key: string | number): string {
   return path === "" ? String(key) : `${path}/${key}`;
 }
 
-function isAlias(value: unknown): value is { id: string } {
-  return isJson(value) && value.type === "VARIABLE_ALIAS" && typeof value.id === "string";
+/**
+ * Gives the id of the variable that `value` stands for, where it's Figma's alias of a variable,
+ * `{ type: "VARIABLE_ALIAS", id }`, or undefined where it's another value.
+ */
+export function aliasOf(value: unknown): string | undefined {
+  return isJson(value) && value.type === "VARIABLE_ALIAS" && typeof value.id === "string"
+    ? value.id
+    : undefined;
 }
 
 // Each alias of a boundVariables object at `path`: one to a field, one to each item of a list, and
 // one to each key of a map, such as the properties of a component.
 function aliasesOf(bound: Json, path: string, found: Bound[]): void {
   for (const [field, value] of Object.entries(bound)) {
-    const items: Array<[string, unknown]> = isAlias(value)
-      ? [[join(path, field), value]]
-      : Object.entries(isJson(value) || Array.isArray(value) ? value : {}).map(([key, item]) => [
-          join(join(path, field), key),
-          item,
-        ]);
-    for (const [at, item] of items) if (isAlias(item)) found.push({ path: at, field, id: item.id });
+    const id = aliasOf(value);
+    if (id !== undefined) {
+      found.push({ path: join(path, field), field, id });
+      continue;
+    }
+    const items = isJson(value) || Array.isArray(value) ? Object.entries(value) : [];
+    for (const [key, item] of items) {
+      const itemId = aliasOf(item);
+      if (itemId !== undefined)
+        found.push({ path: join(join(path, field), key), field, id: itemId });
+    }
   }
 }
 
@@ -51,6 +62,14 @@ export function boundIn(value: Json): Bound[] {
   const found: Bound[] = [];
   walk(value, "", found);
   return found;
+}
+
+/**
+ * Gives each variable that `style` binds among its values, as boundIn() gives it, each path among
+ * the style's values.
+ */
+export function boundInStyle(style: CapturedStyle): Bound[] {
+  return boundIn({ ...style.values, boundVariables: style.boundVariables });
 }
 
 /** Gives a copy of `value` with no boundVariables at any depth. */

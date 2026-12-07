@@ -19,8 +19,8 @@ export type Settings = {
 export class WrongSetting extends Error {}
 
 /**
- * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, and UTSUSHI_PROJECT in `env`. Throws WrongSetting, naming the
- * variable and what it takes, where one is missing or wrong.
+ * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, and UTSUSHI_PROJECT in `env`. Throws
+ * WrongSetting, naming the variable and what it takes, where one is missing or wrong.
  */
 export function settingsOf(env: Record<string, string | undefined>): Settings {
   const key = env.UTSUSHI_KEY ?? "";

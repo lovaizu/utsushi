@@ -74,10 +74,10 @@ function eventOf(block: string): ServerEvent {
 /**
  * Gives each event that the server sends, in the order sent, from the stream that opens under
  * `key`, the plugin main's `version` of the protocol, and the name of the `file` that the plugin is
- * open in, until the server ends it. Throws Refused
- * where the server refuses the key, WrongVersion where it refuses the version, Error, naming the
- * status and the server's answer, where it refuses the stream for another reason, and TypeError
- * where the server can't be reached or the stream breaks.
+ * open in, until the server ends it. Throws Refused where the server refuses the key, WrongVersion
+ * where it refuses the version, Error, naming the status and the server's answer, where it refuses
+ * the stream for another reason, and TypeError where the server can't be reached or the stream
+ * breaks.
  */
 export async function* events(
   key: string,

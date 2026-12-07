@@ -2,9 +2,9 @@
 // that no target depends on, which values go as tokens and which raw, which layers go as images,
 // which frames of the page show the layers read at other widths, and the facts that the file lacks.
 import type { CapturedStyle } from "../../protocol";
-import { boundIn, type Bound } from "./bound";
+import { boundIn, boundInStyle, type Bound } from "./bound";
 import { isJson, type Captured, type Export, type Json } from "./capture";
-import { layerOf, type ReadLayer, type Reading } from "./layers";
+import { childrenOf, layerOf, type ReadLayer, type Reading } from "./layers";
 import { modeLacksOf, modesOf, suffixOf, WrongModes, type Mode } from "./modes";
 import { byName, styleTokensOf, tokensOf, type Token, type Unread } from "./tokens";
 
@@ -41,8 +41,7 @@ export type DesignRead = {
 
 // Each node of the export's layer, its own and its children's at any depth.
 function nodesOf(node: Json): Json[] {
-  const children = Array.isArray(node.children) ? node.children.filter(isJson) : [];
-  return [node, ...children.flatMap(nodesOf)];
+  return [node, ...childrenOf(node).flatMap(nodesOf)];
 }
 
 // The text and effect styles of the capture that the exports' layers use, once each.
@@ -114,6 +113,19 @@ function goneOf(others: Other[], gone: string[], page: string): Unread[] {
     }));
 }
 
+// The widths and themes that the plugin data `kept` holds, or none, with why added to `unread`,
+// where it holds them in a form other than modes.ts's.
+function keptModesOf(kept: string, unread: Unread[]): Mode[] {
+  try {
+    return modesOf(kept);
+  } catch (error) {
+    /* istanbul ignore if -- modesOf() throws WrongModes alone */
+    if (!(error instanceof WrongModes)) throw error;
+    unread.push({ kind: "widths and themes", why: error.message });
+    return [];
+  }
+}
+
 /**
  * Gives the design read of `capture`, as DesignRead says, and the ids of the frames of its page that
  * show its layers at other widths, each once, which the server captures in turn. With `others`, what
@@ -126,14 +138,7 @@ function goneOf(others: Other[], gone: string[], page: string): Unread[] {
  */
 export function readOf(capture: Captured, others?: Others): { read: DesignRead; more: string[] } {
   const unread: Unread[] = [];
-  let modes: Mode[] = [];
-  try {
-    modes = modesOf(capture.modes);
-  } catch (error) {
-    /* istanbul ignore if -- modesOf() throws WrongModes alone */
-    if (!(error instanceof WrongModes)) throw error;
-    unread.push({ kind: "widths and themes", why: error.message });
-  }
+  const modes = keptModesOf(capture.modes, unread);
   const captured = others?.captured;
   const layers = [...capture.layers, ...(captured?.layers ?? [])];
   const components = new Map<string, Export>();
@@ -144,9 +149,7 @@ export function readOf(capture: Captured, others?: Others): { read: DesignRead; 
   const styles = stylesUsed(exports, capture.styles);
   const bound: Bound[] = [
     ...exports.flatMap((each) => nodesOf(each.document).flatMap(boundIn)),
-    ...styles.flatMap((style) =>
-      boundIn({ ...style.values, boundVariables: style.boundVariables }),
-    ),
+    ...styles.flatMap(boundInStyle),
   ];
   const variables = tokensOf(capture.variables, capture.collections, bound, modes);
   const ofStyles = styleTokensOf(styles, variables.nameOf);

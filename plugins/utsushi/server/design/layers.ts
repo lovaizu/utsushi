@@ -123,7 +123,8 @@ function ownOf(node: Json): Json {
   return withoutBound(own) as Json;
 }
 
-function childrenOf(node: Json): Json[] {
+/** Gives the layers that `node`, a layer as Figma's REST API gives it, holds, none where it holds none. */
+export function childrenOf(node: Json): Json[] {
   return Array.isArray(node.children) ? node.children.filter(isJson) : [];
 }
 

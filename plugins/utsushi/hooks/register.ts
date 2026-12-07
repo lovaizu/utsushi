@@ -46,7 +46,8 @@ const READ_INPUT = {
 // a tool result's text beside an image, as its types say; a longer read goes by the path of its file.
 const READ_CHARACTERS = 50_000;
 // How long the mod waits on a read: the three asks that a read makes of the plugin, each of which
-// the server waits on for 30 seconds, and the time to read and keep the answers.
+// the server waits on for 30 seconds, server/plugins.ts's ASK_MS, and the time to read and keep the
+// answers.
 const READ_MS = 100_000;
 
 /**

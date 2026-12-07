@@ -1,12 +1,13 @@
 // What the server takes from the plugin's answers as a capture or a drawing: the form that each
 // answer must take before the design reader reads it, and the refusal of one that doesn't.
-import type {
-  CapturedCollection,
-  CapturedStyle,
-  CapturedVariable,
-  Drawn,
-  Failed,
-  Layer,
+import {
+  isLayer,
+  type CapturedCollection,
+  type CapturedStyle,
+  type CapturedVariable,
+  type Drawn,
+  type Failed,
+  type Layer,
 } from "../../protocol";
 
 /** An answer of the plugin that doesn't take the protocol's form, named with what it takes. */
@@ -46,10 +47,6 @@ export function isJson(value: unknown): value is Json {
 
 function wrong(what: string): never {
   throw new WrongCapture(`the plugin's capture must hold ${what}`);
-}
-
-function isLayer(value: unknown): value is Layer {
-  return isJson(value) && typeof value.id === "string" && typeof value.name === "string";
 }
 
 function isStrings(value: unknown): value is string[] {

@@ -6,7 +6,7 @@ import type { ServerAsk, ServerAsks, ServerEvents } from "../protocol";
 /**
  * How long the server waits on the answer of an ask: long enough for Figma to capture a large frame
  * or draw its images, and short enough that the tool call that waits on it ends while the designer
- * still waits on the reply.
+ * still waits on the reply. Also in hooks/register.ts, whose READ_MS waits on three asks.
  */
 export const ASK_MS = 30_000;
 

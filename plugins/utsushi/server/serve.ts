@@ -37,6 +37,11 @@ export const PROBE_ANSWER = "utsushi";
 /** The loopback address that the plugin's side listens on. */
 export const LOOPBACK = "127.0.0.1";
 
+// What a request that names no path and method of the server gets, on either side.
+function noSuchRequest(): Response {
+  return new Response("utsushi: no such request", { status: 404 });
+}
+
 async function answerMessage<T>(
   request: Request,
   read: (text: string) => T,
@@ -137,7 +142,7 @@ function servePlugin(
         );
       }
       if (pathname.startsWith("/api/") || request.method !== "GET") {
-        return new Response("utsushi: no such request", { status: 404 });
+        return noSuchRequest();
       }
       return file(pathname);
     },
@@ -187,7 +192,7 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
               }),
         );
       }
-      return new Response("utsushi: no such request", { status: 404 });
+      return noSuchRequest();
     },
   });
   // Only the designer's user reaches the side that puts words into the session.
@@ -210,13 +215,14 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * 404, as does a path that names no file of the page or doesn't decode.
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and holds none after; takes,
- * at POST /replies, a reply of the protocol's form, giving 204, 404 where no message of this run has
- * its id, or 400 naming what it takes; and, at POST /reads, reads the layers of a read of the
+ * at POST /replies, a reply of the protocol's form, giving 204, 404 where no message of this run
+ * has its id, or 400 naming what it takes; and, at POST /reads, reads the layers of a read of the
  * protocol's form as read.ts's readLayers() does, giving `{ "path": <read.json's path>, "read":
  * <the design read> }` as JSON; 422 where the file no longer holds any one of the layers asked,
- * naming each that it no longer holds, or where no layer is selected, 503 where no plugin can be asked, 502 where the plugin's answer takes another form, and
- * 500 where the work folder can't keep the read, each naming why and what to do; or 400 naming what
- * a read takes. Any other request gets 404.
+ * naming each that it no longer holds, or where no layer is selected, 503 where no plugin can be
+ * asked, 502 where the plugin's answer takes another form, and 500 where the work folder can't keep
+ * the read, each naming why and what to do; or 400 naming what a read takes. Any other request gets
+ * 404.
  *
  * Throws Bun's error, whose code is EADDRINUSE, where another program holds `port`, before it
  * serves the mod.

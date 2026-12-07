@@ -55,14 +55,6 @@
   },
   "tasks": [
     {
-      "id": "004",
-      "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
-      "kind": "code",
-      "refactor": "refactor-code",
-      "evaluated": 2,
-      "next": "refactorer"
-    },
-    {
       "id": "006",
       "task": "Add plugins/utsushi/scripts/, which holds the script that the mod runs at each start to ready the data folder and copy the plugin's build to its stable place, to the Directory structure of docs/architecture.md.",
       "kind": "architecture",

@@ -1,1 +1,0 @@
-The read tool lacks a test at the edge of the 50,000-character limit up to which it hands a read over whole: changing <= to < in hooks/register.ts fails nothing. Add one through the mod's interface, with the engine's double answering the recorded fetch of a read with a body of the test's own, padded from the recorded read to exactly the limit and to one past it.

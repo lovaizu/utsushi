@@ -212,7 +212,8 @@ function objectOf(text: string, what: string): Record<string, unknown> {
   return value;
 }
 
-function isLayer(value: unknown): value is Layer {
+/** Whether `value` is a layer of the protocol's Layer form, with its "id" and "name" strings. */
+export function isLayer(value: unknown): value is Layer {
   return isObject(value) && typeof value.id === "string" && typeof value.name === "string";
 }
 
