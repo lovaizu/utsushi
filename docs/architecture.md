@@ -58,6 +58,8 @@ against a look it guesses.
   - P3.7: the designer imports the Figma plugin once, and each update of Utsushi reaches it with
     no import again, except an update of the part of the plugin that reaches into the file, for
     which the plugin asks them to import it again from the same place.
+  - P3.8: the designer talks from a Claude Code session inside a Docker Sandbox (sbx) as from one
+    outside it, given the steps on the host that only they can take.
 - P4: the design stays with the designer
   - P4.1: the file's values go from Figma to the designer's own Claude Code session through their
     own computer alone.
@@ -264,6 +266,10 @@ Strategies:
 - Mod (Claude Code mod)\
   Carries the designer's words into the session and its replies out, one turn at a time, and gives
   Claude Code the tools that reach the file.
+- Plugin setup (shell script)\
+  Answers for where the Figma desktop app on the host imports the plugin from, when the session
+  runs inside sbx: proposes a folder that sbx shares with the host, refuses any other, and puts
+  the plugin's build there.
 - Server (script on Bun)\
   Is the one meeting point of the session and the plugin: it serves the plugin UI, lets in only
   the linked plugin of its own version, sends each ask to the plugin open in the file that the ask
@@ -398,7 +404,10 @@ Strategies:
   theirs.
 - The server lets in only a request that carries the key and names the server's own host and
   port. A request for the plugin UI's page needs no key, as the plugin loads the page before it
-  holds the key, and the page holds no value of the file or of the session. [P4.2]\
+  holds the key, and the page holds no value of the file or of the session. The mod's check of the
+  port published from sbx needs neither, as it comes through the host under the host's name, and
+  the server answers it with only a digest of the key, from which no one reads the key. [P4.2,
+  P3.8]\
   Intent: no page open in a browser on the same computer, nor any other program, puts words into
   the session or reads the file.\
   Over: no key, as any page in a browser can send a request to a port on the computer.
@@ -716,6 +725,7 @@ sequenceDiagram
   participant CC as Claude Code session
   participant UP as /utsushi:up
   participant MD as Mod
+  participant PS as Plugin setup
   participant SV as Server
   participant PU as Plugin UI
   participant PM as Plugin main
@@ -728,7 +738,7 @@ sequenceDiagram
   CC->>UP: follows the skill [S4]
   CC->>MD: calls the start tool [S4]
   Note over MD: copies the plugin's build from where Claude Code installed Utsushi to Utsushi's data folder [P3.7]
-  MD->>SV: starts it, with the key from Utsushi's data folder, made at the first start, and the session's folder (Key) [P4.2]
+  MD->>SV: starts it, with the key from Utsushi's data folder, made at the first start, the session's folder, and the address that fits where the session runs (Key) [P4.2, P3.8]
   Note over SV: places the work folder at the top of the project's repository [P4.1]
   alt the server of another session holds the port that the plugin's manifest names [P3.2]
     SV-->>MD: refuses, naming that another session's server holds the port [P8.2]
@@ -738,8 +748,26 @@ sequenceDiagram
     MD-->>CC: the failure, which asks the designer to free the port [P8.2]
   else the port is free [S4]
     SV-->>MD: ready [S4]
-    MD-->>CC: the key, and where the plugin's manifest lies in Utsushi's data folder (Key) [P3.7]
-    CC->>D: tells the key, and to open the plugin, imported from there the first time (Key) [P3.7]
+    alt the session runs inside sbx [P3.8]
+      MD->>SV: asks, through the host's port, the digest of the key that only its own server gives [P3.8]
+      SV-->>MD: the digest, where the port is published to the host [P3.8]
+      MD-->>CC: the key, the sandbox's name, and the command that publishes the port to the host where no digest came back (Key) [P3.8]
+      CC->>PS: asks which folder to propose [P3.8]
+      PS-->>CC: utsushi in a folder that sbx shares with the host, or utsushi-figma where a folder named utsushi that it didn't make lies there [P3.8]
+      CC->>D: tells the key and the command to run on the host, and proposes the folder (Key) [P3.8]
+      D->>CC: says yes, or names another folder [P3.8]
+      CC->>PS: has it put the plugin's build in that folder [P3.8]
+      alt the folder lies outside every folder that sbx shares with the host [P3.8]
+        PS-->>CC: refuses, naming the shared folders to choose from [P8.2]
+        CC->>D: asks for a folder among them, which goes as above [P8.2]
+      else the folder lies in one that sbx shares with the host [P3.8]
+        PS-->>CC: where the manifest lies, by the path that names it on the host too [P3.8]
+        CC->>D: tells to open the plugin, imported from there the first time [P3.7]
+      end
+    else the session runs outside sbx [P3.8]
+      MD-->>CC: the key, and where the plugin's manifest lies in Utsushi's data folder (Key) [P3.7]
+      CC->>D: tells the key, and to open the plugin, imported from there the first time (Key) [P3.7]
+    end
     D->>PU: opens the plugin in Figma [S4]
     PU->>SV: loads its page, which the server of the installed update serves [P3.7]
     PU->>PM: asks the key it keeps, the file it's open in, and its version of the protocol (Key, File) [P4.2]
@@ -787,11 +815,33 @@ Strategies:
   [P8.2]\
   Intent: the designer learns the one step that starts Utsushi, whether they opened the plugin
   first or the session that started the server ended.
-- The server listens on the loopback address, on the one port that the plugin's manifest names.
-  [P4.1]\
+- The server listens on the one port that the plugin's manifest names: on the loopback address
+  outside sbx, and on every address of the sandbox inside sbx. The mod tells that the session runs
+  inside sbx by the sandbox's name, which sbx sets in the session's environment as SANDBOX_NAME,
+  as spot's mod does. [P4.1, P3.8]\
   Intent: only the designer's computer reaches the server, and the plugin reaches it with no
-  setting.\
-  Over: a free port, as the manifest names each address that the plugin may reach.
+  setting. Inside sbx, the Figma desktop app on the host reaches the server through the port that
+  the designer publishes to the host, and the key keeps out every request but the plugin's.\
+  Over: a free port, as the manifest names each address that the plugin may reach. Over the
+  loopback address inside sbx, as a port published to the host doesn't reach it, which the user's
+  try found.
+- Inside sbx, `/utsushi:up` gives the command of sbx that publishes the server's port to the host
+  under the same number, unless the mod's check through the host finds that the port already
+  reaches its own server, as spot's `/spot:up` does. [P3.8]\
+  Intent: the designer takes the step on the host only where the plugin needs it, and a port that
+  another server answers at never passes for published.
+- Inside sbx, `/utsushi:up` proposes a folder in a folder that sbx shares with the host, where the
+  same path names the same folder on both, and on the designer's yes, the plugin setup puts the
+  plugin's build there, and `/utsushi:up` names the manifest's path. The proposed folder is
+  `utsushi` in the shared folder, or `utsushi-figma` where a folder named `utsushi` lies there that
+  the plugin setup didn't make, such as a clone of Utsushi's own repository. The plugin setup
+  refuses a folder outside the shared folders, naming them. Outside sbx, the plugin's build stays
+  in Utsushi's data folder, and nothing is asked. [P3.8, P3.7]\
+  Intent: the Figma desktop app on the host imports the manifest by the very path that
+  `/utsushi:up` names, Utsushi writes on the host only where the designer agreed, and never into
+  a folder of the designer's own.\
+  Over: keeping the plugin's build only in Utsushi's data folder inside sbx, as the host's Figma
+  desktop app doesn't see that folder, which the user's try found.
 
 #### S5: a target added
 
@@ -839,6 +889,8 @@ Strategies:
 
 ![Utsushi's deployment](images/deployment.svg)
 
+![Utsushi's deployment inside a Docker Sandbox](images/deployment-sbx.svg)
+
 Utsushi starts when the designer types `/utsushi:up` in a Claude Code session in their project,
 and opens the Utsushi plugin in the Figma desktop app.
 
@@ -846,8 +898,14 @@ Strategies:
 
 - The designer first installs Claude Code, Bun, and the Figma desktop app, then installs Utsushi
   in Claude Code from this repository's marketplace, and imports the plugin's manifest in the
-  Figma desktop app once, from Utsushi's data folder, after the first `/utsushi:up`. [P3.6, P3.7]\
+  Figma desktop app once, from Utsushi's data folder, or inside sbx from the folder shared with
+  the host that `/utsushi:up` names, after the first `/utsushi:up`. [P3.6, P3.7, P3.8]\
   Intent: the designer sets Utsushi up with the tools they already use, and builds nothing.
+- The designer may run Claude Code inside a Docker Sandbox (sbx) on their computer, where the
+  session, Bun, Utsushi's install folder, and Utsushi's data folder lie in the sandbox, and the
+  Figma desktop app stays on the host, as the second figure shows. [P3.8]\
+  Intent: a designer who keeps Claude Code in a sandbox uses Utsushi with the steps on the host
+  that S4 gives, and nothing else of Utsushi changes.
 - The Figma plugin's build, with the plugin UI's page that the server serves, lies inside what
   Claude Code installs, and CI fails where the build differs from its source. [P3.6]\
   Intent: the designer imports the plugin as it ships, and each release holds the build of its
@@ -889,6 +947,7 @@ plugins/utsushi/                 what Claude Code installs for the designer, as 
 ├── .claude-plugin/plugin.json
 ├── hooks/                       the mod
 ├── scripts/                     what the mod runs at each start to ready Utsushi's data folder and copy the plugin's build there, to a place that no update moves
+│   └── setup.sh                 the plugin setup, which puts the plugin's build in a folder shared with the host inside sbx
 ├── protocol/                    the protocol that the mod, the server, and the plugin share, with its version
 ├── server/                      the server on Bun
 │   ├── design/                  the design reader
@@ -943,9 +1002,9 @@ Strategies:
 | Unit testing | Parts | Quality | During the work | Every case passes. |
 | Code coverage | Parts | Quality | During the work | 100% statement (C0) and branch (C1) coverage. |
 | Data compatibility testing | Parts | Quality | During the work | The product reads, without loss, the widths and themes that each earlier version kept in a Figma file. |
-| Security testing | Architecture | Quality | During the work | The server refuses each request without the key, other than a request for the plugin UI's page, or naming a host or a port other than its own, and Utsushi sends the file's values nowhere but the designer's own Claude Code session. What Claude Code sends its model lies outside Utsushi and this check. |
+| Security testing | Architecture | Quality | During the work | The server refuses each request without the key, other than a request for the plugin UI's page or the mod's check of the port published from sbx, which gets only a digest of the key, or naming a host or a port other than its own, and Utsushi sends the file's values nowhere but the designer's own Claude Code session. What Claude Code sends its model lies outside Utsushi and this check. |
 | Contract testing | Architecture | Quality | Apart from the work | For each recorded step, Claude Code's mod engine, Figma's Plugin API, and the headless browser give the same result as their doubles. |
 | Scenario testing | Product | Quality | At stages | The user's E2E run in the Figma desktop app, with the plugin imported from where `/utsushi:up` names, reaches its result with no stop that a fault caused, and the page built shows each value of the design read. |
 | Installation testing | Product | Quality | At stages | The documented steps install, update, and uninstall Utsushi in Claude Code, and import the plugin in the Figma desktop app once, after which an update of Utsushi reaches the plugin with no import again, and an update that changed the plugin main asks for the import again, on a fresh system. |
-| Configuration testing | Product | Quality | At stages | Every unit test and the user's E2E run pass on macOS and on Windows. |
+| Configuration testing | Product | Quality | At stages | Every unit test and the user's E2E run pass on macOS and on Windows, and the user's E2E run passes from a session inside sbx too. |
 | Conformance and compliance testing | Product | Quality | During the work | Claude Code's validation of the Claude Code plugin and the marketplace finds 0 faults. |

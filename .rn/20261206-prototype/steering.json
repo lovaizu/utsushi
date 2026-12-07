@@ -56,12 +56,6 @@
   },
   "tasks": [
     {
-      "id": "008",
-      "task": "Mend docs/architecture.md so that the designer can use the plugin from a session inside a Docker Sandbox (sbx): the server's address by SANDBOX_NAME, the port that /utsushi:up tells the designer to publish, and the folder shared with the host that setup.sh puts the plugin's build in on the designer's yes.",
-      "kind": "architecture",
-      "next": "fixer"
-    },
-    {
       "id": "009",
       "task": "Mend the code so that the designer can use the plugin from a session inside a Docker Sandbox (sbx), as docs/architecture.md gives it: the server listens on 0.0.0.0 inside sbx, /utsushi:up gives the sbx port publish command where the port isn't published, and it proposes a folder shared with the host, where setup.sh puts manifest.json, code.js, and ui.html on the designer's yes.",
       "kind": "code",

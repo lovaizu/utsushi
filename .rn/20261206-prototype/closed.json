@@ -63,6 +63,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "008",
+      "task": "Mend docs/architecture.md so that the designer can use the plugin from a session inside a Docker Sandbox (sbx): the server's address by SANDBOX_NAME, the port that /utsushi:up tells the designer to publish, and the folder shared with the host that setup.sh puts the plugin's build in on the designer's yes.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }
