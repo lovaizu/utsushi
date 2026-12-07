@@ -5,9 +5,13 @@ import { KEY_FORM } from "../protocol";
 // The longest path a Unix socket takes on macOS, whose limit is the lowest.
 const SOCKET_BYTES = 103;
 
-// The addresses that the server listens on: the loopback address outside a Docker Sandbox (sbx),
-// and every address of the sandbox inside one, which a port published to the host reaches.
-const ADDRESSES = ["127.0.0.1", "0.0.0.0"] as const;
+/** The loopback address, which the plugin's side listens on outside a Docker Sandbox (sbx). */
+export const LOOPBACK = "127.0.0.1";
+
+// The addresses that the server listens on: the loopback address outside sbx, and every address of
+// the sandbox inside one, which a port published to the host reaches. Also in hooks/register.ts,
+// which can't import this module, as the mod runs without Node.
+const ADDRESSES = [LOOPBACK, "0.0.0.0"] as const;
 
 /** The server's settings, each read and checked. */
 export type Settings = {

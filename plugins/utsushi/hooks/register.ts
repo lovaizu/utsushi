@@ -249,20 +249,17 @@ async function runStart(
   $: EngineInterface,
   state: State,
 ): Promise<{ result: string } | { deny: string }> {
-  if (state.running === undefined) {
-    const refusal = await startServer($, state);
-    if (refusal !== undefined) return refusal;
-  }
-  const running = state.running as Running;
+  const running = state.running ?? (await startServer($, state));
+  if ("deny" in running) return running;
   const isPortPublished = running.sandbox !== undefined && (await isPublished($, running.key));
   return { result: toldOf(running, $.plugin.root, isPortPublished) };
 }
 
-/** Starts the server for runStart(), and gives the refusal, as runStart() says, where it can't. */
-async function startServer(
-  $: EngineInterface,
-  state: State,
-): Promise<{ deny: string } | undefined> {
+/**
+ * Starts the server for runStart(), and gives it, kept as `state.running`; or the refusal, as
+ * runStart() says, where it can't.
+ */
+async function startServer($: EngineInterface, state: State): Promise<Running | { deny: string }> {
   const judged = await sandboxOf($);
   if ("deny" in judged) return judged;
   const hooked = await $.process.hookEnv();
@@ -294,7 +291,7 @@ async function startServer(
         UTSUSHI_SOCKET: socket,
         UTSUSHI_PROJECT: project,
         // Inside sbx, a port published to the host reaches every address of the sandbox but its
-        // loopback.
+        // loopback. Also in server/settings.ts, which the mod can't import, as it runs without Node.
         UTSUSHI_ADDRESS: judged.sandbox === undefined ? "127.0.0.1" : "0.0.0.0",
       },
       () => {
@@ -308,7 +305,7 @@ async function startServer(
   }
   const pulling = $.clock.every(PULL_MS, () => void pull($, state, socket));
   state.running = { key, manifest, sandbox: judged.sandbox, socket, pull: pulling };
-  return undefined;
+  return state.running;
 }
 
 /** What the tool read gives Claude Code of the server's answer to a read. */

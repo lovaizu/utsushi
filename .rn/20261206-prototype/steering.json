@@ -54,15 +54,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "009",
-      "task": "Mend the code so that the designer can use the plugin from a session inside a Docker Sandbox (sbx), as docs/architecture.md gives it: the server listens on 0.0.0.0 inside sbx, /utsushi:up gives the sbx port publish command where the port isn't published, and it proposes a folder shared with the host, where setup.sh puts manifest.json, code.js, and ui.html on the designer's yes.",
-      "kind": "code",
-      "refactor": "refactor-code",
-      "next": "refactorer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",

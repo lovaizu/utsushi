@@ -37,7 +37,9 @@ shared() {
   done <"$MOUNTINFO"
 }
 
-# The shared folders, or a refusal where sbx shares none.
+# The shared folders, or a refusal where sbx shares none. Its refusal ends only the subshell of
+# $(...), so each caller assigns its folders apart from `local`, whose own status would hide the
+# refusal's, and set -e ends the script with 2.
 shared_or_refuse() {
   local folders
   folders="$(shared)"
@@ -81,7 +83,7 @@ real_path() {
 }
 
 put() {
-  local named="$1" folders folder real inside=""
+  local named="$1" folders folder real name inside=""
   [[ "$named" == /* && "/$named/" != */../* && "/$named/" != */./* ]] ||
     refuse "the plugin's folder must be an absolute path without . or .. in it, not \"$named\""
   folders="$(shared_or_refuse)"

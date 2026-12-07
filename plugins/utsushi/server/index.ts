@@ -4,8 +4,8 @@
 // Code ends it with the session that spawned it.
 import { PORT } from "../protocol";
 import { PROBE_PATH, proofOf } from "./probe";
-import { LOOPBACK, serve } from "./serve";
-import { settingsOf, WrongSetting, type Settings } from "./settings";
+import { serve } from "./serve";
+import { LOOPBACK, settingsOf, WrongSetting, type Settings } from "./settings";
 
 function fail(message: string): never {
   console.error(`utsushi: ${message}`);

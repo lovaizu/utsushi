@@ -26,9 +26,6 @@ import { Unkept } from "./work";
 /** The plugin UI's page as built, where figma/build.ts writes it. */
 export const PAGE = join(import.meta.dir, "..", "figma", "page");
 
-/** The loopback address, which the plugin's side listens on outside a Docker Sandbox (sbx). */
-export const LOOPBACK = "127.0.0.1";
-
 // What a request that names no path and method of the server gets, on either side.
 function noSuchRequest(): Response {
   return new Response("utsushi: no such request", { status: 404 });
