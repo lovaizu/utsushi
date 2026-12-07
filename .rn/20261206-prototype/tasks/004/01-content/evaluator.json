@@ -1,0 +1,71 @@
+{
+ "result": "evaluated",
+ "good": [
+  {
+   "condition": "N1",
+   "lines": [
+    "// The order of a read: the capture of the layers asked, then of the frames that show them at other",
+    "// What of Figma's values Claude Code gets, and in what form: the design read of a capture, in a form",
+    "// Which plugin each ask of the server goes to, and how long the server waits on its answer: the",
+    "// Where the server keeps what it hands Claude Code: the work folder at the top of the project's",
+    "// Which of Figma's values a capture holds, in the shape that Figma gives them: the layers asked, the",
+    "// How the file keeps its widths and themes, and how a name tells its width or theme: the form of the"
+   ]
+  },
+  {
+   "condition": "N2",
+   "lines": [
+    " * Throws Unreadable where the file holds none of the layers, or no layer is selected; Plugins's",
+    " * Unanswered where the plugin can't be asked; design/capture.ts's WrongCapture where its answer",
+    " * doesn't take the protocol's form; and work.ts's Unkept where the work folder can't keep the read.",
+    "   * Sends the ask `kind` with its `fields` to the plugin open in the file `file`, and gives the",
+    " * Gives the design read of `capture`, as DesignRead says, and the ids of the frames of its page that"
+   ]
+  },
+  {
+   "condition": "N4",
+   "lines": [
+    "test(\"Given no plugin open in a file, when the server asks it, then it refuses, naming the file and asking the designer to open the plugin there\", async () => {",
+    "test(\"Given a plugin that doesn't answer, when the time of an ask passes, then the ask is refused, asking the designer to keep the plugin open\", async () => {",
+    "test(\"Given layers that the file no longer holds, when Claude Code reads them, then the server refuses, naming them and asking the designer to select the layers again\", async () => {",
+    "test(\"Given a frame of the desktop width and its frame of the mobile width, when Claude Code reads the first, then the server captures the second too, and the read holds both\", async () => {",
+    "test(\"Given a frame with a vector and a picture, when Claude Code reads it, then the server asks Figma to draw them, keeps each in the read's folder, and the read gives each file's path\", async () => {",
+    "test(\"Given the server running, when Claude Code reads a layer whose read is too large for one tool result, then the mod gives the path of its file and its size in place of the read\", async () => {"
+   ]
+  },
+  {
+   "condition": "N5",
+   "lines": [
+    "  const { read } = await readLayers(plugins, newFolder(), { file: FILE, layers: [\"1:1\"] });",
+    "  const plugin = openPlugin(plugins, FILE, () => ({ capture: capture([HERO]) }));"
+   ]
+  },
+  {
+   "condition": "N7",
+   "lines": [
+    "mise install",
+    "bun install --frozen-lockfile",
+    "| `bun run test` | Every unit test in [unit/](unit/) and every security test of the server in [security/](security/), each named by its Given, When, and Then. |"
+   ]
+  },
+  {
+   "condition": "N8",
+   "lines": [
+    "      deny: 'utsushi: the read takes \"file\", the name of the Figma file, and \"layers\", a list of the ids of its layers, or none',",
+    "    throw new WrongMessage('a read\\'s \"layers\" must be a list of the ids of layers');",
+    "  throw new WrongCapture(`the plugin's capture must hold ${what}`);",
+    "      `the widths and themes that the file keeps must be { \"form\": ${MODES_FORM}, \"modes\": [...] }, each mode with its \"kind\" of width or theme, \"name\", \"suffix\", and, for a width, the \"start\" in pixels where it's known`,"
+   ]
+  }
+ ],
+ "more": [
+  {
+   "condition": "N3",
+   "good_when": "Where the frame of another width was found on the page but its capture came back missing, Claude Code learns that from the read itself, as a value that couldn't be read or a fact to ask the designer, with the frame it belongs to, as docs/architecture.md's P1.4 and P1.7 ask. Today read.ts's 'Where the plugin finds the frames at other widths gone, the read goes without them' gives a read of the Hero at Desktop alone with widths [{\"layer\":\"1:1\",\"width\":\"Desktop\"}], unread [] and lacks [], so Claude Code builds one width as if the file had no other, and no case of the specification calls for that silence."
+  },
+  {
+   "condition": "N6",
+   "good_when": "A maintainer who changes what a read holds sees a test fail wherever the read of a case changes, as each case's test checks the whole read that the case gives. Today read.test.ts and design/index.test.ts check one field each, such as expect(read.layers).toEqual([desktop]) for the frame whose mobile frame is gone, so a read that dropped or added a mark in widths, unread, or lacks passes unseen, as the silence of N3 does now."
+  }
+ ]
+}
