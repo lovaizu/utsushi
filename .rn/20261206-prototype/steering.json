@@ -59,8 +59,8 @@
       "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
       "kind": "code",
       "refactor": "refactor-code",
-      "evaluated": 1,
-      "next": "evaluator",
+      "evaluated": 2,
+      "next": "weigh",
       "entry": "02-content"
     },
     {
