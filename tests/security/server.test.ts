@@ -1,8 +1,8 @@
 // The security tests of the server, as the architecture's Security testing asks: the server refuses
-// each request without the key, other than a request for the plugin UI's page, and each request
-// that names a host or a port other than its own; and only the designer's user reaches the mod's
-// socket. Each case asks a server that the test started, on a free port, as a page or a program on
-// the machine would.
+// each request without the key, other than a request for the plugin UI's page, among them a
+// plugin's answer that would put values into a read, and each request that names a host or a port
+// other than its own; and only the designer's user reaches the mod's socket. Each case asks a
+// server that the test started, on a free port, as a page or a program on the machine would.
 import { expect, test } from "bun:test";
 import { statSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ const DRAFT = JSON.stringify({ text: "Hello", file: "Landing page", layers: [] }
 // with `headers` besides.
 function started() {
   const socket = join(newFolder(), "abc.sock");
-  const port = serve({ key: KEY, socket }, 0);
+  const port = serve({ key: KEY, socket, project: newFolder() }, 0);
   const ask = (path: string, init: RequestInit = {}, headers: Record<string, string> = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,
@@ -62,12 +62,26 @@ test("Given the server, when a request with the key names another host, then it 
   const response = await ask(
     "/api/events",
     {},
-    { Host: "evil.example:7468", "X-Utsushi-Key": KEY, "X-Utsushi-Version": "1" },
+    { Host: "evil.example:7468", "X-Utsushi-Key": KEY, "X-Utsushi-Version": "2" },
   );
 
   expect({ status: response.status, text: await response.text() }).toEqual({
     status: 403,
     text: "utsushi: refused the host evil.example:7468; the plugin reaches http://localhost:7468",
+  });
+});
+
+test("Given the server, when a page without the key posts an answer to an ask, then it refuses it with 401", async () => {
+  const { ask } = started();
+
+  const response = await ask("/api/answers", {
+    method: "POST",
+    body: JSON.stringify({ id: "a1", answer: { capture: {} } }),
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 401,
+    text: "utsushi: refused a request without this server's key",
   });
 });
 

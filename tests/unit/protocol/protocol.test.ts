@@ -2,7 +2,14 @@
 // the address that the Figma plugin's manifest lets the plugin reach.
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { ADDRESS, draftOf, replyOf, WrongMessage } from "../../../plugins/utsushi/protocol";
+import {
+  ADDRESS,
+  answerOf,
+  draftOf,
+  readAskOf,
+  replyOf,
+  WrongMessage,
+} from "../../../plugins/utsushi/protocol";
 
 const TOP = join(import.meta.dir, "..", "..", "..");
 
@@ -99,5 +106,43 @@ test("Given a reply without an id, when the server reads it, then it refuses, na
 test("Given a reply whose text isn't a string, when the server reads it, then it refuses, naming the reply", () => {
   expect(() => replyOf(JSON.stringify({ id: "m1", reply: 5 }))).toThrow(
     new WrongMessage('a reply\'s "reply" must be its text'),
+  );
+});
+
+test("Given an answer of the plugin to an ask, when the server reads it, then it gives the id and the answer as it came", () => {
+  expect(answerOf(JSON.stringify({ id: "a1", answer: { missing: ["1:9"] } }))).toEqual({
+    id: "a1",
+    answer: { missing: ["1:9"] },
+  });
+});
+
+test("Given an answer whose id isn't a string, when the server reads it, then it refuses, naming the id", () => {
+  expect(() => answerOf(JSON.stringify({ id: 1, answer: {} }))).toThrow(
+    new WrongMessage("an answer's \"id\" must be an ask's id"),
+  );
+});
+
+test("Given an answer without the plugin's answer, when the server reads it, then it refuses, naming the answer", () => {
+  expect(() => answerOf(JSON.stringify({ id: "a1" }))).toThrow(
+    new WrongMessage('an answer must hold the plugin\'s "answer"'),
+  );
+});
+
+test("Given a read of a file and two layers, when the server reads it, then it gives them as they came", () => {
+  expect(readAskOf(JSON.stringify({ file: "Landing page", layers: ["1:1", "1:2"] }))).toEqual({
+    file: "Landing page",
+    layers: ["1:1", "1:2"],
+  });
+});
+
+test("Given a read without a file, when the server reads it, then it refuses, naming the file", () => {
+  expect(() => readAskOf(JSON.stringify({ layers: [] }))).toThrow(
+    new WrongMessage('a read\'s "file" must be the name of the Figma file'),
+  );
+});
+
+test("Given a read whose layers hold a number, when the server reads it, then it refuses, naming the layers", () => {
+  expect(() => readAskOf(JSON.stringify({ file: "Landing page", layers: [1] }))).toThrow(
+    new WrongMessage('a read\'s "layers" must be a list of the ids of layers'),
   );
 });

@@ -51,6 +51,9 @@ bun run build
 
 The workflow Tests fails where the folder differs from what the build makes.
 
+[fixtures/](fixtures/) holds what the tests share: `capture.json`, a capture of a hero frame, in
+the form in which the plugin answers the server. The design reader's tests read it, and the record
+of the tool read was made from it.
+
 <!-- TODO(rn@ccpm): what this work's later tasks add to the tests: in contract/, the recorded steps
-of Figma's Plugin API with their doubles; and fixtures/ for the captures and design reads that the
-tests share. -->
+of Figma's Plugin API with their doubles. -->

@@ -51,7 +51,7 @@ test("Given an ask waiting, when a window other than Figma's hands its answer, t
   void ask("hello", {}).then((answer) => (answered = answer));
   const id = (posted[0]![0] as { pluginMessage: { id: number } }).pluginMessage.id;
 
-  hand({ id, answer: { version: 1, key: null, file: "Landing page" } }, null);
+  hand({ id, answer: { version: 2, key: null, file: "Landing page" } }, null);
   await settle();
 
   expect(answered).toBeUndefined();

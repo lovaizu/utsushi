@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 1;
+export const VERSION = 2;
 
 /** The port on the loopback address that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -26,11 +26,21 @@ export const VERSION_HEADER = "X-Utsushi-Version";
  */
 export const KEY_FORM = /^[A-Za-z0-9_-]{22}$/;
 
+/**
+ * The header in which the plugin UI gives the name of the file that the plugin is open in, as
+ * encodeURIComponent() writes it, as a header carries ASCII alone and a file's name may hold any
+ * character.
+ */
+export const FILE_HEADER = "X-Utsushi-File";
+
 /** The path of the server's stream of events, by which the plugin UI connects. */
 export const EVENTS_PATH = "/api/events";
 
 /** The path at which the plugin UI posts the designer's draft to the server. */
 export const MESSAGES_PATH = "/api/messages";
+
+/** The path at which the plugin UI posts the plugin main's answer to an ask of the server. */
+export const ANSWERS_PATH = "/api/answers";
 
 /** A layer of the Figma file, by Figma's id of the node and the name that the designer gave it. */
 export type Layer = { id: string; name: string };
@@ -48,30 +58,127 @@ export type Reply = { id: string; reply: string };
 export type Entry = Message & { reply?: string };
 
 /**
- * What the server sends the plugin UI on its stream of events, by the event's name: the messages
- * of this run so far as the connection opens, each message that the server takes, and each reply.
+ * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
+ * carries to the plugin main: `capture`, for Figma's values of the layers of the ids `layers`, or of
+ * the layers selected now where `layers` is empty; `images`, for the image that Figma draws of each
+ * layer of the ids `layers`, and the picture of each image hash of `pictures`.
  */
-export type ServerEvents = { ready: { entries: Entry[] }; message: Message; reply: Reply };
+export type ServerAsks = {
+  capture: { layers: string[] };
+  images: { layers: string[]; pictures: string[] };
+};
+
+/** An ask of the server, with the id that its answer comes back under. */
+export type ServerAsk = {
+  [K in keyof ServerAsks]: { id: string; ask: K } & ServerAsks[K];
+}[keyof ServerAsks];
+
+/**
+ * What the server sends the plugin UI on its stream of events, by the event's name: the messages
+ * of this run so far as the connection opens, each message that the server takes, each reply, and
+ * each ask of the server to the plugin open in the plugin UI's file.
+ */
+export type ServerEvents = {
+  ready: { entries: Entry[] };
+  message: Message;
+  reply: Reply;
+  ask: ServerAsk;
+};
 
 /**
  * The fields of each kind of ask of the plugin UI to the plugin main, by its name: `hello`, for the
  * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
- * for the file and the layers selected now; `keep-key`, to keep `key` as the plugin's key.
+ * for the file and the layers selected now; `keep-key`, to keep `key` as the plugin's key; and each
+ * ask of the server, which the plugin UI carries, as ServerAsks gives it.
  */
 export type Asks = {
   hello: Record<never, never>;
   selection: Record<never, never>;
   "keep-key": { key: string };
-};
+} & ServerAsks;
 
 /** An ask of the plugin UI, with the id that its answer comes back under. */
 export type Ask = { [K in keyof Asks]: { id: number; ask: K } & Asks[K] }[keyof Asks];
+
+/**
+ * Figma's values of the layers that an ask `capture` names, and of all that they use, in the shape
+ * that Figma gives them, as the plugin main captures them, for the server's design reader.
+ */
+export type Capture = {
+  /** The name of the file. */
+  file: string;
+  /** The page that the first layer lies on, with each layer at its top, by its id and name. */
+  page: { id: string; name: string; frames: Layer[] };
+  /**
+   * Each layer captured, in the order asked, or of Figma's selection: its id, the id of the layer
+   * at the top of its page that holds it, which is its own id for such a layer, and what Figma's
+   * exportAsync() gives in the format JSON_REST_V1, the shape of Figma's REST API.
+   */
+  layers: Array<{ id: string; top: string; json: unknown }>;
+  /**
+   * What exportAsync() gives in the format JSON_REST_V1 for each component that a layer uses, or
+   * for its component set where it has one, which holds every variant.
+   */
+  components: unknown[];
+  /** Each variable of the file, by the fields of Figma's Variable that CapturedVariable names. */
+  variables: CapturedVariable[];
+  /** Each collection of the file's variables, by the fields of Figma's VariableCollection. */
+  collections: CapturedCollection[];
+  /** Each text style and each effect style of the file, by the fields of Figma's style. */
+  styles: CapturedStyle[];
+  /** What the file keeps as its widths and themes, as Figma's getPluginData() gives it. */
+  modes: string;
+};
+
+/** A variable of the file, by the fields of Figma's Variable. */
+export type CapturedVariable = {
+  id: string;
+  name: string;
+  /** Figma's type of the variable's value, such as COLOR, FLOAT, STRING, or BOOLEAN. */
+  resolvedType: string;
+  variableCollectionId: string;
+  scopes: string[];
+  /** The value in each Figma mode, by the mode's id: a value, or `{ type: "VARIABLE_ALIAS", id }`. */
+  valuesByMode: Record<string, unknown>;
+};
+
+/** A collection of the file's variables, by the fields of Figma's VariableCollection. */
+export type CapturedCollection = {
+  id: string;
+  name: string;
+  modes: Array<{ modeId: string; name: string }>;
+};
+
+/**
+ * A text style or an effect style of the file: its key, which the layers of a capture name it by,
+ * its name, its type, Figma's values of it by the names of Figma's style, and the variables bound
+ * to them, as Figma's boundVariables gives them.
+ */
+export type CapturedStyle = {
+  key: string;
+  name: string;
+  type: "TEXT" | "EFFECT";
+  values: Record<string, unknown>;
+  boundVariables: Record<string, unknown>;
+};
+
+/**
+ * What the plugin main answers to an ask `images`: the image that Figma drew of each layer, as SVG,
+ * and the bytes of each picture, in Base64, each null where Figma gave none.
+ */
+export type Drawn = {
+  layers: Array<{ id: string; svg: string | null }>;
+  pictures: Array<{ hash: string; data: string | null }>;
+};
 
 /** What the plugin main answers to each kind of ask, by its name. */
 export type Answers = {
   hello: { version: number; key: string | null; file: string };
   selection: { file: string; layers: Layer[] };
   "keep-key": Record<string, never>;
+  /** The capture, or the ids of the layers asked that the file no longer holds. */
+  capture: { capture: Capture } | { missing: string[] };
+  images: Drawn;
 };
 
 /** The plugin main's answer to the ask `id`. */
@@ -118,6 +225,37 @@ export function draftOf(text: string): Draft {
     );
   }
   return { text: words, file, layers: layers.map(({ id, name }) => ({ id, name })) };
+}
+
+/**
+ * Gives the answer of the plugin UI's JSON, `{ "id": <an ask's id>, "answer": <the plugin main's
+ * answer> }`, with the answer as it came, for the asker to read. Throws WrongMessage, naming what it
+ * takes, where the id isn't a string or the answer is missing.
+ */
+export function answerOf(text: string): { id: string; answer: unknown } {
+  const { id, answer } = objectOf(text, "an answer");
+  if (typeof id !== "string") throw new WrongMessage("an answer's \"id\" must be an ask's id");
+  if (answer === undefined) throw new WrongMessage('an answer must hold the plugin\'s "answer"');
+  return { id, answer };
+}
+
+/** What the mod asks the server to read: the file, by its name, and the ids of its layers. */
+export type ReadAsk = { file: string; layers: string[] };
+
+/**
+ * Gives the ask of a read of the mod's JSON, `{ "file": <name>, "layers": [<id>, ...] }`, an empty
+ * list of layers asking for the layers selected at the read. Throws WrongMessage, naming what it
+ * takes, where a field is missing or of another type.
+ */
+export function readAskOf(text: string): ReadAsk {
+  const { file, layers } = objectOf(text, "a read");
+  if (typeof file !== "string") {
+    throw new WrongMessage('a read\'s "file" must be the name of the Figma file');
+  }
+  if (!Array.isArray(layers) || !layers.every((each) => typeof each === "string")) {
+    throw new WrongMessage('a read\'s "layers" must be a list of the ids of layers');
+  }
+  return { file, layers };
 }
 
 /**

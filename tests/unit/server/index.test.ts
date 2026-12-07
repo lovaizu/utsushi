@@ -33,7 +33,11 @@ function spawnServer(settings: Record<string, string>) {
 
 // The settings that the mod starts the server with, its socket in a folder of the test's.
 function settings(): Record<string, string> {
-  return { UTSUSHI_KEY: KEY, UTSUSHI_SOCKET: join(newFolder(), "abc.sock") };
+  return {
+    UTSUSHI_KEY: KEY,
+    UTSUSHI_SOCKET: join(newFolder(), "abc.sock"),
+    UTSUSHI_PROJECT: newFolder(),
+  };
 }
 
 // Gives what the server printed first, once it printed a line.
@@ -122,7 +126,7 @@ test("Given another program that answers no HTTP on the port, when the mod start
 test("Given a socket path in a folder that isn't there, when the mod starts the server, then it ends with 1, naming the path and the system's error", async () => {
   const socket = join(newFolder(), "gone", "abc.sock");
 
-  const server = spawnServer({ UTSUSHI_KEY: KEY, UTSUSHI_SOCKET: socket });
+  const server = spawnServer({ ...settings(), UTSUSHI_SOCKET: socket });
   const { exitCode, stderr } = await ended(server);
 
   expect(exitCode).toBe(1);

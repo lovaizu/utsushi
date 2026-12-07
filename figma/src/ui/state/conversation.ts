@@ -1,9 +1,10 @@
 // The conversation as the plugin UI shows it: the messages of this run with their replies, and where
-// the plugin stands with the server, with what the designer does next where it can't connect.
+// the plugin stands with the server, with what the designer does next where it can't connect; and
+// each ask of the server, carried to the plugin main and its answer back.
 import { createSignal } from "solid-js";
-import type { Entry } from "../../../../plugins/utsushi/protocol";
+import type { Entry, ServerAsk } from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
-import { events, post, Refused, WrongVersion, type ServerEvent } from "../api/server";
+import { answer, events, post, Refused, WrongVersion, type ServerEvent } from "../api/server";
 
 /**
  * Where the plugin stands with the server: connecting; connected; asking the designer for the key,
@@ -50,19 +51,6 @@ export function noticeOf(status: Status): string | undefined {
   return undefined;
 }
 
-function hear(event: ServerEvent): void {
-  if (event.event === "ready") {
-    setEntries(event.data.entries);
-    setStatus({ is: "connected" });
-  } else if (event.event === "message") {
-    const message = event.data;
-    setEntries((all) => [...all, message]);
-  } else {
-    const { id, reply } = event.data;
-    setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, reply } : entry)));
-  }
-}
-
 // Where the plugin stands once the server refused or broke off, by the error that said so.
 function statusOf(error: unknown): Status {
   if (error instanceof Refused) return { is: "asking-key", isRefused: true };
@@ -71,9 +59,36 @@ function statusOf(error: unknown): Status {
   throw error;
 }
 
+// Carries the server's ask to the plugin main, and the plugin main's answer back to the server.
+async function carry({ id, ...asked }: ServerAsk): Promise<void> {
+  const answered =
+    asked.ask === "capture"
+      ? await ask("capture", { layers: asked.layers })
+      : await ask("images", { layers: asked.layers, pictures: asked.pictures });
+  try {
+    await answer(key, id, answered);
+  } catch (error) {
+    setStatus(statusOf(error));
+  }
+}
+
+function hear(event: ServerEvent): void {
+  if (event.event === "ready") {
+    setEntries(event.data.entries);
+    setStatus({ is: "connected" });
+  } else if (event.event === "message") {
+    const message = event.data;
+    setEntries((all) => [...all, message]);
+  } else if (event.event === "reply") {
+    const { id, reply } = event.data;
+    setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, reply } : entry)));
+  } else void carry(event.data);
+}
+
 /**
- * Asks the plugin main for the key it keeps and its version of the protocol, and connects to the
- * server with them, following the server's events until the stream ends; or asks the designer for
+ * Asks the plugin main for the key it keeps, its version of the protocol, and the file it's open in,
+ * and connects to the server with them, following the server's events until the stream ends,
+ * carrying each ask of the server to the plugin main and its answer back; or asks the designer for
  * the key, where the plugin keeps none. Ends with the status that the server's refusal, or the end
  * of the stream, gives, as Status says. The messages shown go until the server tells its own, as
  * a server started again, with a new key, holds none of the earlier server's.
@@ -88,7 +103,7 @@ export async function connect(): Promise<void> {
   }
   key = hello.key;
   try {
-    for await (const event of events(key, hello.version)) hear(event);
+    for await (const event of events(key, hello.version, hello.file)) hear(event);
     setStatus({ is: "lost", said: "the server ended the connection" });
   } catch (error) {
     setStatus(statusOf(error));

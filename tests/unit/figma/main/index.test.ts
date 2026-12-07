@@ -30,7 +30,7 @@ test("Given the plugin UI at the server's address, when it asks hello, then the 
 
   expect(posted).toEqual([
     [
-      { id: 1, answer: { version: 1, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" } },
+      { id: 1, answer: { version: 2, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" } },
       { origin: "http://localhost:7468" },
     ],
   ]);

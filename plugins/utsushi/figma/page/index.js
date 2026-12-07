@@ -3506,8 +3506,10 @@ var PORT = 7468;
 var ADDRESS = `http://localhost:${PORT}`;
 var KEY_HEADER = "X-Utsushi-Key";
 var VERSION_HEADER = "X-Utsushi-Version";
+var FILE_HEADER = "X-Utsushi-File";
 var EVENTS_PATH = "/api/events";
 var MESSAGES_PATH = "/api/messages";
+var ANSWERS_PATH = "/api/answers";
 
 // figma/src/ui/api/server.ts
 class Refused extends Error {
@@ -3534,13 +3536,24 @@ async function post(key, draft) {
   const { id } = await response.json();
   return id;
 }
+async function answer(key, id, answer) {
+  await checked(await fetch(ANSWERS_PATH, {
+    method: "POST",
+    headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ id, answer })
+  }));
+}
 function eventOf(block) {
   const [, event, data] = /^event: (.*)\ndata: (.*)$/.exec(block);
   return { event, data: JSON.parse(data) };
 }
-async function* events(key, version) {
+async function* events(key, version, file) {
   const response = await checked(await fetch(EVENTS_PATH, {
-    headers: { [KEY_HEADER]: key, [VERSION_HEADER]: String(version) }
+    headers: {
+      [KEY_HEADER]: key,
+      [VERSION_HEADER]: String(version),
+      [FILE_HEADER]: encodeURIComponent(file)
+    }
   }));
   const reader = response.body.pipeThrough(new TextDecoderStream).getReader();
   let held = "";
@@ -3577,18 +3590,6 @@ function noticeOf(status) {
   }
   return;
 }
-function hear(event) {
-  if (event.event === "ready") {
-    setEntries(event.data.entries);
-    setStatus({ is: "connected" });
-  } else if (event.event === "message") {
-    const message = event.data;
-    setEntries((all) => [...all, message]);
-  } else {
-    const { id, reply } = event.data;
-    setEntries((all) => all.map((entry) => entry.id === id ? { ...entry, reply } : entry));
-  }
-}
 function statusOf(error) {
   if (error instanceof Refused)
     return { is: "asking-key", isRefused: true };
@@ -3597,6 +3598,27 @@ function statusOf(error) {
   if (error instanceof TypeError)
     return { is: "lost", said: error.message };
   throw error;
+}
+async function carry({ id, ...asked }) {
+  const answered = asked.ask === "capture" ? await ask("capture", { layers: asked.layers }) : await ask("images", { layers: asked.layers, pictures: asked.pictures });
+  try {
+    await answer(key, id, answered);
+  } catch (error) {
+    setStatus(statusOf(error));
+  }
+}
+function hear(event) {
+  if (event.event === "ready") {
+    setEntries(event.data.entries);
+    setStatus({ is: "connected" });
+  } else if (event.event === "message") {
+    const message = event.data;
+    setEntries((all) => [...all, message]);
+  } else if (event.event === "reply") {
+    const { id, reply } = event.data;
+    setEntries((all) => all.map((entry) => entry.id === id ? { ...entry, reply } : entry));
+  } else
+    carry(event.data);
 }
 async function connect() {
   setStatus({ is: "connecting" });
@@ -3608,7 +3630,7 @@ async function connect() {
   }
   key = hello.key;
   try {
-    for await (const event of events(key, hello.version))
+    for await (const event of events(key, hello.version, hello.file))
       hear(event);
     setStatus({ is: "lost", said: "the server ended the connection" });
   } catch (error) {

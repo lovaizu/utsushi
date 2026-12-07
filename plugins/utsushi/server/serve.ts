@@ -2,10 +2,25 @@
 // Unix socket that the mod reaches it on.
 import { chmodSync, rmSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
-import { draftOf, EVENTS_PATH, MESSAGES_PATH, replyOf, WrongMessage } from "../protocol";
+import {
+  ANSWERS_PATH,
+  answerOf,
+  draftOf,
+  EVENTS_PATH,
+  FILE_HEADER,
+  MESSAGES_PATH,
+  readAskOf,
+  replyOf,
+  WrongMessage,
+  type ReadAsk,
+} from "../protocol";
 import { Conversation } from "./conversation";
+import { WrongCapture } from "./design/capture";
 import { refusalOf } from "./guard";
+import { Plugins, Unanswered } from "./plugins";
+import { readLayers, Unreadable } from "./read";
 import type { Settings } from "./settings";
+import { Unkept } from "./work";
 
 /** The plugin UI's page as built, where figma/build.ts writes it. */
 export const PAGE = join(import.meta.dir, "..", "figma", "page");
@@ -25,13 +40,13 @@ export const LOOPBACK = "127.0.0.1";
 async function answerMessage<T>(
   request: Request,
   read: (text: string) => T,
-  answer: (value: T) => Response,
+  answer: (value: T) => Response | Promise<Response>,
 ): Promise<Response> {
   let value: T;
   try {
     value = read(await request.text());
   } catch (error) {
-    /* istanbul ignore if -- draftOf() and replyOf() throw WrongMessage alone */
+    /* istanbul ignore if -- the protocol's readers throw WrongMessage alone */
     if (!(error instanceof WrongMessage)) throw error;
     return new Response(`utsushi: ${error.message}`, { status: 400 });
   }
@@ -60,7 +75,40 @@ async function file(pathname: string): Promise<Response> {
   return new Response(found);
 }
 
-function servePlugin(settings: Settings, port: number, conversation: Conversation): number {
+// The name of the file that the plugin UI's connection names, or undefined where it names none, or
+// one that doesn't decode.
+function fileOf(request: Request): string | undefined {
+  try {
+    const file = request.headers.get(FILE_HEADER);
+    return file === null ? undefined : decodeURIComponent(file);
+  } catch (error) {
+    /* istanbul ignore if -- decodeURIComponent() throws URIError alone */
+    if (!(error instanceof URIError)) throw error;
+    return undefined;
+  }
+}
+
+// The stream of events of the plugin UI that `request` connects, or 400 where it names no file.
+function follow(request: Request, conversation: Conversation, plugins: Plugins): Response {
+  const file = fileOf(request);
+  if (file === undefined) {
+    return new Response(
+      `utsushi: the plugin must name the file it's open in, in the header ${FILE_HEADER}, as encodeURIComponent() writes it`,
+      { status: 400 },
+    );
+  }
+  const events = conversation.stream(request.signal);
+  return new Response(plugins.follow(file, request.signal, events), {
+    headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
+  });
+}
+
+function servePlugin(
+  settings: Settings,
+  port: number,
+  conversation: Conversation,
+  plugins: Plugins,
+): number {
   const server = Bun.serve({
     hostname: LOOPBACK,
     port,
@@ -72,9 +120,16 @@ function servePlugin(settings: Settings, port: number, conversation: Conversatio
       if (pathname === EVENTS_PATH && request.method === "GET") {
         // The stream stays open for as long as the plugin UI follows it.
         server.timeout(request, 0);
-        return new Response(conversation.stream(request.signal), {
-          headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
-        });
+        return follow(request, conversation, plugins);
+      }
+      if (pathname === ANSWERS_PATH && request.method === "POST") {
+        return answerMessage(request, answerOf, ({ id, answer }) =>
+          plugins.answer(id, answer)
+            ? new Response(null, { status: 204 })
+            : new Response(`utsushi: no ask waits on an answer under the id ${id}`, {
+                status: 404,
+              }),
+        );
       }
       if (pathname === MESSAGES_PATH && request.method === "POST") {
         return answerMessage(request, draftOf, (draft) =>
@@ -91,12 +146,35 @@ function servePlugin(settings: Settings, port: number, conversation: Conversatio
   return server.port as number;
 }
 
-function serveMod(settings: Settings, conversation: Conversation): void {
+// The status of each refusal of a read, by the error that refused it: the file can't give it, the
+// plugin can't be asked, the plugin answers in another form, or the work folder can't keep it.
+const REFUSALS: Array<[new (message: string) => Error, number]> = [
+  [Unreadable, 422],
+  [Unanswered, 503],
+  [WrongCapture, 502],
+  [Unkept, 500],
+];
+
+async function read(settings: Settings, plugins: Plugins, ask: ReadAsk): Promise<Response> {
+  try {
+    return Response.json(await readLayers(plugins, settings.project, ask));
+  } catch (error) {
+    const status = REFUSALS.find(([refusal]) => error instanceof refusal)?.[1];
+    /* istanbul ignore if -- readLayers() refuses with REFUSALS's errors alone; any other is a fault of the code */
+    if (status === undefined) throw error;
+    return new Response(`utsushi: ${(error as Error).message}`, { status });
+  }
+}
+
+function serveMod(settings: Settings, conversation: Conversation, plugins: Plugins): void {
   rmSync(settings.socket, { force: true });
   Bun.serve({
     unix: settings.socket,
     async fetch(request) {
       const { pathname } = new URL(request.url);
+      if (pathname === "/reads" && request.method === "POST") {
+        return answerMessage(request, readAskOf, (ask) => read(settings, plugins, ask));
+      }
       if (pathname === "/messages" && request.method === "GET") {
         return Response.json(conversation.take());
       }
@@ -119,25 +197,34 @@ function serveMod(settings: Settings, conversation: Conversation): void {
 /**
  * Serves the plugin on LOOPBACK at `port`, 0 taking a free one, and the mod on the Unix socket of
  * `settings`, in place of any file there, which only the designer's user may open; gives the port
- * that the plugin's side listens on.
+ * that the plugin's side listens on. Each ask of the server to the plugin waits `askMs`
+ * milliseconds on its answer, as Plugins's ASK_MS where it's left out.
  *
  * The plugin's side answers PROBE_ANSWER at PROBE_PATH, and refuses every other request as
- * guard.ts's refusalOf says. It gives the plugin UI's page from PAGE with no key; the stream of the
- * conversation's events at GET /api/events; and, at POST /api/messages, takes a draft of the
- * protocol's form, giving 202 with `{ "id": <the message's id> }`, or 400 naming what it takes.
- * Any other path under /api/ or method gets 404, as does a path that names no file of the page or
- * doesn't decode.
+ * guard.ts's refusalOf says. It gives the plugin UI's page from PAGE with no key; at GET
+ * /api/events, the stream of the conversation's events and of the asks to the plugin in the file
+ * that the header X-Utsushi-File names, or 400 where it names none; at POST /api/messages, takes a
+ * draft of the protocol's form, giving 202 with `{ "id": <the message's id> }`, or 400 naming what
+ * it takes; and, at POST /api/answers, takes the plugin's answer to an ask, giving 204, 404 where no
+ * ask waits under its id, or 400 naming what it takes. Any other path under /api/ or method gets
+ * 404, as does a path that names no file of the page or doesn't decode.
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and holds none after; takes,
  * at POST /replies, a reply of the protocol's form, giving 204, 404 where no message of this run has
- * its id, or 400 naming what it takes. Any other request gets 404.
+ * its id, or 400 naming what it takes; and, at POST /reads, reads the layers of a read of the
+ * protocol's form as read.ts's readLayers() does, giving `{ "path": <read.json's path>, "read":
+ * <the design read> }` as JSON; 422 where the file holds none of the layers or no layer is
+ * selected, 503 where no plugin can be asked, 502 where the plugin's answer takes another form, and
+ * 500 where the work folder can't keep the read, each naming why and what to do; or 400 naming what
+ * a read takes. Any other request gets 404.
  *
  * Throws Bun's error, whose code is EADDRINUSE, where another program holds `port`, before it
  * serves the mod.
  */
-export function serve(settings: Settings, port: number): number {
+export function serve(settings: Settings, port: number, askMs?: number): number {
   const conversation = new Conversation();
-  const served = servePlugin(settings, port, conversation);
-  serveMod(settings, conversation);
+  const plugins = new Plugins(askMs);
+  const served = servePlugin(settings, port, conversation, plugins);
+  serveMod(settings, conversation, plugins);
   return served;
 }

@@ -11,13 +11,15 @@ export type Settings = {
   key: string;
   /** The absolute path, of at most 103 bytes, of the Unix socket that the mod reaches the server on. */
   socket: string;
+  /** The absolute path of the folder of the designer's project, where the session runs. */
+  project: string;
 };
 
 /** A setting that the server can't start with, named with what it takes. */
 export class WrongSetting extends Error {}
 
 /**
- * Gives the settings of UTSUSHI_KEY and UTSUSHI_SOCKET in `env`. Throws WrongSetting, naming the
+ * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, and UTSUSHI_PROJECT in `env`. Throws WrongSetting, naming the
  * variable and what it takes, where one is missing or wrong.
  */
 export function settingsOf(env: Record<string, string | undefined>): Settings {
@@ -33,5 +35,11 @@ export function settingsOf(env: Record<string, string | undefined>): Settings {
       `UTSUSHI_SOCKET must be an absolute path of at most ${SOCKET_BYTES} bytes, not "${socket}"`,
     );
   }
-  return { key, socket };
+  const project = env.UTSUSHI_PROJECT ?? "";
+  if (!isAbsolute(project)) {
+    throw new WrongSetting(
+      `UTSUSHI_PROJECT must be the absolute path of the project's folder, not "${project}"`,
+    );
+  }
+  return { key, socket, project };
 }

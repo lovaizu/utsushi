@@ -43,7 +43,7 @@ export type Server = {
  */
 export function startServer(key = KEY): Server {
   const socket = join(newFolder(), "abc.sock");
-  const port = serve({ key, socket }, 0);
+  const port = serve({ key, socket, project: newFolder() }, 0);
   reachPort(port);
   return { tell: (path, init = {}) => reach(`http://utsushi${path}`, { ...init, unix: socket }) };
 }

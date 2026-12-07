@@ -15,6 +15,35 @@ import { freePort, openIn, reachPort, settle, startServer } from "../browser";
 
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 const FILE = { name: "Landing page", selection: [{ id: "1:23", name: "Hero" }] };
+// The file with a frame and a vector in it on its page "Home".
+const DRAWN = {
+  ...FILE,
+  pages: [
+    {
+      id: "0:1",
+      name: "Home",
+      children: [
+        {
+          id: "1:1",
+          name: "Hero",
+          type: "FRAME",
+          children: [{ id: "1:4", name: "Logo", type: "VECTOR", svg: "<svg/>" }],
+        },
+      ],
+    },
+  ],
+};
+
+// Asks the server a read of the layers of the ids `layers` of the file, as the mod does.
+function read(
+  server: { tell: (path: string, init?: RequestInit) => Promise<Response> },
+  layers: string[],
+) {
+  return server.tell("/reads", {
+    method: "POST",
+    body: JSON.stringify({ file: "Landing page", layers }),
+  });
+}
 
 // Connects, and gives once the plugin's status has settled.
 async function connected(): Promise<void> {
@@ -63,13 +92,13 @@ test("Given a plugin that keeps another key, when the plugin UI connects, then i
 
 test("Given a plugin main of another version, when the plugin UI connects, then it stands refused for the version, with the server's words", async () => {
   startServer();
-  openIn({ ...FILE, key: KEY }, { version: 2 });
+  openIn({ ...FILE, key: KEY }, { version: 1 });
 
   await connected();
 
   expect(status()).toEqual({
     is: "wrong-version",
-    said: "utsushi: the plugin speaks version 2 of Utsushi's protocol, and the server speaks version 1",
+    said: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 2",
   });
 });
 
@@ -238,4 +267,31 @@ test("Given the server lost, when the plugin UI tells the designer, then it says
 
 test("Given the plugin UI connected, when it tells the designer, then it tells nothing", () => {
   expect(noticeOf({ is: "connected" })).toBeUndefined();
+});
+
+test("Given the plugin UI connected in a file, when the mod asks a read of a frame with a vector, then the plugin UI carries the capture and the image from the plugin main, and the mod gets the read", async () => {
+  const server = startServer();
+  openIn({ ...DRAWN, key: KEY });
+  await connected();
+
+  const response = await read(server, ["1:1"]);
+  const { read: given } = (await response.json()) as {
+    read: { layers: Array<{ id: string }>; images: Array<{ layer: string; file: string }> };
+  };
+
+  expect(given.layers.map(({ id }) => id)).toEqual(["1:1"]);
+  expect(given.images).toEqual([{ layer: "1:4", file: expect.stringMatching(/1-4\.svg$/) }]);
+});
+
+test("Given the plugin UI connected, when a server of another key takes the answer to an ask, then it asks the designer for the key", async () => {
+  const server = startServer();
+  openIn({ ...DRAWN, key: KEY });
+  await connected();
+  startServer("BBBBBBBBBBBBBBBBBBBBBB");
+
+  void read(server, ["1:1"]);
+  await settle();
+  flush();
+
+  expect(status()).toEqual({ is: "asking-key", isRefused: true });
 });

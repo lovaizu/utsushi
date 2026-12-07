@@ -1,12 +1,19 @@
 // What the plugin main answers to each ask of the plugin UI: the key it keeps, the file it's open in,
-// the layers selected, and its version of the protocol; and which asks it takes at all.
+// the layers selected, its version of the protocol, and the captures and drawings that capture.ts
+// and draw.ts make; and which asks it takes at all.
 import { ADDRESS, VERSION, type Answer, type Ask } from "../../../plugins/utsushi/protocol";
+import { captureOf, type CaptureFigma } from "./capture";
+import { drawnOf, type DrawFigma } from "./draw";
 
 // Where the plugin keeps the key in Figma's storage for the plugin, on the designer's computer.
 const KEY_STORAGE = "key";
 
 /** The part of Figma's Plugin API that the answers read and write. */
-export type Figma = Pick<PluginAPI, "clientStorage" | "root" | "currentPage">;
+export type Figma = Pick<PluginAPI, "clientStorage"> & CaptureFigma & DrawFigma;
+
+function isIds(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((each) => typeof each === "string");
+}
 
 /**
  * Gives the ask of the plugin UI's message `message`, or undefined where it came from a page at an
@@ -15,10 +22,12 @@ export type Figma = Pick<PluginAPI, "clientStorage" | "root" | "currentPage">;
  */
 export function askOf(message: unknown, origin: string): Ask | undefined {
   if (origin !== ADDRESS || typeof message !== "object" || message === null) return undefined;
-  const { id, ask, key } = message as Record<string, unknown>;
+  const { id, ask, key, layers, pictures } = message as Record<string, unknown>;
   if (typeof id !== "number") return undefined;
   if (ask === "hello" || ask === "selection") return { id, ask };
   if (ask === "keep-key" && typeof key === "string") return { id, ask, key };
+  if (ask === "capture" && isIds(layers)) return { id, ask, layers };
+  if (ask === "images" && isIds(layers) && isIds(pictures)) return { id, ask, layers, pictures };
   return undefined;
 }
 
@@ -26,7 +35,8 @@ export function askOf(message: unknown, origin: string): Ask | undefined {
  * Answers the ask: to `hello`, this plugin main's version of the protocol, the key kept in the
  * plugin's storage, or null where none is, and the file's name; to `selection`, the file's name and
  * each layer selected on the page shown, by its id and name, in the order Figma gives them; to
- * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before.
+ * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
+ * `capture`, what capture.ts's captureOf() gives; and to `images`, what draw.ts's drawnOf() gives.
  */
 export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
   if (ask.ask === "hello") {
@@ -37,6 +47,10 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
   if (ask.ask === "selection") {
     const layers = figma.currentPage.selection.map(({ id, name }) => ({ id, name }));
     return { id: ask.id, answer: { file: figma.root.name, layers } };
+  }
+  if (ask.ask === "capture") return { id: ask.id, answer: await captureOf(figma, ask.layers) };
+  if (ask.ask === "images") {
+    return { id: ask.id, answer: await drawnOf(figma, ask.layers, ask.pictures) };
   }
   await figma.clientStorage.setAsync(KEY_STORAGE, ask.key);
   return { id: ask.id, answer: {} };

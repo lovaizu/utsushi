@@ -21,9 +21,10 @@ type Served = {
   socket: string;
 };
 
-// Starts the server on a free port, its socket in a folder of the test's.
-function started(socket = join(newFolder(), "abc.sock")): Served {
-  const port = serve({ key: KEY, socket }, 0);
+// Starts the server on a free port, its socket in a folder of the test's, for the project at
+// `project`.
+function started(socket = join(newFolder(), "abc.sock"), project = newFolder()): Served {
+  const port = serve({ key: KEY, socket, project }, 0);
   const ask = (path: string, init: RequestInit = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,
@@ -60,7 +61,7 @@ async function read(reader: ReadableStreamDefaultReader<string>, events: number)
 // Opens the stream as the plugin UI does.
 async function follow(served: Served): Promise<ReadableStreamDefaultReader<string>> {
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "1" },
+    headers: { "X-Utsushi-Version": "2", "X-Utsushi-File": "Landing%20page" },
   });
   return response.body!.pipeThrough(new TextDecoderStream()).getReader();
 }
@@ -175,7 +176,7 @@ test("Given the server, when the plugin UI connects, then it answers 200 with a 
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "1" },
+    headers: { "X-Utsushi-Version": "2", "X-Utsushi-File": "Landing%20page" },
   });
 
   expect({
@@ -288,7 +289,186 @@ test("Given another program on the port, when the server starts on it, then it t
   const other = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
 
   expect(() =>
-    serve({ key: KEY, socket: join(newFolder(), "abc.sock") }, other.port as number),
+    serve(
+      { key: KEY, socket: join(newFolder(), "abc.sock"), project: newFolder() },
+      other.port as number,
+    ),
   ).toThrow(expect.objectContaining({ code: "EADDRINUSE" }));
   other.stop(true);
+});
+
+const HERO = { id: "1:1", name: "Hero", type: "FRAME" };
+const CAPTURE = {
+  file: "Landing page",
+  page: { id: "0:1", name: "Home", frames: [{ id: "1:1", name: "Hero" }] },
+  layers: [{ id: "1:1", top: "1:1", json: { document: HERO } }],
+  components: [],
+  variables: [],
+  collections: [],
+  styles: [],
+  modes: "",
+};
+
+// Has the plugin UI that follows the stream of `reader` answer the next ask of the server with
+// `answer`, as the plugin UI posts the plugin main's answer, and gives the server's response.
+async function answerNext(
+  served: Served,
+  reader: ReadableStreamDefaultReader<string>,
+  answer: unknown,
+): Promise<Response> {
+  let text = "";
+  while (!text.includes("event: ask")) text += (await reader.read()).value;
+  const [, data] = /event: ask\ndata: (.*)\n\n/.exec(text)!;
+  const { id } = JSON.parse(data!) as { id: string };
+  return served.askWithKey("/api/answers", {
+    method: "POST",
+    body: JSON.stringify({ id, answer }),
+  });
+}
+
+// Asks a read of the frame HERO of the file "Landing page" as the mod does.
+function askRead(served: Served): Promise<Response> {
+  return served.tell("/reads", {
+    method: "POST",
+    body: JSON.stringify({ file: "Landing page", layers: ["1:1"] }),
+  });
+}
+
+test("Given a plugin UI that connects without naming its file, when the server takes the connection, then it answers 400, naming the header", async () => {
+  const served = started();
+
+  const response = await served.askWithKey("/api/events", {
+    headers: { "X-Utsushi-Version": "2" },
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: "utsushi: the plugin must name the file it's open in, in the header X-Utsushi-File, as encodeURIComponent() writes it",
+  });
+});
+
+test("Given a plugin UI that names its file in a form that doesn't decode, when the server takes the connection, then it answers 400, naming the header", async () => {
+  const served = started();
+
+  const response = await served.askWithKey("/api/events", {
+    headers: { "X-Utsushi-Version": "2", "X-Utsushi-File": "%E0%A4%A" },
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: "utsushi: the plugin must name the file it's open in, in the header X-Utsushi-File, as encodeURIComponent() writes it",
+  });
+});
+
+test("Given a plugin open in the file, when the mod asks a read of a frame and the plugin answers its capture, then the server takes the answer with 204, and gives the mod the read and the path of read.json", async () => {
+  const project = newFolder();
+  const served = started(join(newFolder(), "abc.sock"), project);
+  const reader = await follow(served);
+
+  const reading = askRead(served);
+  const answered = await answerNext(served, reader, { capture: CAPTURE });
+  const response = await reading;
+  const body = (await response.json()) as { path: string; read: { layers: unknown[] } };
+
+  expect(answered.status).toBe(204);
+  expect(response.status).toBe(200);
+  expect(body.path).toStartWith(join(project, ".utsushi", "reads"));
+  expect(body.read.layers).toEqual([HERO]);
+});
+
+test("Given a frame that the file no longer holds, when the mod asks a read of it, then the server answers 422, naming the frame", async () => {
+  const served = started();
+  const reader = await follow(served);
+
+  const reading = askRead(served);
+  await answerNext(served, reader, { missing: ["1:1"] });
+  const response = await reading;
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 422,
+    text: 'utsushi: the Figma file "Landing page" holds no layer of the ids 1:1 any longer; ask the designer to select the layers again',
+  });
+});
+
+test("Given a plugin that answers in another form, when the mod asks a read, then the server answers 502, naming what a capture holds", async () => {
+  const served = started();
+  const reader = await follow(served);
+
+  const reading = askRead(served);
+  await answerNext(served, reader, { capture: "frame" });
+  const response = await reading;
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 502,
+    text: "utsushi: the plugin's capture must hold an object",
+  });
+});
+
+test("Given a project whose work folder can't be made, when the mod asks a read, then the server answers 500, naming the work folder", async () => {
+  const project = newFolder();
+  writeFileSync(join(project, ".utsushi"), "");
+  const served = started(join(newFolder(), "abc.sock"), project);
+  const reader = await follow(served);
+
+  const reading = askRead(served);
+  await answerNext(served, reader, { capture: CAPTURE });
+  const response = await reading;
+
+  expect(response.status).toBe(500);
+  expect(await response.text()).toStartWith(
+    `utsushi: can't keep the read in ${join(project, ".utsushi")}, as `,
+  );
+});
+
+test("Given no plugin open in the file, when the mod asks a read, then the server answers 503, asking the designer to open the plugin there", async () => {
+  const served = started();
+
+  const response = await askRead(served);
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 503,
+    text: 'utsushi: no Utsushi plugin is open in the Figma file "Landing page"; ask the designer to open the plugin in that file',
+  });
+});
+
+test("Given the server, when the mod asks what isn't a read, then it answers 400, naming what a read takes", async () => {
+  const served = started();
+
+  const response = await served.tell("/reads", {
+    method: "POST",
+    body: JSON.stringify({ layers: [] }),
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: a read\'s "file" must be the name of the Figma file',
+  });
+});
+
+test("Given no ask under an id, when the plugin UI posts an answer under it, then the server answers 404, naming the id", async () => {
+  const served = started();
+
+  const response = await served.askWithKey("/api/answers", {
+    method: "POST",
+    body: JSON.stringify({ id: "no-such-id", answer: {} }),
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 404,
+    text: "utsushi: no ask waits on an answer under the id no-such-id",
+  });
+});
+
+test("Given the server, when the plugin UI posts what isn't an answer, then it answers 400, naming what an answer takes", async () => {
+  const served = started();
+
+  const response = await served.askWithKey("/api/answers", {
+    method: "POST",
+    body: JSON.stringify({ id: "a" }),
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: an answer must hold the plugin\'s "answer"',
+  });
 });

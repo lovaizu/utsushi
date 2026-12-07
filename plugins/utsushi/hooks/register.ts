@@ -1,10 +1,13 @@
 // Utsushi in the Claude Code session: the tool that /utsushi:up calls, which readies Utsushi's data
-// folder, starts the server, and gives what /utsushi:up tells the designer; the order in which the
-// designer's messages reach the session, one turn at a time; and which reply goes back to each. The
-// server runs as a process that the session spawned, which Claude Code ends as the session's
-// process ends, before the session's end reaches the mod, as the record in tests/contract/claude-code/ shows.
+// folder, starts the server, and gives what /utsushi:up tells the designer; the tool with which
+// Claude Code reads layers of a Figma file, and how much of the read one tool result takes; the
+// order in which the designer's messages reach the session, one turn at a time; and which reply
+// goes back to each. The server runs as a process that the session spawned, which Claude Code ends
+// as the session's process ends, before the session's end reaches the mod, as the record in
+// tests/contract/claude-code/ shows.
 import type {
   EngineInterface,
+  HttpResponse,
   ProcessRunResult,
   Register,
   Timer,
@@ -21,6 +24,30 @@ const SOCKET_URL = "http://utsushi";
 const READY = /^ready$/m;
 // The input schema of the tool start, which takes no input.
 const NO_INPUT = { type: "object", properties: {}, additionalProperties: false };
+// The input schema of the tool read: the file, by its name, and the ids of its layers.
+const READ_INPUT = {
+  type: "object",
+  properties: {
+    file: {
+      type: "string",
+      description: "The name of the Figma file, as the designer's message names it.",
+    },
+    layers: {
+      type: "array",
+      items: { type: "string" },
+      description:
+        "The ids of the layers to read, as the designer's message names them, such as 1:23. Leave it out to read the layers selected now.",
+    },
+  },
+  required: ["file"],
+  additionalProperties: false,
+};
+// The longest text of a read that the tool gives whole: the room that Claude Code's mod engine gives
+// a tool result's text beside an image, as its types say; a longer read goes by the path of its file.
+const READ_CHARACTERS = 50_000;
+// How long the mod waits on a read: the three asks that a read makes of the plugin, each of which
+// the server waits on for 30 seconds, and the time to read and keep the answers.
+const READ_MS = 100_000;
 
 /**
  * The server that this session runs: what /utsushi:up tells the designer of it, the mod's socket,
@@ -137,10 +164,11 @@ function toldOf(key: string, manifest: string): string {
 }
 
 /**
- * Readies Utsushi's data folder, starts the server with the key and a socket of this session's, and
- * gives what /utsushi:up tells the designer; or, where this session already runs the server, gives
- * the same again. Gives a refusal, with what failed, where Claude Code can't run Bun, where the
- * folder can't be readied, or where the server doesn't start.
+ * Readies Utsushi's data folder, starts the server with the key, a socket of this session's, and
+ * the project's folder, where it keeps the work folder, and gives what /utsushi:up tells the
+ * designer; or, where this session already runs the server, gives the same again. Gives a refusal,
+ * with what failed, where Claude Code can't run Bun, where the folder can't be readied, or where
+ * the server doesn't start.
  */
 async function runStart(
   $: EngineInterface,
@@ -166,17 +194,73 @@ async function runStart(
   // server/settings.ts allows.
   const socket = `${data}/${hooked.CLAUDE_CODE_SESSION_ID?.slice(0, 8)}.sock`;
   try {
-    await spawnServer($, { UTSUSHI_KEY: key, UTSUSHI_SOCKET: socket }, () => {
-      state.running?.pull.cancel();
-      state.running = undefined;
-      $.ui.toast("utsushi: the server stopped. Run /utsushi:up to start it again.");
-    });
+    const project =
+      hooked.CLAUDE_PROJECT_DIR ??
+      /* istanbul ignore next -- Claude Code names the project's folder */ "";
+    await spawnServer(
+      $,
+      { UTSUSHI_KEY: key, UTSUSHI_SOCKET: socket, UTSUSHI_PROJECT: project },
+      () => {
+        state.running?.pull.cancel();
+        state.running = undefined;
+        $.ui.toast("utsushi: the server stopped. Run /utsushi:up to start it again.");
+      },
+    );
   } catch (error) {
     return { deny: (error as Error).message };
   }
   const told = toldOf(key, manifest);
   state.running = { told, socket, pull: $.clock.every(PULL_MS, () => void pull($, state, socket)) };
   return { result: told };
+}
+
+/** What the tool read gives Claude Code of the server's answer to a read. */
+function resultOfRead(text: string): string {
+  const { path, read } = JSON.parse(text) as { path: string; read: unknown };
+  const whole = JSON.stringify(read);
+  return whole.length <= READ_CHARACTERS
+    ? `The design read, kept at ${path}:\n${whole}`
+    : `The design read is too large for one tool result. Read it from ${path}, a JSON file of ${whole.length} characters.`;
+}
+
+/**
+ * Asks the server for a read of the layers of the ids `layers` in the file `file`, or of the layers
+ * selected where `layers` is left out, and gives the read, as resultOfRead() gives it; or a refusal
+ * that names what to do where the input takes another form, where this session runs no server,
+ * where the server can't be reached, and, with the server's words, where it refuses the read.
+ */
+async function runRead(
+  $: EngineInterface,
+  state: State,
+  input: { readonly [field: string]: unknown },
+): Promise<{ result: string } | { deny: string }> {
+  const { file, layers = [] } = input;
+  if (
+    typeof file !== "string" ||
+    !Array.isArray(layers) ||
+    !layers.every((each) => typeof each === "string")
+  ) {
+    return {
+      deny: 'utsushi: the read takes "file", the name of the Figma file, and "layers", a list of the ids of its layers, or none',
+    };
+  }
+  if (state.running === undefined) {
+    return {
+      deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
+    };
+  }
+  let answered: HttpResponse;
+  try {
+    answered = await $.http.fetch(`${SOCKET_URL}/reads`, {
+      method: "POST",
+      body: JSON.stringify({ file, layers }),
+      socketPath: state.running.socket,
+      timeoutMs: READ_MS,
+    });
+  } catch (error) {
+    return { deny: `utsushi: the read didn't reach Utsushi's server: ${(error as Error).message}` };
+  }
+  return answered.ok ? { result: resultOfRead(answered.text) } : { deny: answered.text };
 }
 
 /**
@@ -190,8 +274,9 @@ function replyOfTurn(e: TurnCompleteInput): string {
 }
 
 /**
- * Gives the session the tool mcp__utsushi__start, which /utsushi:up's skill calls, and serves it;
- * once the server runs, submits the designer's messages one at a time, each as a prompt that
+ * Gives the session the tool mcp__utsushi__start, which /utsushi:up's skill calls, and the tool
+ * mcp__utsushi__read, with which Claude Code reads layers of a Figma file, and serves both; once
+ * the server runs, submits the designer's messages one at a time, each as a prompt that
  * prompt.ts writes, and posts to the server, under each message's id, the reply that ends the turn
  * that the message started, or the session's refusal of its prompt; and tells the designer in Claude
  * Code where the server stops.
@@ -200,17 +285,24 @@ export const register: Register = (on) => {
   const state: State = { isPulling: false, waiting: [], turns: new Map() };
 
   on("session.start", async ($, e, next) => {
-    // TODO(rn@ccpm): the read tool, which asks the server for a design read of the layers of a file.
     await $.tool.register({
       name: "start",
       description:
         "Starts Utsushi's server for /utsushi:up, or finds the one this session runs, and gives what /utsushi:up tells the designer, for /utsushi:up to say in the designer's language. Call it only as /utsushi:up says.",
       inputSchema: NO_INPUT,
     });
+    await $.tool.register({
+      name: "read",
+      description:
+        "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; and, in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
+      inputSchema: READ_INPUT,
+    });
     return next(e);
   });
 
   on("tool.run", { tool: "mcp__utsushi__start" }, ($) => runStart($, state));
+
+  on("tool.run", { tool: "mcp__utsushi__read" }, ($, e) => runRead($, state, e));
 
   // A turn of the main loop that a message started names the message's id in its prompt.
   on("turn.start", ($, e, next) => {

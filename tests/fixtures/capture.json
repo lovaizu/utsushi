@@ -1,0 +1,210 @@
+{
+  "file": "Landing page",
+  "page": {
+    "id": "0:1",
+    "name": "Home",
+    "frames": [
+      { "id": "1:1", "name": "Hero / Desktop" },
+      { "id": "2:1", "name": "Hero / Mobile" }
+    ]
+  },
+  "layers": [
+    {
+      "id": "1:1",
+      "top": "1:1",
+      "json": {
+        "document": {
+          "id": "1:1",
+          "name": "Hero / Desktop",
+          "type": "FRAME",
+          "layoutMode": "VERTICAL",
+          "itemSpacing": 16,
+          "paddingLeft": 32,
+          "paddingRight": 32,
+          "paddingTop": 32,
+          "paddingBottom": 32,
+          "fills": [
+            {
+              "blendMode": "NORMAL",
+              "type": "SOLID",
+              "color": { "r": 1, "g": 1, "b": 1, "a": 1 },
+              "boundVariables": { "color": { "type": "VARIABLE_ALIAS", "id": "VariableID:3:1" } }
+            }
+          ],
+          "boundVariables": {
+            "itemSpacing": { "type": "VARIABLE_ALIAS", "id": "VariableID:3:3" },
+            "paddingLeft": { "type": "VARIABLE_ALIAS", "id": "VariableID:3:4" }
+          },
+          "absoluteBoundingBox": { "x": 0, "y": 0, "width": 1440, "height": 400 },
+          "children": [
+            {
+              "id": "1:2",
+              "name": "Title",
+              "type": "TEXT",
+              "characters": "Hello",
+              "style": {
+                "fontFamily": "Inter",
+                "fontWeight": 700,
+                "fontSize": 48,
+                "lineHeightPx": 58.09,
+                "lineHeightUnit": "INTRINSIC_%"
+              },
+              "styles": { "text": "5:1" },
+              "fills": [{ "type": "SOLID", "color": { "r": 0.1, "g": 0.1, "b": 0.1, "a": 1 } }],
+              "absoluteBoundingBox": { "x": 32, "y": 32, "width": 200, "height": 58 }
+            },
+            {
+              "id": "1:3",
+              "name": "Button",
+              "type": "INSTANCE",
+              "componentId": "4:2",
+              "overrides": [{ "id": "I1:3;4:3", "overriddenFields": ["characters"] }],
+              "children": [
+                {
+                  "id": "I1:3;4:3",
+                  "name": "Label",
+                  "type": "TEXT",
+                  "characters": "Start",
+                  "style": { "fontFamily": "Inter", "fontSize": 16, "lineHeightPx": 24 }
+                }
+              ]
+            },
+            {
+              "id": "1:4",
+              "name": "Logo",
+              "type": "VECTOR",
+              "fills": [{ "type": "SOLID", "color": { "r": 0, "g": 0, "b": 0, "a": 1 } }]
+            },
+            {
+              "id": "1:5",
+              "name": "Photo",
+              "type": "RECTANGLE",
+              "fills": [{ "type": "IMAGE", "scaleMode": "FILL", "imageRef": "abc123" }]
+            }
+          ]
+        },
+        "components": {
+          "4:2": { "key": "k42", "name": "State=Default", "componentSetId": "4:1" }
+        },
+        "componentSets": { "4:1": { "key": "k41", "name": "Button" } },
+        "styles": { "5:1": { "key": "s51", "name": "Heading/1", "styleType": "TEXT" } }
+      }
+    }
+  ],
+  "components": [
+    {
+      "document": {
+        "id": "4:1",
+        "name": "Button",
+        "type": "COMPONENT_SET",
+        "children": [
+          {
+            "id": "4:2",
+            "name": "State=Default",
+            "type": "COMPONENT",
+            "children": [
+              {
+                "id": "4:3",
+                "name": "Label",
+                "type": "TEXT",
+                "characters": "Button",
+                "style": { "fontFamily": "Inter", "fontSize": 16, "lineHeightPx": 24 }
+              }
+            ]
+          },
+          {
+            "id": "4:4",
+            "name": "State=Hover",
+            "type": "COMPONENT",
+            "children": [
+              {
+                "id": "4:5",
+                "name": "Label",
+                "type": "TEXT",
+                "characters": "Button",
+                "style": { "fontFamily": "Inter", "fontSize": 16, "lineHeightPx": 24 }
+              }
+            ]
+          }
+        ]
+      },
+      "components": {},
+      "componentSets": {},
+      "styles": {}
+    }
+  ],
+  "variables": [
+    {
+      "id": "VariableID:3:1",
+      "name": "surface/page",
+      "resolvedType": "COLOR",
+      "variableCollectionId": "VariableCollectionId:3:0",
+      "scopes": ["FRAME_FILL"],
+      "valuesByMode": {
+        "3:0": { "type": "VARIABLE_ALIAS", "id": "VariableID:3:2" },
+        "3:9": { "type": "VARIABLE_ALIAS", "id": "VariableID:3:5" }
+      }
+    },
+    {
+      "id": "VariableID:3:2",
+      "name": "white",
+      "resolvedType": "COLOR",
+      "variableCollectionId": "VariableCollectionId:3:8",
+      "scopes": [],
+      "valuesByMode": { "3:7": { "r": 1, "g": 1, "b": 1, "a": 1 } }
+    },
+    {
+      "id": "VariableID:3:5",
+      "name": "black",
+      "resolvedType": "COLOR",
+      "variableCollectionId": "VariableCollectionId:3:8",
+      "scopes": [],
+      "valuesByMode": { "3:7": { "r": 0, "g": 0, "b": 0, "a": 1 } }
+    },
+    {
+      "id": "VariableID:3:3",
+      "name": "space/gap",
+      "resolvedType": "FLOAT",
+      "variableCollectionId": "VariableCollectionId:3:8",
+      "scopes": ["ALL_SCOPES"],
+      "valuesByMode": { "3:7": 16 }
+    },
+    {
+      "id": "VariableID:3:4",
+      "name": "space/inset",
+      "resolvedType": "FLOAT",
+      "variableCollectionId": "VariableCollectionId:3:8",
+      "scopes": ["ALL_SCOPES"],
+      "valuesByMode": { "3:7": 32 }
+    }
+  ],
+  "collections": [
+    {
+      "id": "VariableCollectionId:3:0",
+      "name": "Semantic",
+      "modes": [
+        { "modeId": "3:0", "name": "Light" },
+        { "modeId": "3:9", "name": "Dark" }
+      ]
+    },
+    {
+      "id": "VariableCollectionId:3:8",
+      "name": "Primitives",
+      "modes": [{ "modeId": "3:7", "name": "Mode 1" }]
+    }
+  ],
+  "styles": [
+    {
+      "key": "s51",
+      "name": "Heading/1",
+      "type": "TEXT",
+      "values": {
+        "fontName": { "family": "Inter", "style": "Bold" },
+        "fontSize": 48,
+        "lineHeight": { "unit": "AUTO" }
+      },
+      "boundVariables": {}
+    }
+  ],
+  "modes": "{\"form\":1,\"modes\":[{\"kind\":\"width\",\"name\":\"Desktop\",\"suffix\":\" / Desktop\",\"start\":1024},{\"kind\":\"width\",\"name\":\"Mobile\",\"suffix\":\" / Mobile\"},{\"kind\":\"theme\",\"name\":\"Light\",\"suffix\":\"-light\"},{\"kind\":\"theme\",\"name\":\"Dark\",\"suffix\":\"-dark\"}]}"
+}

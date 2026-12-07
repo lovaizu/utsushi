@@ -2,6 +2,7 @@
 // answers to each, on a double of a Figma file.
 import { expect, test } from "bun:test";
 import { answerOf, askOf } from "../../../../figma/src/main/asks";
+import { captureOf } from "../../../../figma/src/main/capture";
 import { figmaOf } from "../file";
 
 const ADDRESS = "http://localhost:7468";
@@ -39,7 +40,32 @@ test("Given an ask to keep a key that isn't a string, when the plugin main reads
 });
 
 test("Given an ask of a kind that the protocol doesn't name, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: 4, ask: "capture" }, ADDRESS)).toBeUndefined();
+  expect(askOf({ id: 4, ask: "draw" }, ADDRESS)).toBeUndefined();
+});
+
+test("Given an ask of a capture of layers from the server's page, when the plugin main reads it, then it takes it with the layers' ids", () => {
+  expect(askOf({ id: 5, ask: "capture", layers: ["1:1"] }, ADDRESS)).toEqual({
+    id: 5,
+    ask: "capture",
+    layers: ["1:1"],
+  });
+});
+
+test("Given an ask of a capture whose layers hold a number, when the plugin main reads it, then it takes nothing", () => {
+  expect(askOf({ id: 5, ask: "capture", layers: [1] }, ADDRESS)).toBeUndefined();
+});
+
+test("Given an ask of images of layers and pictures from the server's page, when the plugin main reads it, then it takes it with both", () => {
+  expect(askOf({ id: 6, ask: "images", layers: ["1:4"], pictures: ["abc"] }, ADDRESS)).toEqual({
+    id: 6,
+    ask: "images",
+    layers: ["1:4"],
+    pictures: ["abc"],
+  });
+});
+
+test("Given an ask of images without pictures, when the plugin main reads it, then it takes nothing", () => {
+  expect(askOf({ id: 6, ask: "images", layers: ["1:4"] }, ADDRESS)).toBeUndefined();
 });
 
 test("Given a plugin that keeps a key, when the plugin UI asks hello, then the plugin main answers its version, the key, and the file's name", async () => {
@@ -47,7 +73,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 1, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
+    answer: { version: 2, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
   });
 });
 
@@ -56,7 +82,7 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 1, key: null, file: "Landing page" },
+    answer: { version: 2, key: null, file: "Landing page" },
   });
 });
 
@@ -97,4 +123,32 @@ test("Given a plugin that keeps a key, when the plugin UI asks it to keep anothe
 
   expect(answer).toEqual({ id: 3, answer: {} });
   expect(figma.storage.get("key")).toBe("BBBBBBBBBBBBBBBBBBBBBB");
+});
+
+test("Given a frame of the file, when the plugin UI asks a capture of it, then the plugin main answers the capture under the ask's id", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Home", children: [{ id: "1:1", name: "Hero", type: "FRAME" }] }],
+  });
+
+  const answer = await answerOf(figma, { id: 5, ask: "capture", layers: ["1:1"] });
+
+  expect(answer).toEqual({ id: 5, answer: await captureOf(figma, ["1:1"]) });
+});
+
+test("Given a vector of the file, when the plugin UI asks its image, then the plugin main answers the drawing under the ask's id", async () => {
+  const logo = { id: "1:4", name: "Logo", type: "VECTOR", svg: "<svg/>" };
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Home", children: [logo] }],
+  });
+
+  const answer = await answerOf(figma, { id: 6, ask: "images", layers: ["1:4"], pictures: [] });
+
+  expect(answer).toEqual({
+    id: 6,
+    answer: { layers: [{ id: "1:4", svg: "<svg/>" }], pictures: [] },
+  });
 });

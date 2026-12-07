@@ -1,9 +1,9 @@
 // The unit tests of the mod's hooks, on the double of Claude Code's engine of engine.ts: the tool
-// that /utsushi:up calls, the designer's messages submitted one turn at a time, and the replies
-// posted back to the server.
+// that /utsushi:up calls, the tool with which Claude Code reads layers, the designer's messages
+// submitted one turn at a time, and the replies posted back to the server.
 import { expect, test } from "bun:test";
 import { register } from "../../../plugins/utsushi/hooks/register";
-import { engineFor, eventOf, settle } from "../../contract/claude-code/engine";
+import { engineFor, eventOf, resultOf, settle } from "../../contract/claude-code/engine";
 import { postedTo, pull, started, up } from "./mod";
 
 const TOLD = [
@@ -17,9 +17,9 @@ const TOLD = [
 const FIRST_PROMPT =
   '[Utsushi 702abb15-c1e3-457d-be88-c773a1e0ecc7] The designer wrote this in the Utsushi plugin in Figma, in the file "Landing page", with the layers selected: "Hero" (1:23), "Button" (4:56). Your reply that ends this turn shows to them in the plugin.\n\nWhat is 2 + 3? Answer with the number alone.';
 
-test("Given a session that starts, when Claude Code raises its start, then the mod registers the tool start, which takes no input, and passes the start on", async () => {
+test("Given a session that starts, when Claude Code raises its start, then the mod registers the tool start, which takes no input, and the tool read, which takes the file and the layers, and passes the start on", async () => {
   const engine = engineFor(register);
-  engine.answer("tool.register", "tool.register");
+  engine.answer("tool.register", "tool.register", "tool.register, read");
 
   const passed = await engine.raise("session.start", eventOf("session.start"));
 
@@ -30,6 +30,30 @@ test("Given a session that starts, when Claude Code raises its start, then the m
         description:
           "Starts Utsushi's server for /utsushi:up, or finds the one this session runs, and gives what /utsushi:up tells the designer, for /utsushi:up to say in the designer's language. Call it only as /utsushi:up says.",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      },
+    ],
+    [
+      {
+        name: "read",
+        description:
+          "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; and, in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            file: {
+              type: "string",
+              description: "The name of the Figma file, as the designer's message names it.",
+            },
+            layers: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "The ids of the layers to read, as the designer's message names them, such as 1:23. Leave it out to read the layers selected now.",
+            },
+          },
+          required: ["file"],
+          additionalProperties: false,
+        },
       },
     ],
   ]);
@@ -53,7 +77,7 @@ test("Given a session that runs no server, when /utsushi:up calls the tool start
   expect(result).toEqual({ result: TOLD });
 });
 
-test("Given a session that runs no server, when /utsushi:up calls the tool start, then the mod starts the server with the key and a socket named by the session in the data folder", async () => {
+test("Given a session that runs no server, when /utsushi:up calls the tool start, then the mod starts the server with the key, a socket named by the session in the data folder, and the project's folder", async () => {
   const engine = await started();
 
   await up(engine);
@@ -65,6 +89,7 @@ test("Given a session that runs no server, when /utsushi:up calls the tool start
         env: {
           UTSUSHI_KEY: "6N89em3bqm0f0w2DCaP33g",
           UTSUSHI_SOCKET: "/home/user/.claude/plugins/data/utsushi-inline/5bc4503f.sock",
+          UTSUSHI_PROJECT: "/work/project",
         },
       },
     ],
@@ -350,3 +375,115 @@ test("Given a message in the session, when its reply can't reach the server, the
     ],
   ]);
 });
+
+test("Given the server running, when Claude Code reads the layers selected in a file, then the mod asks the server a read of the file with no layers over the session's socket, waiting up to 100 seconds, and gives the read whole with the path of its file", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /reads", "http.fetch, a read");
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, the layers selected"),
+  );
+
+  const { path, read } = JSON.parse(resultOf("http.fetch, a read").text);
+  expect(engine.argsOf("http.fetch").filter(([url]) => url === "http://utsushi/reads")).toEqual([
+    [
+      "http://utsushi/reads",
+      {
+        method: "POST",
+        body: JSON.stringify({ file: "Landing page", layers: [] }),
+        socketPath: "/home/user/.claude/plugins/data/utsushi-inline/5bc4503f.sock",
+        timeoutMs: 100_000,
+      },
+    ],
+  ]);
+  expect(result).toEqual({
+    result: `The design read, kept at ${path}:\n${JSON.stringify(read)}`,
+  });
+  expect(path).toBe("/work/project/.utsushi/reads/196f15f0-2b3f-4b8e-b2f3-087071fac5a5/read.json");
+});
+
+test("Given the server running, when Claude Code reads a layer whose read is too large for one tool result, then the mod gives the path of its file and its size in place of the read", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /reads", "http.fetch, a read too large for one tool result");
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, a layer of a large read"),
+  );
+
+  expect(postedTo(engine, "/reads")).toEqual([{ file: "Large file", layers: ["1:1"] }]);
+  expect(result).toEqual({
+    result:
+      "The design read is too large for one tool result. Read it from /work/project/.utsushi/reads/70911e85-726e-444c-8b3c-b710f71f3cd1/read.json, a JSON file of 109826 characters.",
+  });
+});
+
+test("Given the server running, when Claude Code reads a layer of a file where no plugin is open, then the mod refuses with the server's words", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /reads", "http.fetch, a read of a file where no plugin is open");
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, a file where no plugin is open"),
+  );
+
+  expect(result).toEqual({
+    deny: 'utsushi: no Utsushi plugin is open in the Figma file "Closed file"; ask the designer to open the plugin in that file',
+  });
+});
+
+test("Given the server's socket gone, when Claude Code reads a layer, then the mod refuses, naming what Claude Code said", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /reads", "http.fetch, a read over a socket that isn't there");
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, a layer, after the socket is gone"),
+  );
+
+  expect(result).toEqual({
+    deny: "utsushi: the read didn't reach Utsushi's server: utsushi: $.http.fetch(http://utsushi/reads) over /home/user/.claude/plugins/data/utsushi-inline/0fcffe56.sock failed: ENOENT: ENOENT: Was there a typo in the url or port?",
+  });
+});
+
+test("Given a session that runs no server, when Claude Code reads a layer, then the mod refuses, asking the designer to run /utsushi:up and open the plugin, and asks nothing", async () => {
+  const engine = await started();
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, the layers selected"),
+  );
+
+  expect(result).toEqual({
+    deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
+  });
+  expect(engine.argsOf("http.fetch")).toEqual([]);
+});
+
+// The engine's type of a tool's input holds any field, so the mod checks the input's form itself.
+test.each([
+  ["no file", { file: undefined }],
+  ["layers that aren't a list", { layers: "1:1" }],
+  ["a layer that isn't an id", { layers: [1] }],
+])(
+  "Given the server running, when the tool read is called with %s, then the mod refuses, naming what the read takes, and asks nothing",
+  async (_, more) => {
+    const engine = await started();
+    await up(engine);
+
+    const result = await engine.raise(
+      "tool.run mcp__utsushi__read",
+      eventOf("tool.run, read, the layers selected", more),
+    );
+
+    expect(result).toEqual({
+      deny: 'utsushi: the read takes "file", the name of the Figma file, and "layers", a list of the ids of its layers, or none',
+    });
+    expect(postedTo(engine, "/reads")).toEqual([]);
+  },
+);

@@ -1,8 +1,10 @@
-// How the plugin UI talks to Utsushi's server, which serves it: each message goes as JSON under the
-// key, and what the server tells the plugin UI comes back as server-sent events on one stream,
-// which opens under the key and the plugin main's version of the protocol.
+// How the plugin UI talks to Utsushi's server, which serves it: each message and each answer goes as
+// JSON under the key, and what the server tells the plugin UI comes back as server-sent events on
+// one stream, which opens under the key, the plugin main's version of the protocol, and the file.
 import {
+  ANSWERS_PATH,
   EVENTS_PATH,
+  FILE_HEADER,
   KEY_HEADER,
   MESSAGES_PATH,
   VERSION_HEADER,
@@ -47,6 +49,22 @@ export async function post(key: string, draft: Draft): Promise<string> {
   return id;
 }
 
+/**
+ * Sends the plugin main's `answer` to the server's ask `id` under `key`. Throws Refused where the
+ * server refuses the key, Error, naming the status and the server's answer, where it refuses the
+ * answer for another reason, as an ask that it no longer waits on, and TypeError where the server
+ * can't be reached.
+ */
+export async function answer(key: string, id: string, answer: unknown): Promise<void> {
+  await checked(
+    await fetch(ANSWERS_PATH, {
+      method: "POST",
+      headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ id, answer }),
+    }),
+  );
+}
+
 // One server-sent event, as the server's conversation.ts writes each block of the stream.
 function eventOf(block: string): ServerEvent {
   const [, event, data] = /^event: (.*)\ndata: (.*)$/.exec(block)!;
@@ -55,15 +73,24 @@ function eventOf(block: string): ServerEvent {
 
 /**
  * Gives each event that the server sends, in the order sent, from the stream that opens under
- * `key` and the plugin main's `version` of the protocol, until the server ends it. Throws Refused
+ * `key`, the plugin main's `version` of the protocol, and the name of the `file` that the plugin is
+ * open in, until the server ends it. Throws Refused
  * where the server refuses the key, WrongVersion where it refuses the version, Error, naming the
  * status and the server's answer, where it refuses the stream for another reason, and TypeError
  * where the server can't be reached or the stream breaks.
  */
-export async function* events(key: string, version: number): AsyncGenerator<ServerEvent> {
+export async function* events(
+  key: string,
+  version: number,
+  file: string,
+): AsyncGenerator<ServerEvent> {
   const response = await checked(
     await fetch(EVENTS_PATH, {
-      headers: { [KEY_HEADER]: key, [VERSION_HEADER]: String(version) },
+      headers: {
+        [KEY_HEADER]: key,
+        [VERSION_HEADER]: String(version),
+        [FILE_HEADER]: encodeURIComponent(file),
+      },
     }),
   );
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();

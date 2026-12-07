@@ -157,11 +157,11 @@ test("Given the plugin UI connected, when the designer sends spaces alone, then 
 test("Given a plugin main of another version, when the plugin UI connects, then it tells the designer to import the plugin again, with no field", async () => {
   const root = shown();
   startServer();
-  openIn({ ...FILE, key: KEY }, { version: 2 });
+  openIn({ ...FILE, key: KEY }, { version: 1 });
   void connect();
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 2 of Utsushi's protocol, and the server speaks version 1. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 2. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
