@@ -53,14 +53,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "007",
-      "task": "Take out of tests/README.md the TODO(rn@ccpm) for the recorded steps of Figma's Plugin API, which this work doesn't make.",
-      "kind": "test-implementation",
-      "next": "fixer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
