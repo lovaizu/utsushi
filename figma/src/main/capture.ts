@@ -101,8 +101,9 @@ function jsonOf(node: SceneNode): Promise<unknown> {
 
 /**
  * Captures the layers of the ids `ids`, or, where `ids` is empty, the layers selected on the page
- * shown, as protocol's Capture gives it; a capture of no layer where none is selected. Answers the
- * ids that name no layer of the file, as where the designer deleted one, in place of the capture.
+ * shown, as protocol's Capture gives it; a capture of no layer where none is selected. Loads the
+ * page of the layers first, where it isn't loaded yet. Answers the ids that name no layer of the
+ * file, as where the designer deleted one, in place of the capture.
  */
 export async function captureOf(figma: CaptureFigma, ids: string[]): Promise<Answers["capture"]> {
   const found = await Promise.all(ids.map((id) => figma.getNodeByIdAsync(id)));
@@ -113,6 +114,8 @@ export async function captureOf(figma: CaptureFigma, ids: string[]): Promise<Ans
   if (missing.length > 0) return { missing };
   const nodes = ids.length === 0 ? [...figma.currentPage.selection] : (found as SceneNode[]);
   const page = nodes.length === 0 ? figma.currentPage : placeOf(nodes[0]!).page;
+  // The manifest's dynamic-page access lets the plugin read a page's layers only once it's loaded.
+  await page.loadAsync();
   const [variables, collections, textStyles, effectStyles] = await Promise.all([
     figma.variables.getLocalVariablesAsync(),
     figma.variables.getLocalVariableCollectionsAsync(),

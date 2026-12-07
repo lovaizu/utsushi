@@ -171,14 +171,24 @@ export type Drawn = {
   pictures: Array<{ hash: string; data: string | null }>;
 };
 
+/**
+ * What the plugin main answers in place of a capture or a drawing where Figma failed at it: what
+ * Figma said.
+ */
+export type Failed = { failed: string };
+
 /** What the plugin main answers to each kind of ask, by its name. */
 export type Answers = {
   hello: { version: number; key: string | null; file: string };
   selection: { file: string; layers: Layer[] };
   "keep-key": Record<string, never>;
-  /** The capture, or the ids of the layers asked that the file no longer holds. */
-  capture: { capture: Capture } | { missing: string[] };
-  images: Drawn;
+  /**
+   * The capture; or the ids of the layers asked that the file no longer holds; or what Figma said
+   * where it failed.
+   */
+  capture: { capture: Capture } | { missing: string[] } | Failed;
+  /** The drawing, or what Figma said where it failed. */
+  images: Drawn | Failed;
 };
 
 /** The plugin main's answer to the ask `id`. */

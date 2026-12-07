@@ -91,7 +91,12 @@ test("Given the plugin open twice in a file, when one of them closes, then the s
 
   void plugins.ask("Landing page", "images", { layers: ["1:4"], pictures: [] });
 
-  expect(await nextAsk(second.reader)).toMatchObject({ ask: "images", layers: ["1:4"] });
+  expect(await nextAsk(second.reader)).toEqual({
+    id: expect.any(String),
+    ask: "images",
+    layers: ["1:4"],
+    pictures: [],
+  });
 });
 
 test("Given the plugin that was open in a file closed, when the server asks it, then it refuses, as no plugin is open there", async () => {

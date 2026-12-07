@@ -3,7 +3,7 @@
 // kept in the work folder with its images; and the refusal of a read that the file can't give.
 import type { ReadAsk } from "../protocol";
 import { capturedOf, drawnOf } from "./design/capture";
-import { readOf, withFiles, type DesignRead } from "./design";
+import { readOf, withFiles, type DesignRead, type Others } from "./design";
 import type { Plugins } from "./plugins";
 import { readFolderOf, writeIn } from "./work";
 
@@ -30,10 +30,25 @@ function fileNameOf(id: string): string {
   return id.replace(/[^A-Za-z0-9_-]/g, "-");
 }
 
+// The refusal of a read where Figma failed at the ask `what` in the file `file`, saying `failed`.
+function failedIn(file: string, what: string, failed: string): Unreadable {
+  return new Unreadable(
+    `Figma failed to ${what} in the Figma file "${file}", saying: ${failed}; tell the designer what Figma said, and try again once they've mended the layers in Figma`,
+  );
+}
+
+// The capture of the layers of the ids `layers` in the file `file`, or the ids of those that the
+// file no longer holds; or the refusal where Figma failed at it.
+async function capturedIn(plugins: Plugins, file: string, layers: string[]) {
+  const captured = capturedOf(await plugins.ask(file, "capture", { layers }), layers);
+  if ("failed" in captured) throw failedIn(file, "capture the layers", captured.failed);
+  return captured;
+}
+
 // The capture of the layers of the ids `layers` in the file `file`, or the refusal where the file
 // holds none of them, or no layer is selected.
 async function captureIn(plugins: Plugins, file: string, layers: string[]) {
-  const captured = capturedOf(await plugins.ask(file, "capture", { layers }));
+  const captured = await capturedIn(plugins, file, layers);
   if ("missing" in captured) {
     throw new Unreadable(
       `the Figma file "${file}" holds no layer of the ids ${captured.missing.join(", ")} any longer; ask the designer to select the layers again`,
@@ -47,14 +62,30 @@ async function captureIn(plugins: Plugins, file: string, layers: string[]) {
   return captured;
 }
 
+// What the server captures of the frames of the ids `more` in the file `file`: the capture of
+// those that the file still holds, asked again without those that it found gone.
+async function othersIn(plugins: Plugins, file: string, more: string[]): Promise<Others> {
+  const gone: string[] = [];
+  let left = more;
+  while (left.length > 0) {
+    const captured = await capturedIn(plugins, file, left);
+    if (!("missing" in captured)) return { captured, gone };
+    gone.push(...captured.missing);
+    left = left.filter((id) => !captured.missing.includes(id));
+  }
+  return { gone };
+}
+
 /**
  * Reads the layers that `ask` names, or the layers selected in its file where it names none, through
  * the plugin open in the file, as docs/architecture.md's sequence S1 gives it, and keeps the read,
  * as read.json, and each image and picture of it in a new folder of the work folder of the project
  * at `project`. Gives the path of read.json and the read, which holds the path of each image and
- * picture. Where the plugin finds the frames at other widths gone, the read goes without them.
+ * picture. Where the file no longer holds a frame that shows a layer read at another width, the
+ * read names it among the values that couldn't be read, as design's readOf() gives it.
  *
- * Throws Unreadable where the file holds none of the layers, or no layer is selected; Plugins's
+ * Throws Unreadable where the file holds none of the layers, or no layer is selected, or where Figma
+ * fails to capture or draw, naming what Figma said; Plugins's
  * Unanswered where the plugin can't be asked; design/capture.ts's WrongCapture where its answer
  * doesn't take the protocol's form; and work.ts's Unkept where the work folder can't keep the read.
  */
@@ -65,10 +96,7 @@ export async function readLayers(
 ): Promise<{ path: string; read: DesignRead }> {
   const capture = await captureIn(plugins, ask.file, ask.layers);
   let { read, more } = readOf(capture);
-  if (more.length > 0) {
-    const others = capturedOf(await plugins.ask(ask.file, "capture", { layers: more }));
-    if (!("missing" in others)) ({ read } = readOf(capture, others));
-  }
+  if (more.length > 0) ({ read } = readOf(capture, await othersIn(plugins, ask.file, more)));
   const folder = readFolderOf(project);
   if (read.images.length > 0 || read.pictures.length > 0) {
     const drawn = drawnOf(
@@ -77,6 +105,7 @@ export async function readLayers(
         pictures: read.pictures.map(({ hash }) => hash),
       }),
     );
+    if ("failed" in drawn) throw failedIn(ask.file, "draw the images", drawn.failed);
     const layers = new Map(
       drawn.layers.map(({ id, svg }) => [
         id,

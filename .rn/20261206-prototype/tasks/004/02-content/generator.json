@@ -1,0 +1,19 @@
+{
+ "result": "made",
+ "files": [
+  "figma/src/main/asks.ts",
+  "figma/src/main/capture.ts",
+  "plugins/utsushi/figma/code.js",
+  "plugins/utsushi/protocol/index.ts",
+  "plugins/utsushi/server/design/capture.ts",
+  "plugins/utsushi/server/design/index.ts",
+  "plugins/utsushi/server/read.ts",
+  "tests/unit/figma/file.ts",
+  "tests/unit/figma/main/asks.test.ts",
+  "tests/unit/figma/main/capture.test.ts",
+  "tests/unit/server/design/capture.test.ts",
+  "tests/unit/server/design/index.test.ts",
+  "tests/unit/server/plugins.test.ts",
+  "tests/unit/server/read.test.ts"
+ ]
+}

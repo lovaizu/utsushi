@@ -5,6 +5,7 @@ import type {
   CapturedStyle,
   CapturedVariable,
   Drawn,
+  Failed,
   Layer,
 } from "../../protocol";
 
@@ -164,23 +165,43 @@ function captureOf(value: unknown): Captured {
   return read;
 }
 
+// Whether `answer` is what Figma said where it failed, in place of a capture or a drawing.
+function isFailed(answer: unknown): answer is Failed {
+  return isJson(answer) && typeof answer.failed === "string";
+}
+
 /**
- * Gives the capture of the plugin's answer to an ask `capture`, each part of it checked as far as
- * the design reader relies on it, or the ids of the layers that the plugin found missing. Throws
- * WrongCapture, naming what the answer must hold, where it takes neither form, as where the plugin
- * speaks another protocol.
+ * Gives the capture of the plugin's answer to an ask `capture` of the layers of the ids `asked`,
+ * each part of it checked as far as the design reader relies on it; or the ids of the layers that
+ * the plugin found missing, one or more of `asked`; or what Figma said where it failed, as
+ * protocol's Failed gives it. Throws WrongCapture, naming what the answer must hold, where it takes
+ * none of these forms, as where the plugin speaks another protocol.
  */
-export function capturedOf(answer: unknown): Captured | { missing: string[] } {
-  if (isJson(answer) && isStrings(answer.missing)) return { missing: answer.missing };
+export function capturedOf(
+  answer: unknown,
+  asked: string[],
+): Captured | { missing: string[] } | Failed {
+  if (isFailed(answer)) return { failed: answer.failed };
+  if (isJson(answer) && "missing" in answer) {
+    const { missing } = answer;
+    if (!isStrings(missing) || missing.length === 0 || !missing.every((id) => asked.includes(id))) {
+      throw new WrongCapture(
+        `the plugin's "missing" must list one or more of the ids asked, ${JSON.stringify(asked)}`,
+      );
+    }
+    return { missing };
+  }
   if (!isJson(answer)) wrong("an object");
   return captureOf(answer.capture);
 }
 
 /**
- * Gives the drawing of the plugin's answer to an ask `images`. Throws WrongCapture, naming what the
- * answer must hold, where it doesn't take the protocol's Drawn form.
+ * Gives the drawing of the plugin's answer to an ask `images`, or what Figma said where it failed,
+ * as protocol's Failed gives it. Throws WrongCapture, naming what the answer must hold, where it
+ * takes neither the protocol's Drawn form nor that.
  */
-export function drawnOf(answer: unknown): Drawn {
+export function drawnOf(answer: unknown): Drawn | Failed {
+  if (isFailed(answer)) return { failed: answer.failed };
   if (!isJson(answer) || !Array.isArray(answer.layers) || !Array.isArray(answer.pictures)) {
     throw new WrongCapture('the plugin\'s images must hold "layers" and "pictures"');
   }

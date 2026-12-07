@@ -152,3 +152,32 @@ test("Given a vector of the file, when the plugin UI asks its image, then the pl
     answer: { layers: [{ id: "1:4", svg: "<svg/>" }], pictures: [] },
   });
 });
+
+// What Figma says where it fails to export a layer.
+const FAILED = "in exportAsync: Failed to export node. This node may not have any visible layers.";
+
+test("Given a frame that Figma fails to export, when the plugin UI asks a capture of it, then the plugin main answers what Figma said under the ask's id", async () => {
+  const hero = { id: "1:1", name: "Hero", type: "FRAME", fails: FAILED };
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Home", children: [hero] }],
+  });
+
+  const answer = await answerOf(figma, { id: 5, ask: "capture", layers: ["1:1"] });
+
+  expect(answer).toEqual({ id: 5, answer: { failed: `Error: ${FAILED}` } });
+});
+
+test("Given a vector that Figma fails to draw, when the plugin UI asks its image, then the plugin main answers what Figma said under the ask's id", async () => {
+  const logo = { id: "1:4", name: "Logo", type: "VECTOR", fails: FAILED };
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Home", children: [logo] }],
+  });
+
+  const answer = await answerOf(figma, { id: 6, ask: "images", layers: ["1:4"], pictures: [] });
+
+  expect(answer).toEqual({ id: 6, answer: { failed: `Error: ${FAILED}` } });
+});

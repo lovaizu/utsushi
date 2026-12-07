@@ -1,7 +1,13 @@
 // What the plugin main answers to each ask of the plugin UI: the key it keeps, the file it's open in,
 // the layers selected, its version of the protocol, and the captures and drawings that capture.ts
-// and draw.ts make; and which asks it takes at all.
-import { ADDRESS, VERSION, type Answer, type Ask } from "../../../plugins/utsushi/protocol";
+// and draw.ts make, or what Figma said where it failed at one; and which asks it takes at all.
+import {
+  ADDRESS,
+  VERSION,
+  type Answer,
+  type Answers,
+  type Ask,
+} from "../../../plugins/utsushi/protocol";
 import { captureOf, type CaptureFigma } from "./capture";
 import { drawnOf, type DrawFigma } from "./draw";
 
@@ -31,14 +37,35 @@ export function askOf(message: unknown, origin: string): Ask | undefined {
   return undefined;
 }
 
+// The capture or the drawing that the ask `ask` asks for.
+function madeOf(
+  figma: Figma,
+  ask: Extract<Ask, { ask: "capture" | "images" }>,
+): Promise<Answers["capture"] | Answers["images"]> {
+  return ask.ask === "capture"
+    ? captureOf(figma, ask.layers)
+    : drawnOf(figma, ask.layers, ask.pictures);
+}
+
 /**
  * Answers the ask: to `hello`, this plugin main's version of the protocol, the key kept in the
  * plugin's storage, or null where none is, and the file's name; to `selection`, the file's name and
  * each layer selected on the page shown, by its id and name, in the order Figma gives them; to
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
  * `capture`, what capture.ts's captureOf() gives; and to `images`, what draw.ts's drawnOf() gives.
+ * Where Figma throws while it captures or draws, answers what it said, as protocol's Failed gives
+ * it, in place of the capture or the drawing.
  */
 export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
+  if (ask.ask === "capture" || ask.ask === "images") {
+    // Each failure of Figma, whatever its kind, reaches the server at once, as the plugin main has
+    // no other way to tell the designer, who would otherwise wait out the server's time of an ask.
+    try {
+      return { id: ask.id, answer: await madeOf(figma, ask) };
+    } catch (error) {
+      return { id: ask.id, answer: { failed: String(error) } };
+    }
+  }
   if (ask.ask === "hello") {
     const kept: unknown = await figma.clientStorage.getAsync(KEY_STORAGE);
     const key = typeof kept === "string" ? kept : null;
@@ -47,10 +74,6 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
   if (ask.ask === "selection") {
     const layers = figma.currentPage.selection.map(({ id, name }) => ({ id, name }));
     return { id: ask.id, answer: { file: figma.root.name, layers } };
-  }
-  if (ask.ask === "capture") return { id: ask.id, answer: await captureOf(figma, ask.layers) };
-  if (ask.ask === "images") {
-    return { id: ask.id, answer: await drawnOf(figma, ask.layers, ask.pictures) };
   }
   await figma.clientStorage.setAsync(KEY_STORAGE, ask.key);
   return { id: ask.id, answer: {} };

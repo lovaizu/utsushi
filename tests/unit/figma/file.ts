@@ -6,8 +6,9 @@ import type { Figma } from "../../../figma/src/main/asks";
 
 /**
  * A layer of a test's file: its id, name, and type; its layers; for a use of a component, the id of
- * the component it uses; and the SVG that Figma draws of it, where the case names one. Its export in
- * the format JSON_REST_V1 holds its id, name, type, and the ids of its layers, as `document`.
+ * the component it uses; the SVG that Figma draws of it, where the case names one; and what Figma
+ * says where it fails to export the layer, where the case has it fail. Its export in the format
+ * JSON_REST_V1 holds its id, name, type, and the ids of its layers, as `document`.
  */
 export type Shape = {
   id: string;
@@ -16,11 +17,13 @@ export type Shape = {
   children?: Shape[];
   main?: string;
   svg?: string;
+  fails?: string;
 };
 
 /**
  * What a test's file holds: the key kept in the plugin's storage, its name, and the selection, each
- * a layer of its pages by its id, or a layer of its own; its pages, the first of them shown; its
+ * a layer of its pages by its id, or a layer of its own; its pages, the first of them shown, and
+ * each other one not loaded until the plugin loads it; its
  * variables, collections, text styles, and effect styles, each with the fields that the case names;
  * the plugin data of its widths and themes; and the bytes of each picture, by its image hash.
  */
@@ -37,7 +40,7 @@ export type File = {
   pictures?: Record<string, Uint8Array>;
 };
 
-type Node = Omit<Shape, "children"> & { parent: Node | null; children?: Node[] };
+type Node = Omit<Shape, "children"> & { parent: Node | null; children?: Node[]; loaded?: boolean };
 
 // The node of `shape` under `parent`, with its layers, each kept in `nodes` by its id.
 function nodeOf(shape: Shape, parent: Node | null, nodes: Map<string, Node>): Node {
@@ -56,9 +59,14 @@ function documentOf(node: Node): object {
   return { id, name, type, children: children?.map(documentOf) };
 }
 
+// What Figma throws where the plugin reads the layers of a page that it hasn't loaded, as the
+// manifest's dynamic-page access asks.
+const UNLOADED =
+  "Cannot access children on a page that has not been explored. Call loadAsync() to access children of this page.";
+
 // The node as the Plugin API gives it: its layers, its parent, its export, but for the document's,
-// the layers of a type in it, where it may hold layers, and, for a use of a component, the
-// component.
+// the layers of a type in it, where it may hold layers, for a use of a component, the component,
+// and, for a page, its loading, before which its layers can't be read.
 function apiOf(node: Node, nodes: Map<string, Node>): object {
   const api: Record<string, unknown> = {
     id: node.id,
@@ -68,6 +76,7 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
       return node.parent === null ? null : apiOf(node.parent, nodes);
     },
     get children() {
+      if (node.loaded === false) throw new Error(UNLOADED);
       return (node.children ?? []).map((child) => apiOf(child, nodes));
     },
     getMainComponentAsync: async () => {
@@ -77,8 +86,15 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
   };
   // Figma's document holds pages alone, and exports nothing.
   if (node.type !== "DOCUMENT") {
-    api.exportAsync = async ({ format }: { format: string }) =>
-      format === "SVG_STRING" ? node.svg : { document: documentOf(node) };
+    api.exportAsync = async ({ format }: { format: string }) => {
+      if (node.fails !== undefined) throw new Error(node.fails);
+      return format === "SVG_STRING" ? node.svg : { document: documentOf(node) };
+    };
+  }
+  if (node.type === "PAGE") {
+    api.loadAsync = async () => {
+      node.loaded = true;
+    };
   }
   if (node.children !== undefined) {
     api.findAllWithCriteria = ({ types }: { types: string[] }) =>
@@ -94,8 +110,8 @@ export function figmaOf(file: File): Figma & { storage: Map<string, unknown> } {
   const storage = new Map<string, unknown>(file.key === undefined ? [] : [["key", file.key]]);
   const nodes = new Map<string, Node>();
   const root = nodeOf({ id: "0:0", name: file.name, type: "DOCUMENT", children: [] }, null, nodes);
-  const pages = (file.pages ?? [{ id: "0:1", name: "Page 1", children: [] }]).map((page) =>
-    nodeOf({ ...page, type: "PAGE" }, root, nodes),
+  const pages = (file.pages ?? [{ id: "0:1", name: "Page 1", children: [] }]).map((page, at) =>
+    Object.assign(nodeOf({ ...page, type: "PAGE" }, root, nodes), { loaded: at === 0 }),
   );
   root.children = pages;
   const selection = file.selection.map((each) => {

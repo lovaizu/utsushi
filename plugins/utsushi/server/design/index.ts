@@ -60,14 +60,24 @@ function stylesUsed(exports: Export[], styles: CapturedStyle[]): CapturedStyle[]
   return styles.filter((style) => keys.has(style.key));
 }
 
+/**
+ * What the server captured of the frames of the page that show the layers read at other widths: the
+ * capture of those that the file still held, where it held any, and the ids of those that it no
+ * longer held.
+ */
+export type Others = { captured?: Captured; gone: string[] };
+
+// A frame of the page that shows the layer read of the id `layer` at the width `width`.
+type Other = { layer: string; id: string; name: string; width: string };
+
 // The widths of the layers read at the top of their page, and the facts about them that the file
-// doesn't hold; and the ids of the frames of the page that show them at other widths.
+// doesn't hold; and the frames of the page that show them at other widths.
 function widthsOf(capture: Captured, modes: Mode[]) {
   const widths: DesignRead["widths"] = [];
   const lacks: string[] = [];
-  const more: string[] = [];
+  const others: Other[] = [];
   const kept = modes.filter((mode) => mode.kind === "width");
-  if (kept.length === 0) return { widths, lacks, more };
+  if (kept.length === 0) return { widths, lacks, others };
   const read = new Set(capture.layers.map(({ id }) => id));
   for (const { id, top, json } of capture.layers) {
     if (id !== top) continue;
@@ -84,21 +94,37 @@ function widthsOf(capture: Captured, modes: Mode[]) {
         lacks.push(
           `which frame of the page "${capture.page.name}" shows "${own.base}" at the width "${other.name}"`,
         );
-      } else if (!read.has(frame.id) && !more.includes(frame.id)) more.push(frame.id);
+      } else if (!read.has(frame.id)) {
+        others.push({ layer: id, id: frame.id, name: frame.name, width: other.name });
+      }
     }
   }
-  return { widths, lacks, more };
+  return { widths, lacks, others };
+}
+
+// The value that couldn't be read of each layer read whose frame at another width was gone, among
+// `others`, by the time the server captured it, as the ids `gone` name them.
+function goneOf(others: Other[], gone: string[], page: string): Unread[] {
+  return others
+    .filter(({ id }) => gone.includes(id))
+    .map(({ layer, id, name, width }) => ({
+      layer,
+      kind: "width",
+      why: `the frame "${name}" of the id ${id}, which shows the layer at the width "${width}", was gone from the page "${page}" by the time the server captured it`,
+    }));
 }
 
 /**
  * Gives the design read of `capture`, as DesignRead says, and the ids of the frames of its page that
- * show its layers at other widths, which the server captures in turn; with `others`, the capture of
- * those frames, the read holds them too, after the layers read, and no id is left to capture.
+ * show its layers at other widths, each once, which the server captures in turn. With `others`, what
+ * the server captured of those frames, the read holds each frame captured too, after the layers
+ * read, names for each frame gone the layer read that it shows among the values that couldn't be
+ * read, and leaves no id to capture.
  *
  * Where the file keeps widths and themes in a form other than modes.ts's, the read holds none, and
  * names that among the values that couldn't be read.
  */
-export function readOf(capture: Captured, others?: Captured): { read: DesignRead; more: string[] } {
+export function readOf(capture: Captured, others?: Others): { read: DesignRead; more: string[] } {
   const unread: Unread[] = [];
   let modes: Mode[] = [];
   try {
@@ -108,9 +134,10 @@ export function readOf(capture: Captured, others?: Captured): { read: DesignRead
     if (!(error instanceof WrongModes)) throw error;
     unread.push({ kind: "widths and themes", why: error.message });
   }
-  const layers = [...capture.layers, ...(others?.layers ?? [])];
+  const captured = others?.captured;
+  const layers = [...capture.layers, ...(captured?.layers ?? [])];
   const components = new Map<string, Export>();
-  for (const each of [...capture.components, ...(others?.components ?? [])]) {
+  for (const each of [...capture.components, ...(captured?.components ?? [])]) {
     components.set(String(each.document.id), each);
   }
   const exports = [...layers.map(({ json }) => json), ...components.values()];
@@ -140,7 +167,8 @@ export function readOf(capture: Captured, others?: Captured): { read: DesignRead
   );
   const ofWidths = widthsOf(capture, modes);
   const otherWidths =
-    others === undefined ? [] : widthsOf({ ...others, page: capture.page }, modes).widths;
+    captured === undefined ? [] : widthsOf({ ...captured, page: capture.page }, modes).widths;
+  const gone = others === undefined ? [] : goneOf(ofWidths.others, others.gone, capture.page.name);
   return {
     read: {
       form: READ_FORM,
@@ -153,10 +181,10 @@ export function readOf(capture: Captured, others?: Captured): { read: DesignRead
       components: readComponents,
       images: images.map((layer) => ({ layer })),
       pictures: [...pictures].map((hash) => ({ hash })),
-      unread: [...unread, ...variables.unread],
+      unread: [...unread, ...gone, ...variables.unread],
       lacks: [...modeLacksOf(modes), ...ofWidths.lacks, ...variables.lacks],
     },
-    more: others === undefined ? ofWidths.more : [],
+    more: others === undefined ? [...new Set(ofWidths.others.map(({ id }) => id))] : [],
   };
 }
 

@@ -80,6 +80,7 @@
       return { missing };
     const nodes = ids.length === 0 ? [...figma2.currentPage.selection] : found;
     const page = nodes.length === 0 ? figma2.currentPage : placeOf(nodes[0]).page;
+    await page.loadAsync();
     const [variables, collections, textStyles, effectStyles] = await Promise.all([
       figma2.variables.getLocalVariablesAsync(),
       figma2.variables.getLocalVariableCollectionsAsync(),
@@ -150,7 +151,17 @@
       return { id, ask, layers, pictures };
     return;
   }
+  function madeOf(figma2, ask) {
+    return ask.ask === "capture" ? captureOf(figma2, ask.layers) : drawnOf(figma2, ask.layers, ask.pictures);
+  }
   async function answerOf(figma2, ask) {
+    if (ask.ask === "capture" || ask.ask === "images") {
+      try {
+        return { id: ask.id, answer: await madeOf(figma2, ask) };
+      } catch (error) {
+        return { id: ask.id, answer: { failed: String(error) } };
+      }
+    }
     if (ask.ask === "hello") {
       const kept = await figma2.clientStorage.getAsync(KEY_STORAGE);
       const key = typeof kept === "string" ? kept : null;
@@ -159,11 +170,6 @@
     if (ask.ask === "selection") {
       const layers = figma2.currentPage.selection.map(({ id, name }) => ({ id, name }));
       return { id: ask.id, answer: { file: figma2.root.name, layers } };
-    }
-    if (ask.ask === "capture")
-      return { id: ask.id, answer: await captureOf(figma2, ask.layers) };
-    if (ask.ask === "images") {
-      return { id: ask.id, answer: await drawnOf(figma2, ask.layers, ask.pictures) };
     }
     await figma2.clientStorage.setAsync(KEY_STORAGE, ask.key);
     return { id: ask.id, answer: {} };

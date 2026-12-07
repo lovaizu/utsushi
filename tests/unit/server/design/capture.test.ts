@@ -25,7 +25,7 @@ function capture(more: Record<string, unknown> = {}) {
 }
 
 test("Given a capture whose export leaves out its maps, when the server reads it, then it gives the capture, each map empty", () => {
-  expect(capturedOf({ capture: capture() })).toEqual({
+  expect(capturedOf({ capture: capture() }, ["1:1"])).toEqual({
     ...capture(),
     layers: [
       {
@@ -46,9 +46,20 @@ test("Given a capture of a component whose export holds its maps, and of a text 
   };
   const style = { key: "s1", name: "Heading/1", type: "TEXT", values: {}, boundVariables: {} };
 
-  const read = capturedOf({ capture: capture({ components: [component], styles: [style] }) });
+  const read = capturedOf({ capture: capture({ components: [component], styles: [style] }) }, [
+    "1:1",
+  ]);
 
-  expect(read).toMatchObject({ components: [component], styles: [style] });
+  expect(read).toEqual({
+    ...capture({ components: [component], styles: [style] }),
+    layers: [
+      {
+        id: "1:1",
+        top: "1:1",
+        json: { document: DOCUMENT, components: {}, componentSets: {}, styles: {} },
+      },
+    ],
+  });
 });
 
 test("Given a capture with a variable of a collection that it holds, when the server reads it, then it gives both", () => {
@@ -64,23 +75,56 @@ test("Given a capture with a variable of a collection that it holds, when the se
   ];
   const collections = [{ id: "C", name: "Primitives", modes: [{ modeId: "m", name: "Mode 1" }] }];
 
-  const read = capturedOf({ capture: capture({ variables, collections }) });
+  const read = capturedOf({ capture: capture({ variables, collections }) }, ["1:1"]);
 
-  expect(read).toMatchObject({ variables, collections });
+  expect(read).toEqual({
+    ...capture({ variables, collections }),
+    layers: [
+      {
+        id: "1:1",
+        top: "1:1",
+        json: { document: DOCUMENT, components: {}, componentSets: {}, styles: {} },
+      },
+    ],
+  });
 });
 
-test("Given the ids of layers that the plugin found missing, when the server reads the answer, then it gives them", () => {
-  expect(capturedOf({ missing: ["1:9"] })).toEqual({ missing: ["1:9"] });
+test("Given the id of a layer asked that the plugin found missing, when the server reads the answer, then it gives the id", () => {
+  expect(capturedOf({ missing: ["1:9"] }, ["1:1", "1:9"])).toEqual({ missing: ["1:9"] });
+});
+
+test("Given no id that the plugin found missing, when the server reads the answer, then it refuses, naming the ids asked", () => {
+  expect(() => capturedOf({ missing: [] }, ["1:9"])).toThrow(
+    new WrongCapture('the plugin\'s "missing" must list one or more of the ids asked, ["1:9"]'),
+  );
+});
+
+test("Given an id that the plugin found missing among none asked, when the server reads the answer, then it refuses, naming the ids asked", () => {
+  expect(() => capturedOf({ missing: ["1:9"] }, [])).toThrow(
+    new WrongCapture('the plugin\'s "missing" must list one or more of the ids asked, []'),
+  );
+});
+
+test("Given missing ids that aren't strings, when the server reads the answer, then it refuses, naming the ids asked", () => {
+  expect(() => capturedOf({ missing: [9] }, ["1:9"])).toThrow(
+    new WrongCapture('the plugin\'s "missing" must list one or more of the ids asked, ["1:9"]'),
+  );
+});
+
+test("Given what Figma said where it failed to capture, when the server reads the answer, then it gives what Figma said", () => {
+  expect(capturedOf({ failed: "Error: in exportAsync: Failed to export node." }, ["1:1"])).toEqual({
+    failed: "Error: in exportAsync: Failed to export node.",
+  });
 });
 
 test("Given an answer that isn't an object, when the server reads it as a capture, then it refuses, naming what a capture holds", () => {
-  expect(() => capturedOf("capture")).toThrow(
+  expect(() => capturedOf("capture", ["1:1"])).toThrow(
     new WrongCapture("the plugin's capture must hold an object"),
   );
 });
 
 test("Given an answer without a capture, when the server reads it, then it refuses, naming what a capture holds", () => {
-  expect(() => capturedOf({})).toThrow(
+  expect(() => capturedOf({}, ["1:1"])).toThrow(
     new WrongCapture("the plugin's capture must hold an object"),
   );
 });
@@ -177,7 +221,7 @@ test.each([
 ])(
   "Given a capture with %s, when the server reads it, then it refuses, naming what it must hold",
   (_, more, what) => {
-    expect(() => capturedOf({ capture: capture(more) })).toThrow(
+    expect(() => capturedOf({ capture: capture(more) }, ["1:1"])).toThrow(
       new WrongCapture(`the plugin's capture must hold ${what}`),
     );
   },
@@ -187,6 +231,12 @@ test("Given a drawing of a layer and a picture that Figma didn't give, when the 
   const drawn = { layers: [{ id: "1:4", svg: "<svg/>" }], pictures: [{ hash: "abc", data: null }] };
 
   expect(drawnOf(drawn)).toEqual(drawn);
+});
+
+test("Given what Figma said where it failed to draw, when the server reads the answer, then it gives what Figma said", () => {
+  expect(drawnOf({ failed: "Error: in exportAsync: Failed to export node." })).toEqual({
+    failed: "Error: in exportAsync: Failed to export node.",
+  });
 });
 
 test("Given a drawing without pictures, when the server reads it, then it refuses, naming what the images hold", () => {
