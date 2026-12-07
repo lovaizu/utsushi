@@ -421,6 +421,51 @@ test("Given the server running, when Claude Code reads a layer whose read is too
   });
 });
 
+// The recorded read, with a field of its own that pads its JSON to `characters` characters.
+function readOf(characters: number): { path: string; read: Record<string, unknown> } {
+  const { path, read } = JSON.parse(resultOf("http.fetch, a read").text);
+  const padded = { ...read, pad: "" };
+  padded.pad = "x".repeat(characters - JSON.stringify(padded).length);
+  return { path, read: padded };
+}
+
+test("Given the server running, when Claude Code reads layers whose read is 50,000 characters, the most that one tool result takes, then the mod gives the read whole with the path of its file", async () => {
+  const engine = await started();
+  await up(engine);
+  const { path, read } = readOf(50_000);
+  engine.answerWith("http.fetch /reads", "http.fetch, a read", {
+    text: JSON.stringify({ path, read }),
+  });
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, the layers selected"),
+  );
+
+  expect(JSON.stringify(read)).toHaveLength(50_000);
+  expect(result).toEqual({
+    result: `The design read, kept at ${path}:\n${JSON.stringify(read)}`,
+  });
+});
+
+test("Given the server running, when Claude Code reads layers whose read is 50,001 characters, one past what one tool result takes, then the mod gives the path of its file and its size in place of the read", async () => {
+  const engine = await started();
+  await up(engine);
+  const { path, read } = readOf(50_001);
+  engine.answerWith("http.fetch /reads", "http.fetch, a read", {
+    text: JSON.stringify({ path, read }),
+  });
+
+  const result = await engine.raise(
+    "tool.run mcp__utsushi__read",
+    eventOf("tool.run, read, the layers selected"),
+  );
+
+  expect(result).toEqual({
+    result: `The design read is too large for one tool result. Read it from ${path}, a JSON file of 50001 characters.`,
+  });
+});
+
 test("Given the server running, when Claude Code reads a layer of a file where no plugin is open, then the mod refuses with the server's words", async () => {
   const engine = await started();
   await up(engine);

@@ -60,8 +60,7 @@
       "kind": "code",
       "refactor": "refactor-code",
       "evaluated": 2,
-      "next": "fixer",
-      "entry": "04-fix"
+      "next": "refactorer"
     },
     {
       "id": "006",

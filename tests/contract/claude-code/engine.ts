@@ -22,8 +22,7 @@ export type EventName = keyof typeof recorded.events;
 
 /**
  * Gives the event `name` as the real session raised it, with `more` in it, as where a case's Given
- * names a field of its own, such as a turn's answer; what the engine answers always comes from a
- * record as it is.
+ * names a field of its own, such as a turn's answer.
  */
 export function eventOf(name: EventName, more: Record<string, unknown> = {}): any {
   return { ...structuredClone(recorded.events[name]), ...more };
@@ -63,6 +62,12 @@ export type Engine = {
    * `http.fetch /replies`.
    */
   answer: (route: string, ...names: CallName[]) => void;
+  /**
+   * Has the next call of `route`, after those that `answer` already queued, answer with the recorded
+   * `name`, with `more` in its result, as where a case's Given names a field of its own, such as
+   * the body of a fetch.
+   */
+  answerWith: (route: string, name: CallName, more: Record<string, unknown>) => void;
   /** Has every call of `route` that no `answer` is left for answer with the recorded `name`. */
   always: (route: string, name: CallName) => void;
   /**
@@ -95,7 +100,7 @@ export async function settle(): Promise<void> {
 export function engineFor(register: Register): Engine {
   const hooks = new Map<string, (...args: any[]) => unknown>();
   const calls: Call[] = [];
-  const once = new Map<string, CallName[]>();
+  const once = new Map<string, { name: CallName; more?: Record<string, unknown> }[]>();
   const fallback = new Map<string, CallName>();
   const timers = new Set<() => void>();
   const acts = new Map<string, () => Promise<unknown> | unknown>();
@@ -104,9 +109,13 @@ export function engineFor(register: Register): Engine {
   function answerOf(call: string, args: unknown[]): { name: CallName; answer: Answer } {
     calls.push({ call, args });
     const route = routeOf(call, args);
-    const name = once.get(route)?.shift() ?? fallback.get(route);
+    const { name, more } = once.get(route)?.shift() ?? { name: fallback.get(route) };
     if (name === undefined) throw new Error(`the engine's double has no answer for ${route}`);
-    return { name, answer: structuredClone(recorded.calls[name]) as Answer };
+    const answer = structuredClone(recorded.calls[name]) as Answer;
+    if (more !== undefined && "result" in answer) {
+      answer.result = { ...(answer.result as Record<string, unknown>), ...more };
+    }
+    return { name, answer };
   }
 
   async function respond(call: string, ...args: unknown[]): Promise<unknown> {
@@ -160,7 +169,10 @@ export function engineFor(register: Register): Engine {
   return {
     $,
     calls,
-    answer: (route, ...names) => once.set(route, [...(once.get(route) ?? []), ...names]),
+    answer: (route, ...names) =>
+      once.set(route, [...(once.get(route) ?? []), ...names.map((name) => ({ name }))]),
+    answerWith: (route, name, more) =>
+      once.set(route, [...(once.get(route) ?? []), { name, more }]),
     always: (route, name) => fallback.set(route, name),
     raise: async (name, e) => {
       const hook = hooks.get(name);

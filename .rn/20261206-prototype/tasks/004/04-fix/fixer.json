@@ -1,0 +1,7 @@
+{
+ "result": "made",
+ "files": [
+  "tests/contract/claude-code/engine.ts",
+  "tests/unit/hooks/register.test.ts"
+ ]
+}
