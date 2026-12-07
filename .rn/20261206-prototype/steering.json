@@ -60,7 +60,7 @@
       "task": "Mend the code so that the designer can use the plugin from a session inside a Docker Sandbox (sbx), as docs/architecture.md gives it: the server listens on 0.0.0.0 inside sbx, /utsushi:up gives the sbx port publish command where the port isn't published, and it proposes a folder shared with the host, where setup.sh puts manifest.json, code.js, and ui.html on the designer's yes.",
       "kind": "code",
       "refactor": "refactor-code",
-      "next": "fixer"
+      "next": "refactorer"
     }
   ],
   "decisions": [

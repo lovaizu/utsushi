@@ -1,0 +1,23 @@
+{
+ "result": "made",
+ "files": [
+  "plugins/utsushi/hooks/register.ts",
+  "plugins/utsushi/protocol/index.ts",
+  "plugins/utsushi/scripts/setup.sh",
+  "plugins/utsushi/server/index.ts",
+  "plugins/utsushi/server/probe.ts",
+  "plugins/utsushi/server/serve.ts",
+  "plugins/utsushi/server/settings.ts",
+  "plugins/utsushi/skills/up/SKILL.md",
+  "tests/contract/claude-code/claude-code-2.1.337.json",
+  "tests/contract/claude-code/engine.ts",
+  "tests/security/server.test.ts",
+  "tests/unit/figma/ui/browser.ts",
+  "tests/unit/hooks/mod.ts",
+  "tests/unit/hooks/register.test.ts",
+  "tests/unit/scripts/setup.test.ts",
+  "tests/unit/server/index.test.ts",
+  "tests/unit/server/serve.test.ts",
+  "tests/unit/server/settings.test.ts"
+ ]
+}

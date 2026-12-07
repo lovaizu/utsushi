@@ -6,6 +6,27 @@ import { register } from "../../../plugins/utsushi/hooks/register";
 import { engineFor, eventOf, resultOf, settle } from "../../contract/claude-code/engine";
 import { postedTo, pull, started, up } from "./mod";
 
+// What /utsushi:up tells the designer inside the sbx sandbox my-sandbox, before what `port` says of
+// the host's port.
+function toldInside(port: string[]): string {
+  return [
+    "Utsushi's server runs for this session, inside the Docker Sandbox (sbx) my-sandbox, whose folders the Figma desktop app on the host doesn't see.",
+    "Key: 6N89em3bqm0f0w2DCaP33g",
+    "Plugin setup: /work/plugins/utsushi/scripts/setup.sh",
+    ...port,
+    "Open the Utsushi plugin in the Figma desktop app. The first time, import it from the manifest that the plugin setup puts in a folder shared with the host, by Plugins > Development > Import plugin from manifest. Where the plugin asks for the key, paste the key above; the plugin keeps it.",
+  ].join("\n");
+}
+
+const TOLD_UNPUBLISHED = toldInside([
+  "The Figma desktop app reaches the server through port 7468 of the host, which isn't published yet. On the host, run:",
+  "",
+  "sbx port publish my-sandbox 7468:7468",
+  "",
+]);
+
+const TOLD_PUBLISHED = toldInside(["Port 7468 of the host reaches the server."]);
+
 const TOLD = [
   "Utsushi's server runs for this session.",
   "Key: 6N89em3bqm0f0w2DCaP33g",
@@ -77,7 +98,7 @@ test("Given a session that runs no server, when /utsushi:up calls the tool start
   expect(result).toEqual({ result: TOLD });
 });
 
-test("Given a session that runs no server, when /utsushi:up calls the tool start, then the mod starts the server with the key, a socket named by the session in the data folder, and the project's folder", async () => {
+test("Given a session that runs no server, when /utsushi:up calls the tool start, then the mod starts the server with the key, a socket named by the session in the data folder, the project's folder, and the loopback address", async () => {
   const engine = await started();
 
   await up(engine);
@@ -90,6 +111,7 @@ test("Given a session that runs no server, when /utsushi:up calls the tool start
           UTSUSHI_KEY: "6N89em3bqm0f0w2DCaP33g",
           UTSUSHI_SOCKET: "/home/user/.claude/plugins/data/utsushi-inline/5bc4503f.sock",
           UTSUSHI_PROJECT: "/work/project",
+          UTSUSHI_ADDRESS: "127.0.0.1",
         },
       },
     ],
@@ -105,6 +127,92 @@ test("Given a session that runs the server, when /utsushi:up calls the tool star
 
   expect(result).toEqual({ result: TOLD });
   expect(engine.calls.length).toBe(before);
+});
+
+test("Given a session inside sbx whose port isn't published to the host, when /utsushi:up calls the tool start, then the mod asks its server's proof through the host's port, and gives the key, the plugin setup, and the command that publishes the port", async () => {
+  const engine = await started();
+  engine.answer("env.get", "env.get, SANDBOX_NAME inside sbx");
+  engine.answer("http.fetch /utsushi", "http.fetch, the host's port, not published");
+
+  const result = await up(engine);
+
+  expect(engine.argsOf("env.get")).toEqual([["SANDBOX_NAME"]]);
+  expect(
+    engine
+      .argsOf("http.fetch")
+      .filter(([url]) => url === "http://host.docker.internal:7468/utsushi"),
+  ).toEqual([["http://host.docker.internal:7468/utsushi"]]);
+  expect(result).toEqual({ result: TOLD_UNPUBLISHED });
+});
+
+test("Given a session inside sbx, when /utsushi:up calls the tool start, then the mod starts the server on every address of the sandbox", async () => {
+  const engine = await started();
+  engine.answer("env.get", "env.get, SANDBOX_NAME inside sbx");
+  engine.answer("http.fetch /utsushi", "http.fetch, the host's port, not published");
+
+  await up(engine);
+
+  expect(engine.argsOf("process.spawn")).toEqual([
+    [
+      {
+        argv: ["bun", "/work/plugins/utsushi/server/index.ts"],
+        env: {
+          UTSUSHI_KEY: "6N89em3bqm0f0w2DCaP33g",
+          UTSUSHI_SOCKET: "/home/user/.claude/plugins/data/utsushi-inline/5bc4503f.sock",
+          UTSUSHI_PROJECT: "/work/project",
+          UTSUSHI_ADDRESS: "0.0.0.0",
+        },
+      },
+    ],
+  ]);
+});
+
+test("Given a session inside sbx whose port the host reaches its server at, when /utsushi:up calls the tool start, then the mod gives the key and the plugin setup, and no command", async () => {
+  const engine = await started();
+  engine.answer("env.get", "env.get, SANDBOX_NAME inside sbx");
+  engine.answer("http.fetch /utsushi", "http.fetch, the host's port, published");
+
+  const result = await up(engine);
+
+  expect(result).toEqual({ result: TOLD_PUBLISHED });
+});
+
+test("Given a session inside sbx whose host's port another server answers at, when /utsushi:up calls the tool start, then the mod gives the command that publishes the port", async () => {
+  const engine = await started();
+  engine.answer("env.get", "env.get, SANDBOX_NAME inside sbx");
+  engine.answerWith("http.fetch /utsushi", "http.fetch, the host's port, published", {
+    text: "other",
+  });
+
+  const result = await up(engine);
+
+  expect(result).toEqual({ result: TOLD_UNPUBLISHED });
+});
+
+test("Given a session inside sbx that runs the server, when /utsushi:up calls the tool start again after the designer published the port, then the mod asks the host's port again and gives no command", async () => {
+  const engine = await started();
+  engine.answer("env.get", "env.get, SANDBOX_NAME inside sbx");
+  engine.answer("http.fetch /utsushi", "http.fetch, the host's port, not published");
+  await up(engine);
+  engine.answer("http.fetch /utsushi", "http.fetch, the host's port, published");
+
+  const result = await engine.raise("tool.run mcp__utsushi__start", eventOf("tool.run, start"));
+
+  expect(result).toEqual({ result: TOLD_PUBLISHED });
+  expect(engine.argsOf("process.spawn")).toHaveLength(1);
+});
+
+test("Given SANDBOX_NAME set to a value that names no sandbox, when /utsushi:up calls the tool start, then the mod refuses, naming the value and what it takes, and starts no server", async () => {
+  const engine = await started();
+  engine.answer("env.get", "env.get, SANDBOX_NAME of no name");
+
+  const result = await engine.raise("tool.run mcp__utsushi__start", eventOf("tool.run, start"));
+
+  expect(result).toEqual({
+    deny: 'utsushi: SANDBOX_NAME must be the name of the Docker Sandbox (sbx) that this session runs in, of letters, digits, "_", ".", and "-", or unset outside one, not "my sandbox"',
+  });
+  expect(engine.argsOf("process.run")).toEqual([]);
+  expect(engine.argsOf("process.spawn")).toEqual([]);
 });
 
 test("Given a computer without Bun, when /utsushi:up calls the tool start, then the mod refuses, naming what Claude Code said and that the designer installs Bun", async () => {

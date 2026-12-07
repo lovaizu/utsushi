@@ -1,5 +1,6 @@
 // Utsushi in the Claude Code session: the tool that /utsushi:up calls, which readies Utsushi's data
-// folder, starts the server, and gives what /utsushi:up tells the designer; the tool with which
+// folder, starts the server on the address that fits whether the session runs inside a Docker
+// Sandbox (sbx), and gives what /utsushi:up tells the designer; the tool with which
 // Claude Code reads layers of a Figma file, and how much of the read one tool result takes; the
 // order in which the designer's messages reach the session, one turn at a time; and which reply
 // goes back to each. The server runs as a process that the session spawned, which Claude Code ends
@@ -13,13 +14,19 @@ import type {
   Timer,
   TurnCompleteInput,
 } from "claude-code";
-import type { Message } from "../protocol";
+import { PORT, type Message } from "../protocol";
+import { PROBE_PATH, proofOf } from "../server/probe";
 import { idOfPrompt, promptOf } from "./prompt";
 
 // How often the mod asks the server for the designer's messages.
 const PULL_MS = 250;
 // The host that the mod's requests name; the Unix socket, not the name, reaches the server.
 const SOCKET_URL = "http://utsushi";
+// A name of a sandbox that the command of sbx in the tool start's result holds as one word of the
+// host's shell, as spot's mod takes it.
+const SANDBOX_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+// The address at which a sandbox of sbx reaches the host's ports, the published ones among them.
+const HOST_URL = "http://host.docker.internal";
 // What the server prints once it listens.
 const READY = /^ready$/m;
 // The input schema of the tool start, which takes no input.
@@ -51,10 +58,17 @@ const READ_CHARACTERS = 50_000;
 const READ_MS = 100_000;
 
 /**
- * The server that this session runs: what /utsushi:up tells the designer of it, the mod's socket,
- * and the pull of the designer's messages.
+ * The server that this session runs: the key and the path of the manifest in Utsushi's data folder
+ * that /utsushi:up tells the designer of, the sbx sandbox that the session runs in, or undefined
+ * outside sbx, the mod's socket, and the pull of the designer's messages.
  */
-type Running = { told: string; socket: string; pull: Timer };
+type Running = {
+  key: string;
+  manifest: string;
+  sandbox: string | undefined;
+  socket: string;
+  pull: Timer;
+};
 
 /**
  * The server that this session runs, where /utsushi:up started one; whether a pull is under way;
@@ -154,28 +168,103 @@ async function pull($: EngineInterface, state: State, socket: string): Promise<v
   }
 }
 
-/** What /utsushi:up tells the designer once the server runs. */
-function toldOf(key: string, manifest: string): string {
-  return [
-    "Utsushi's server runs for this session.",
+/**
+ * Gives the sbx sandbox that the session runs in, by SANDBOX_NAME, which sbx sets in the session's
+ * environment, or undefined where it's unset, outside sbx; or a refusal, naming the value and what
+ * it takes, where it names no sandbox.
+ */
+async function sandboxOf(
+  $: EngineInterface,
+): Promise<{ sandbox: string | undefined } | { deny: string }> {
+  const sandbox = await $.env.get("SANDBOX_NAME");
+  if (sandbox === undefined || SANDBOX_NAME.test(sandbox)) return { sandbox };
+  return {
+    deny: `utsushi: SANDBOX_NAME must be the name of the Docker Sandbox (sbx) that this session runs in, of letters, digits, "_", ".", and "-", or unset outside one, not ${JSON.stringify(sandbox)}`,
+  };
+}
+
+/**
+ * Gives whether PORT of the host reaches this session's server: true only where the answer there
+ * is the server's proof of `key`, and false where another server answers, or where nothing does, as
+ * where the designer hasn't published the port.
+ */
+async function isPublished($: EngineInterface, key: string): Promise<boolean> {
+  const answer = await $.http.fetch(`${HOST_URL}:${PORT}${PROBE_PATH}`);
+  return answer.ok && answer.text === (await proofOf(key));
+}
+
+// The steps that open the plugin, for a manifest that `where` names.
+function openStep(where: string): string {
+  return `Open the Utsushi plugin in the Figma desktop app. The first time, import it from ${where}, by Plugins > Development > Import plugin from manifest. Where the plugin asks for the key, paste the key above; the plugin keeps it.`;
+}
+
+/**
+ * What /utsushi:up tells the designer once the server runs: outside sbx, the key and the manifest
+ * in Utsushi's data folder; inside sbx, the key, the plugin setup that puts the manifest in a folder
+ * shared with the host, and, unless `isPortPublished`, the command that publishes the port.
+ */
+function toldOf(
+  { key, manifest, sandbox }: Running,
+  root: string,
+  isPortPublished: boolean,
+): string {
+  if (sandbox === undefined) {
+    return [
+      "Utsushi's server runs for this session.",
+      `Key: ${key}`,
+      `Manifest: ${manifest}`,
+      openStep("the manifest above"),
+    ].join("\n");
+  }
+  const told = [
+    `Utsushi's server runs for this session, inside the Docker Sandbox (sbx) ${sandbox}, whose folders the Figma desktop app on the host doesn't see.`,
     `Key: ${key}`,
-    `Manifest: ${manifest}`,
-    "Open the Utsushi plugin in the Figma desktop app. The first time, import it from the manifest above, by Plugins > Development > Import plugin from manifest. Where the plugin asks for the key, paste the key above; the plugin keeps it.",
+    `Plugin setup: ${root}/scripts/setup.sh`,
+  ];
+  const port = isPortPublished
+    ? [`Port ${PORT} of the host reaches the server.`]
+    : [
+        `The Figma desktop app reaches the server through port ${PORT} of the host, which isn't published yet. On the host, run:`,
+        "",
+        `sbx port publish ${sandbox} ${PORT}:${PORT}`,
+        "",
+      ];
+  return [
+    ...told,
+    ...port,
+    openStep("the manifest that the plugin setup puts in a folder shared with the host"),
   ].join("\n");
 }
 
 /**
- * Readies Utsushi's data folder, starts the server with the key, a socket of this session's, and
- * the project's folder, where it keeps the work folder, and gives what /utsushi:up tells the
- * designer; or, where this session already runs the server, gives the same again. Gives a refusal,
- * with what failed, where Claude Code can't run Bun, where the folder can't be readied, or where
- * the server doesn't start.
+ * Readies Utsushi's data folder, starts the server with the key, a socket of this session's, the
+ * project's folder, where it keeps the work folder, and the address that fits where the session
+ * runs, and gives what /utsushi:up tells the designer; or, where this session already runs the
+ * server, gives the same again, inside sbx with the port checked again, as the designer publishes
+ * it once an earlier answer said to. Gives a refusal, with what failed, where SANDBOX_NAME names no
+ * sandbox, where Claude Code can't run Bun, where the folder can't be readied, or where the server
+ * doesn't start.
  */
 async function runStart(
   $: EngineInterface,
   state: State,
 ): Promise<{ result: string } | { deny: string }> {
-  if (state.running !== undefined) return { result: state.running.told };
+  if (state.running === undefined) {
+    const refusal = await startServer($, state);
+    if (refusal !== undefined) return refusal;
+  }
+  const running = state.running as Running;
+  const isPortPublished = running.sandbox !== undefined && (await isPublished($, running.key));
+  return { result: toldOf(running, $.plugin.root, isPortPublished) };
+}
+
+/** Starts the server for runStart(), and gives the refusal, as runStart() says, where it can't. */
+async function startServer(
+  $: EngineInterface,
+  state: State,
+): Promise<{ deny: string } | undefined> {
+  const judged = await sandboxOf($);
+  if ("deny" in judged) return judged;
   const hooked = await $.process.hookEnv();
   const data =
     hooked.CLAUDE_PLUGIN_DATA ??
@@ -200,7 +289,14 @@ async function runStart(
       /* istanbul ignore next -- Claude Code names the project's folder */ "";
     await spawnServer(
       $,
-      { UTSUSHI_KEY: key, UTSUSHI_SOCKET: socket, UTSUSHI_PROJECT: project },
+      {
+        UTSUSHI_KEY: key,
+        UTSUSHI_SOCKET: socket,
+        UTSUSHI_PROJECT: project,
+        // Inside sbx, a port published to the host reaches every address of the sandbox but its
+        // loopback.
+        UTSUSHI_ADDRESS: judged.sandbox === undefined ? "127.0.0.1" : "0.0.0.0",
+      },
       () => {
         state.running?.pull.cancel();
         state.running = undefined;
@@ -210,9 +306,9 @@ async function runStart(
   } catch (error) {
     return { deny: (error as Error).message };
   }
-  const told = toldOf(key, manifest);
-  state.running = { told, socket, pull: $.clock.every(PULL_MS, () => void pull($, state, socket)) };
-  return { result: told };
+  const pulling = $.clock.every(PULL_MS, () => void pull($, state, socket));
+  state.running = { key, manifest, sandbox: judged.sandbox, socket, pull: pulling };
+  return undefined;
 }
 
 /** What the tool read gives Claude Code of the server's answer to a read. */

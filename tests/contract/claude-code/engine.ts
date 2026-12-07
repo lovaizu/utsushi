@@ -149,6 +149,7 @@ export function engineFor(register: Register): Engine {
       hookEnv: () => respond("process.hookEnv"),
     },
     http: { fetch: (...args: unknown[]) => respond("http.fetch", ...args) },
+    env: { get: (name: unknown) => respond("env.get", name) },
     ui: { toast: (text: unknown) => void respond("ui.toast", text) },
     prompt: { submit: (request: unknown) => respond("prompt.submit", request) },
     clock: {

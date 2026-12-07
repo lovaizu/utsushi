@@ -6,10 +6,40 @@ const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 
 const PROJECT = "/work/project";
 
-test("Given a key, an absolute socket path, and an absolute project folder, when the server reads its settings, then it gives all three", () => {
-  expect(
-    settingsOf({ UTSUSHI_KEY: KEY, UTSUSHI_SOCKET: "/data/abc.sock", UTSUSHI_PROJECT: PROJECT }),
-  ).toEqual({ key: KEY, socket: "/data/abc.sock", project: PROJECT });
+const SET = {
+  UTSUSHI_KEY: KEY,
+  UTSUSHI_SOCKET: "/data/abc.sock",
+  UTSUSHI_PROJECT: PROJECT,
+  UTSUSHI_ADDRESS: "127.0.0.1",
+};
+
+test("Given a key, an absolute socket path, an absolute project folder, and the loopback address, when the server reads its settings, then it gives all four", () => {
+  expect(settingsOf(SET)).toEqual({
+    key: KEY,
+    socket: "/data/abc.sock",
+    project: PROJECT,
+    address: "127.0.0.1",
+  });
+});
+
+test("Given the address 0.0.0.0, as inside sbx, when the server reads its settings, then it takes it", () => {
+  expect(settingsOf({ ...SET, UTSUSHI_ADDRESS: "0.0.0.0" }).address).toBe("0.0.0.0");
+});
+
+test("Given an address other than 127.0.0.1 and 0.0.0.0, when the server reads its settings, then it refuses, naming the address and what it takes", () => {
+  expect(() => settingsOf({ ...SET, UTSUSHI_ADDRESS: "192.168.1.2" })).toThrow(
+    new WrongSetting(
+      'UTSUSHI_ADDRESS must be 127.0.0.1 outside a Docker Sandbox (sbx), or 0.0.0.0 inside one, not "192.168.1.2"',
+    ),
+  );
+});
+
+test("Given no address, when the server reads its settings, then it refuses, naming what the address takes", () => {
+  expect(() => settingsOf({ ...SET, UTSUSHI_ADDRESS: undefined })).toThrow(
+    new WrongSetting(
+      'UTSUSHI_ADDRESS must be 127.0.0.1 outside a Docker Sandbox (sbx), or 0.0.0.0 inside one, not ""',
+    ),
+  );
 });
 
 test("Given no key, when the server reads its settings, then it refuses, naming the key and what it takes", () => {
@@ -39,9 +69,7 @@ test("Given a relative socket path, when the server reads its settings, then it 
 test("Given a socket path of 103 bytes, when the server reads its settings, then it takes it", () => {
   const socket = `/${"a".repeat(97)}.sock`;
 
-  expect(
-    settingsOf({ UTSUSHI_KEY: KEY, UTSUSHI_SOCKET: socket, UTSUSHI_PROJECT: PROJECT }).socket,
-  ).toBe(socket);
+  expect(settingsOf({ ...SET, UTSUSHI_SOCKET: socket }).socket).toBe(socket);
 });
 
 test("Given a socket path of 104 bytes, when the server reads its settings, then it refuses, naming the socket", () => {

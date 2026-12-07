@@ -1,7 +1,8 @@
 // The security tests of the server, as the architecture's Security testing asks: the server refuses
 // each request without the key, other than a request for the plugin UI's page, among them a
 // plugin's answer that would put values into a read, and each request that names a host or a port
-// other than its own; and only the designer's user reaches the mod's socket. Each case asks a
+// other than its own; the mod's check of the port published from a Docker Sandbox (sbx) gets only
+// a digest of the key; and only the designer's user reaches the mod's socket. Each case asks a
 // server that the test started, on a free port, as a page or a program on the machine would.
 import { expect, test } from "bun:test";
 import { statSync } from "node:fs";
@@ -17,7 +18,7 @@ const DRAFT = JSON.stringify({ text: "Hello", file: "Landing page", layers: [] }
 // with `headers` besides.
 function started() {
   const socket = join(newFolder(), "abc.sock");
-  const port = serve({ key: KEY, socket, project: newFolder() }, 0);
+  const port = serve({ key: KEY, socket, project: newFolder(), address: "127.0.0.1" }, 0);
   const ask = (path: string, init: RequestInit = {}, headers: Record<string, string> = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,
@@ -68,6 +69,17 @@ test("Given the server, when a request with the key names another host, then it 
   expect({ status: response.status, text: await response.text() }).toEqual({
     status: 403,
     text: "utsushi: refused the host evil.example:7468; the plugin reaches http://localhost:7468",
+  });
+});
+
+test("Given the server, when a request without the key asks the probe of the mod's check through the host of sbx, naming the host's name, then it gets the SHA-256 digest of the key alone", async () => {
+  const { ask } = started();
+
+  const response = await ask("/utsushi", {}, { Host: "host.docker.internal:7468" });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 200,
+    text: new Bun.CryptoHasher("sha256").update(KEY).digest("hex"),
   });
 });
 

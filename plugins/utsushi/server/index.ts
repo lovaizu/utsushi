@@ -3,7 +3,8 @@
 // settings.ts reads from the environment; it prints `ready` once it listens, and runs until Claude
 // Code ends it with the session that spawned it.
 import { PORT } from "../protocol";
-import { LOOPBACK, PROBE_ANSWER, PROBE_PATH, serve } from "./serve";
+import { PROBE_PATH, proofOf } from "./probe";
+import { LOOPBACK, serve } from "./serve";
 import { settingsOf, WrongSetting, type Settings } from "./settings";
 
 function fail(message: string): never {
@@ -12,11 +13,12 @@ function fail(message: string): never {
 }
 
 // What holds PORT where the server can't take it: the server of another session, which answers its
-// probe, or another program.
-async function holderOf(): Promise<string> {
+// probe with the proof of the key that every session takes from Utsushi's data folder, or another
+// program.
+async function holderOf(key: string): Promise<string> {
   try {
     const probed = await fetch(`http://${LOOPBACK}:${PORT}${PROBE_PATH}`);
-    if ((await probed.text()) === PROBE_ANSWER) {
+    if ((await probed.text()) === (await proofOf(key))) {
       return `the Utsushi server of another Claude Code session holds port ${PORT}; end that session, or talk to Claude Code from it`;
     }
   } catch {
@@ -37,6 +39,6 @@ try {
   serve(settings, PORT);
 } catch (error) {
   if ((error as { code?: string }).code !== "EADDRINUSE") throw error;
-  fail(await holderOf());
+  fail(await holderOf(settings.key));
 }
 console.log("ready");

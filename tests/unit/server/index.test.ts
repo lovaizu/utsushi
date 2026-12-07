@@ -37,6 +37,7 @@ function settings(): Record<string, string> {
     UTSUSHI_KEY: KEY,
     UTSUSHI_SOCKET: join(newFolder(), "abc.sock"),
     UTSUSHI_PROJECT: newFolder(),
+    UTSUSHI_ADDRESS: "127.0.0.1",
   };
 }
 
@@ -65,7 +66,7 @@ test("Given the port free, when the mod starts the server, then it prints ready 
   const probed = await fetch("http://127.0.0.1:7468/utsushi");
 
   expect(printed).toBe("ready\n");
-  expect(await probed.text()).toBe("utsushi");
+  expect(await probed.text()).toBe(new Bun.CryptoHasher("sha256").update(KEY).digest("hex"));
 });
 
 test("Given a key that isn't one, when the mod starts the server, then it ends with 2, naming the key", async () => {
@@ -91,6 +92,17 @@ test("Given the server of another session on the port, when the mod starts the s
     stderr:
       "utsushi: the Utsushi server of another Claude Code session holds port 7468; end that session, or talk to Claude Code from it\n",
   });
+});
+
+test("Given the Utsushi server of another key on the port, when the mod starts the server, then it ends with 2, naming that another program holds the port", async () => {
+  const first = spawnServer({ ...settings(), UTSUSHI_KEY: "BBBBBBBBBBBBBBBBBBBBBB" });
+  await firstLine(first);
+
+  const server = spawnServer(settings());
+
+  expect((await ended(server)).stderr).toBe(
+    "utsushi: another program holds port 7468 of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n",
+  );
 });
 
 test("Given another program that answers HTTP on the port, when the mod starts the server, then it ends with 2, naming that another program holds the port", async () => {

@@ -5,6 +5,10 @@ import { KEY_FORM } from "../protocol";
 // The longest path a Unix socket takes on macOS, whose limit is the lowest.
 const SOCKET_BYTES = 103;
 
+// The addresses that the server listens on: the loopback address outside a Docker Sandbox (sbx),
+// and every address of the sandbox inside one, which a port published to the host reaches.
+const ADDRESSES = ["127.0.0.1", "0.0.0.0"] as const;
+
 /** The server's settings, each read and checked. */
 export type Settings = {
   /** The key that lets the plugin in, of protocol's KEY_FORM. */
@@ -13,14 +17,16 @@ export type Settings = {
   socket: string;
   /** The absolute path of the folder of the designer's project, where the session runs. */
   project: string;
+  /** The address that the plugin's side listens on: 127.0.0.1 outside sbx, and 0.0.0.0 inside. */
+  address: (typeof ADDRESSES)[number];
 };
 
 /** A setting that the server can't start with, named with what it takes. */
 export class WrongSetting extends Error {}
 
 /**
- * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, and UTSUSHI_PROJECT in `env`. Throws
- * WrongSetting, naming the variable and what it takes, where one is missing or wrong.
+ * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, UTSUSHI_PROJECT, and UTSUSHI_ADDRESS in `env`.
+ * Throws WrongSetting, naming the variable and what it takes, where one is missing or wrong.
  */
 export function settingsOf(env: Record<string, string | undefined>): Settings {
   const key = env.UTSUSHI_KEY ?? "";
@@ -41,5 +47,11 @@ export function settingsOf(env: Record<string, string | undefined>): Settings {
       `UTSUSHI_PROJECT must be the absolute path of the project's folder, not "${project}"`,
     );
   }
-  return { key, socket, project };
+  const address = ADDRESSES.find((each) => each === env.UTSUSHI_ADDRESS);
+  if (address === undefined) {
+    throw new WrongSetting(
+      `UTSUSHI_ADDRESS must be 127.0.0.1 outside a Docker Sandbox (sbx), or 0.0.0.0 inside one, not "${env.UTSUSHI_ADDRESS ?? ""}"`,
+    );
+  }
+  return { key, socket, project, address };
 }

@@ -8,7 +8,7 @@
  */
 export const VERSION = 2;
 
-/** The port on the loopback address that the server listens on, as figma/manifest.json names it. */
+/** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
 
 /** The address at which the plugin reaches the server, as figma/manifest.json names it. */

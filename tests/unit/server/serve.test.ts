@@ -2,6 +2,7 @@
 // the host and with the key that it gives, and to the mod, on its socket.
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { PAGE, serve } from "../../../plugins/utsushi/server/serve";
 import { newFolder } from "../folders";
@@ -24,7 +25,7 @@ type Served = {
 // Starts the server on a free port, its socket in a folder of the test's, for the project at
 // `project`.
 function started(socket = join(newFolder(), "abc.sock"), project = newFolder()): Served {
-  const port = serve({ key: KEY, socket, project }, 0);
+  const port = serve({ key: KEY, socket, project, address: "127.0.0.1" }, 0);
   const ask = (path: string, init: RequestInit = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,
@@ -66,12 +67,39 @@ async function follow(served: Served): Promise<ReadableStreamDefaultReader<strin
   return response.body!.pipeThrough(new TextDecoderStream()).getReader();
 }
 
-test("Given the server, when anything asks its probe without the key or the plugin's host, then it answers that it's Utsushi's", async () => {
+test("Given the server, when anything asks its probe without the key or the plugin's host, then it answers the SHA-256 digest of its key", async () => {
   const served = started();
 
-  const response = await served.ask("/utsushi", { headers: { Host: "127.0.0.1:7468" } });
+  const response = await served.ask("/utsushi", { headers: { Host: "host.docker.internal:7468" } });
 
-  expect(await response.text()).toBe("utsushi");
+  expect(await response.text()).toBe(new Bun.CryptoHasher("sha256").update(KEY).digest("hex"));
+});
+
+test("Given the server on the address 0.0.0.0, when the plugin reaches it at an address of the machine other than the loopback one, as a port published from sbx does, then it answers", async () => {
+  const other = Object.values(networkInterfaces())
+    .flat()
+    .find((each) => each?.family === "IPv4" && !each.internal)!.address;
+  const port = serve(
+    { key: KEY, socket: join(newFolder(), "abc.sock"), project: newFolder(), address: "0.0.0.0" },
+    0,
+  );
+
+  // Over TCP itself, as a proxy that the environment names for HTTP would take a fetch elsewhere.
+  const answer = await new Promise<string>((resolve) => {
+    let text = "";
+    void Bun.connect({
+      hostname: other,
+      port,
+      socket: {
+        open: (socket) =>
+          void socket.write("GET / HTTP/1.1\r\nHost: localhost:7468\r\nConnection: close\r\n\r\n"),
+        data: (_socket, data) => void (text += data.toString()),
+        close: () => resolve(text),
+      },
+    });
+  });
+
+  expect(answer.split("\r\n")[0]).toBe("HTTP/1.1 200 OK");
 });
 
 test("Given the server, when the plugin's window loads its address without the key, then it gives the plugin UI's page", async () => {
@@ -290,7 +318,12 @@ test("Given another program on the port, when the server starts on it, then it t
 
   expect(() =>
     serve(
-      { key: KEY, socket: join(newFolder(), "abc.sock"), project: newFolder() },
+      {
+        key: KEY,
+        socket: join(newFolder(), "abc.sock"),
+        project: newFolder(),
+        address: "127.0.0.1",
+      },
       other.port as number,
     ),
   ).toThrow(expect.objectContaining({ code: "EADDRINUSE" }));

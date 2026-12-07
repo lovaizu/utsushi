@@ -17,10 +17,14 @@ export function postedTo(engine: Engine, path: string): unknown[] {
     .map(([, init]) => JSON.parse((init as { body: string }).body));
 }
 
-/** Gives the engine with the mod, as a session has started, each reply reaching the server. */
+/**
+ * Gives the engine with the mod, as a session has started outside a Docker Sandbox (sbx), each
+ * reply reaching the server.
+ */
 export async function started(): Promise<Engine> {
   const engine = engineFor(register);
   engine.answer("tool.register", "tool.register", "tool.register, read");
+  engine.always("env.get", "env.get, SANDBOX_NAME unset");
   engine.always("http.fetch /replies", "http.fetch, a post to the server");
   engine.always("ui.toast", "ui.toast");
   await engine.raise("session.start", eventOf("session.start"));

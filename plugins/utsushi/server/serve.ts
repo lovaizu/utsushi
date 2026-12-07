@@ -18,6 +18,7 @@ import { Conversation } from "./conversation";
 import { WrongCapture } from "./design/capture";
 import { refusalOf } from "./guard";
 import { Plugins, Unanswered } from "./plugins";
+import { PROBE_PATH, proofOf } from "./probe";
 import { readLayers, Unreadable } from "./read";
 import type { Settings } from "./settings";
 import { Unkept } from "./work";
@@ -25,16 +26,7 @@ import { Unkept } from "./work";
 /** The plugin UI's page as built, where figma/build.ts writes it. */
 export const PAGE = join(import.meta.dir, "..", "figma", "page");
 
-/**
- * The path that answers PROBE_ANSWER to any request, with no key, so that a server that finds its
- * port held tells another session's server from another program.
- */
-export const PROBE_PATH = "/utsushi";
-
-/** What a request for PROBE_PATH gets. */
-export const PROBE_ANSWER = "utsushi";
-
-/** The loopback address that the plugin's side listens on. */
+/** The loopback address, which the plugin's side listens on outside a Docker Sandbox (sbx). */
 export const LOOPBACK = "127.0.0.1";
 
 // What a request that names no path and method of the server gets, on either side.
@@ -115,11 +107,12 @@ function servePlugin(
   plugins: Plugins,
 ): number {
   const server = Bun.serve({
-    hostname: LOOPBACK,
+    hostname: settings.address,
     port,
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === PROBE_PATH) return new Response(PROBE_ANSWER);
+      // The mod's check through the host of sbx names the host's name, not the plugin's.
+      if (pathname === PROBE_PATH) return new Response(await proofOf(settings.key));
       const refusal = refusalOf(request, settings.key);
       if (refusal !== undefined) return refusal;
       if (pathname === EVENTS_PATH && request.method === "GET") {
@@ -200,13 +193,13 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
 }
 
 /**
- * Serves the plugin on LOOPBACK at `port`, 0 taking a free one, and the mod on the Unix socket of
- * `settings`, in place of any file there, which only the designer's user may open; gives the port
- * that the plugin's side listens on. Each ask of the server to the plugin waits `askMs`
- * milliseconds on its answer, as Plugins's ASK_MS where it's left out.
+ * Serves the plugin on the address of `settings` at `port`, 0 taking a free one, and the mod on the
+ * Unix socket of `settings`, in place of any file there, which only the designer's user may open;
+ * gives the port that the plugin's side listens on. Each ask of the server to the plugin waits
+ * `askMs` milliseconds on its answer, as Plugins's ASK_MS where it's left out.
  *
- * The plugin's side answers PROBE_ANSWER at PROBE_PATH, and refuses every other request as
- * guard.ts's refusalOf says. It gives the plugin UI's page from PAGE with no key; at GET
+ * The plugin's side answers probe.ts's proofOf() of the key at PROBE_PATH, and refuses every other
+ * request as guard.ts's refusalOf says. It gives the plugin UI's page from PAGE with no key; at GET
  * /api/events, the stream of the conversation's events and of the asks to the plugin in the file
  * that the header X-Utsushi-File names, or 400 where it names none; at POST /api/messages, takes a
  * draft of the protocol's form, giving 202 with `{ "id": <the message's id> }`, or 400 naming what
