@@ -59,15 +59,20 @@
       "task": "Make the two-way chat: the skill starts the server, the plugin's UI connects to it, the words typed in the UI reach the Claude Code session as a prompt, and the reply comes back to the UI.",
       "kind": "code",
       "refactor": "refactor-code",
-      "entry": "01-content",
-      "next": "weigh",
-      "evaluated": 1
+      "evaluated": 1,
+      "next": "generator"
     },
     {
       "id": "004",
       "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
       "kind": "code",
       "refactor": "refactor-code"
+    },
+    {
+      "id": "006",
+      "task": "Add plugins/utsushi/scripts/, which holds the script that the mod runs at each start to ready the data folder and copy the plugin's build to its stable place, to the Directory structure of docs/architecture.md.",
+      "kind": "architecture",
+      "next": "fixer"
     }
   ],
   "decisions": [
@@ -113,7 +118,10 @@
     "The first task of the code sets up spot's checks for the code as the repository's own, so that each later task passes them: the TypeScript type check with Claude Code's mod types and Figma's plugin typings, the lint and format checks, unit tests with bun test and 100% coverage, and a CI workflow that runs them and fails where the committed build of the Figma plugin differs from its source.",
     "The first task of the code also puts in place, marked TODO(rn@ccpm), the parts that this work's later tasks fill: plugins/utsushi/protocol/, tests/, and the build of the Figma plugin into plugins/utsushi/figma/; the parts that only later works fill, such as the organizer, the look check, the fidelity check, and the targets, wait for those works.",
     "plugins/utsushi/ carries a copy of the MIT license, as Claude Code installs only that folder, as spot does.",
-    "The coverage of the code counts the .tsx files of the plugin UI too, as tests/README.md promises every line and branch of the Figma plugin's source covered; a fixer mends what task 002's second Round left."
+    "The coverage of the code counts the .tsx files of the plugin UI too, as tests/README.md promises every line and branch of the Figma plugin's source covered; a fixer mends what task 002's second Round left.",
+    "The license texts of the bundled packages, which the build writes word for word into plugins/utsushi/figma/page/LICENSES.md, are excluded from the English prose check in lefthook-repo.yml, as no one may reword them; the user agreed.",
+    "Round 1 of task 003 is made again on the evaluator's three findings: scripts/prepare.ts ends with 2 and one line of why wherever it can't ready the data folder, as its opening promises, with its tests agreeing; a test names the event stream staying open while no message goes, failing where server.timeout(request, 0) is removed, and tests check the stream's Content-Type and Cache-Control; each server test asserts the whole answer, the body of each 401 and 404 included, and each case has one test, with the duplicate test of the page without a key removed.",
+    "docs/architecture.md's Directory structure lacks plugins/utsushi/scripts/, which task 003 added; a fixer adds it, as the code's place for the start script is right and the document is what lags."
   ],
   "rn": "0.14.2"
 }
