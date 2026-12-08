@@ -1,5 +1,4 @@
-// What the designer sees and does in the plugin's window, laid out as a messaging app such as LINE:
-// the conversation, what to do where the plugin can't connect, the field for the key, and the field
+// What the designer sees and does in the plugin's window, laid out as a talk: the conversation, what to do where the plugin can't connect, the field for the key, and the field
 // for a message.
 import { createSignal, For, Show } from "solid-js";
 import type { Entry } from "../../../plugins/utsushi/protocol";
@@ -38,7 +37,7 @@ function Reply(props: { entry: Entry }) {
 }
 
 // A message of the designer at the right, with the layers it named, and Claude Code's reply at the
-// left, under its name, as a messaging app shows a talk; the newest one scrolled into view.
+// left, under its name, so that who said what shows at a glance; the newest one scrolled into view.
 function Exchange(props: { entry: Entry }) {
   return (
     <li ref={(element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }))}>
@@ -47,13 +46,8 @@ function Exchange(props: { entry: Entry }) {
         <Layers entry={props.entry} />
       </div>
       <div class="theirs">
-        <span class="avatar" aria-hidden="true">
-          C
-        </span>
-        <div>
-          <span class="name">Claude Code</span>
-          <Reply entry={props.entry} />
-        </div>
+        <span class="name">Claude Code</span>
+        <Reply entry={props.entry} />
       </div>
     </li>
   );
@@ -167,15 +161,13 @@ function Form(props: {
 }
 
 /**
- * The plugin UI, as a messaging app: Claude Code's name at the top; what to do next where the
- * plugin isn't connected, the field for the key while the plugin asks for it, and each message of
- * this run with its reply, in the talk; and, once connected, the field in which the designer writes
- * to Claude Code, at the bottom.
+ * The plugin UI, as a talk: what to do next where the plugin isn't connected, the field for the key
+ * while the plugin asks for it, and each message of this run with its reply; and, once connected,
+ * the field in which the designer writes to Claude Code, at the bottom.
  */
 export default function App() {
   return (
     <main>
-      <header>Claude Code</header>
       <section class="talk">
         <Show when={noticeOf(status())}>{(notice) => <p role="status">{notice()}</p>}</Show>
         <Show when={status().is === "asking-key"}>
