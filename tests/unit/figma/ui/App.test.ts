@@ -167,6 +167,24 @@ test("Given no layer selected, when the designer sends words, then the words sho
   ]);
 });
 
+test("Given the plugin UI connected, when the designer presses Check above the field, then its words go to Claude Code with the layers selected, and the field keeps what it holds", async () => {
+  const root = shown();
+  await connectedWith(KEY);
+  typed(root, "Message to Claude Code", "Draft");
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("nav button")];
+
+  buttons[0]!.click();
+  await settled();
+
+  expect(buttons.map((button) => button.textContent)).toEqual(["Check", "Refactor", "Implement"]);
+  expect(seen(root)).toEqual([
+    "message: Check whether the selected layers follow this file's rules, and list each that doesn't.",
+    "layers: Hero",
+    "reply pending: Claude Code is working on it…",
+    "field Message to Claude Code: Draft",
+  ]);
+});
+
 test("Given the plugin UI connected, when the designer sends spaces alone, then nothing goes to the server and the field keeps them", async () => {
   const root = shown();
   const server = await connectedWith(KEY);

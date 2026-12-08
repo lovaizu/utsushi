@@ -3857,9 +3857,11 @@ var _tmpl$5 = /* @__PURE__ */ template(`<kbd>`);
 var _tmpl$6 = /* @__PURE__ */ template(`<p class=keys>`);
 var _tmpl$7 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
 var _tmpl$8 = /* @__PURE__ */ template(`<button type=submit>`);
-var _tmpl$9 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
-var _tmpl$10 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol></section><!><!>`);
-var _tmpl$11 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$9 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code">`);
+var _tmpl$10 = /* @__PURE__ */ template(`<button type=button>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
+var _tmpl$12 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol></section><!><!>`);
+var _tmpl$13 = /* @__PURE__ */ template(`<p role=status>`);
 function Layers(props) {
   return memo(() => {
     return memo(() => {
@@ -4053,6 +4055,35 @@ function Form(props) {
   });
   return _el$12;
 }
+var ACTIONS = [
+  {
+    label: "Check",
+    words: "Check whether the selected layers follow this file's rules, and list each that doesn't."
+  },
+  {
+    label: "Refactor",
+    words: "Suggest how to tidy the variables, styles, and components of the selected layers."
+  },
+  {
+    label: "Implement",
+    words: "Write the selected layers as HTML and CSS."
+  }
+];
+function Actions() {
+  var _el$17 = _tmpl$9();
+  insert(_el$17, createComponent(For, {
+    each: ACTIONS,
+    children: (action) => (() => {
+      var _el$18 = _tmpl$10();
+      _el$18._$$click = () => void send(action.words);
+      insert(_el$18, () => {
+        return action.label;
+      });
+      return _el$18;
+    })()
+  }));
+  return _el$17;
+}
 function Grip() {
   const start = (event) => {
     const grip = event.currentTarget;
@@ -4074,28 +4105,28 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$17 = _tmpl$9();
-  _el$17._$$pointerdown = start;
-  return _el$17;
+  var _el$19 = _tmpl$11();
+  _el$19._$$pointerdown = start;
+  return _el$19;
 }
 function App() {
-  var _el$18 = _tmpl$10();
-  var _el$19 = _el$18.firstChild;
-  var _el$20 = _el$19.firstChild;
-  var _el$21 = _el$20.nextSibling;
-  var _el$22 = _el$19.nextSibling;
+  var _el$20 = _tmpl$12();
+  var _el$21 = _el$20.firstChild;
+  var _el$22 = _el$21.firstChild;
   var _el$23 = _el$22.nextSibling;
-  insert(_el$19, createComponent(Show, {
+  var _el$24 = _el$21.nextSibling;
+  var _el$25 = _el$24.nextSibling;
+  insert(_el$21, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$24 = _tmpl$11();
-      insert(_el$24, notice);
-      return _el$24;
+      var _el$26 = _tmpl$13();
+      insert(_el$26, notice);
+      return _el$26;
     })()
-  }), _el$20);
-  insert(_el$19, (() => {
+  }), _el$22);
+  insert(_el$21, (() => {
     var _c$3 = memo(() => {
       return status().is === "asking-key";
     });
@@ -4107,33 +4138,34 @@ function App() {
         act: giveKey
       }) : undefined;
     };
-  })(), _el$21);
-  insert(_el$21, createComponent(For, {
+  })(), _el$23);
+  insert(_el$23, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$18, (() => {
+  insert(_el$20, (() => {
     var _c$4 = memo(() => {
       return status().is === "connected";
     });
     return () => {
-      return _c$4() ? createComponent(Form, {
+      return _c$4() ? [createComponent(Actions, {}), createComponent(Form, {
         label: "Message to Claude Code",
         placeholder: "Message",
         button: "Send",
         byKeys: true,
         act: send
-      }) : undefined;
+      })] : undefined;
     };
-  })(), _el$22);
-  insert(_el$18, createComponent(Grip, {}), _el$23);
-  return _el$18;
+  })(), _el$24);
+  insert(_el$20, createComponent(Grip, {}), _el$25);
+  return _el$20;
 }
 delegateEvents([
   "input",
   "keydown",
+  "click",
   "pointerdown"
 ]);
 

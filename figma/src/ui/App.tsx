@@ -161,6 +161,36 @@ function Form(props: {
   );
 }
 
+// What the designer can ask of Claude Code at a press, each as the words that the press sends with
+// the layers selected, so that what the plugin does shows without the designer having to ask.
+const ACTIONS = [
+  {
+    label: "Check",
+    words:
+      "Check whether the selected layers follow this file's rules, and list each that doesn't.",
+  },
+  {
+    label: "Refactor",
+    words: "Suggest how to tidy the variables, styles, and components of the selected layers.",
+  },
+  { label: "Implement", words: "Write the selected layers as HTML and CSS." },
+];
+
+// A row of buttons above the field for a message, one for each of ACTIONS.
+function Actions() {
+  return (
+    <nav class="actions" aria-label="Ask Claude Code">
+      <For each={ACTIONS}>
+        {(action) => (
+          <button type="button" onClick={() => void send(action.words)}>
+            {action.label}
+          </button>
+        )}
+      </For>
+    </nav>
+  );
+}
+
 // A grip at the window's bottom right corner, which the designer drags to make the window larger or
 // smaller, as Figma's window has no edge of its own to drag.
 function Grip() {
@@ -186,7 +216,7 @@ function Grip() {
 /**
  * The plugin UI, as a talk: what to do next where the plugin isn't connected, the field for the key
  * while the plugin asks for it, and each message of this run with its reply; and, once connected,
- * the field in which the designer writes to Claude Code, at the bottom; and the grip that resizes
+ * the buttons that ask Claude Code what the plugin does, and the field in which the designer writes to Claude Code, at the bottom; and the grip that resizes
  * the window.
  */
 export default function App() {
@@ -202,6 +232,7 @@ export default function App() {
         </ol>
       </section>
       <Show when={status().is === "connected"}>
+        <Actions />
         <Form
           label="Message to Claude Code"
           placeholder="Message"
