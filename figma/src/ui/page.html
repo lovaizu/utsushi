@@ -29,7 +29,9 @@
       }
       body {
         margin: 0;
-        font: 13px/1.55 system-ui, sans-serif;
+        font:
+          13px/1.55 system-ui,
+          sans-serif;
         color: var(--ink);
       }
       main {
@@ -220,6 +222,12 @@
         color: var(--seal);
       }
       .asking {
+        display: flex;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .asking p {
         flex-basis: 100%;
         font-size: 12px;
         color: var(--seal);

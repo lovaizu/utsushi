@@ -7,6 +7,10 @@ import { figmaOf } from "../file";
 
 const ADDRESS = "http://localhost:7468";
 
+// Two frames at the top of a page.
+const HERO = { id: "1:23", name: "Hero", type: "FRAME" };
+const FOOTER = { id: "1:24", name: "Footer", type: "FRAME" };
+
 test("Given an ask of the key, the file, and the version from the server's page, when the plugin main reads it, then it takes it", () => {
   expect(askOf({ id: 1, ask: "hello" }, ADDRESS)).toEqual({ id: 1, ask: "hello" });
 });
@@ -73,7 +77,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 3, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
+    answer: { version: 4, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
   });
 });
 
@@ -82,7 +86,7 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 3, key: null, file: "Landing page" },
+    answer: { version: 4, key: null, file: "Landing page" },
   });
 });
 
@@ -103,6 +107,7 @@ test("Given two layers selected, when the plugin UI asks the selection, then the
         { id: "4:56", name: "Button" },
         { id: "1:23", name: "Hero" },
       ],
+      frames: [],
     },
   });
 });
@@ -112,8 +117,49 @@ test("Given no layer selected, when the plugin UI asks the selection, then the p
 
   expect(await answerOf(figma, { id: 2, ask: "selection" })).toEqual({
     id: 2,
-    answer: { file: "Landing page", layers: [] },
+    answer: { file: "Landing page", layers: [], frames: [] },
   });
+});
+
+test("Given a page of two frames, when the plugin UI asks the selection, then the plugin main answers each frame's id and name, in Figma's order", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Page 1", children: [HERO, FOOTER] }],
+  });
+
+  expect(await answerOf(figma, { id: 2, ask: "selection" })).toEqual({
+    id: 2,
+    answer: {
+      file: "Landing page",
+      layers: [],
+      frames: [
+        { id: "1:23", name: "Hero" },
+        { id: "1:24", name: "Footer" },
+      ],
+    },
+  });
+});
+
+test("Given an ask to select layers from the server's page, when the plugin main reads it, then it takes it with the layers' ids", () => {
+  expect(askOf({ id: 2, ask: "select", layers: ["1:24"] }, ADDRESS)).toEqual({
+    id: 2,
+    ask: "select",
+    layers: ["1:24"],
+  });
+});
+
+test("Given a page of two frames, when the plugin UI asks to select one of them and a layer of no frame, then Figma selects that frame alone, and the plugin main answers", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Page 1", children: [HERO, FOOTER] }],
+  });
+
+  const answer = await answerOf(figma, { id: 2, ask: "select", layers: ["1:24", "9:99"] });
+
+  expect(answer).toEqual({ id: 2, answer: {} });
+  expect(figma.currentPage.selection.map(({ id }) => id)).toEqual(["1:24"]);
 });
 
 test("Given a plugin that keeps a key, when the plugin UI asks it to keep another, then the plugin main keeps the other in its place and answers", async () => {

@@ -3859,7 +3859,7 @@ var _tmpl$7 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>
 var _tmpl$8 = /* @__PURE__ */ template(`<button type=submit>`);
 var _tmpl$9 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code"><!><!>`);
 var _tmpl$10 = /* @__PURE__ */ template(`<button type=button>`);
-var _tmpl$11 = /* @__PURE__ */ template(`<p class=asking>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<div class=asking><p>`);
 var _tmpl$12 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
 var _tmpl$13 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol></section><!><!>`);
 var _tmpl$14 = /* @__PURE__ */ template(`<p role=status>`);
@@ -4073,13 +4073,20 @@ var ACTIONS = [
 function Actions() {
   const [asking, setAsking] = createSignal2();
   const act = async (action) => {
-    const { layers } = await ask("selection", {});
+    const { layers, frames } = await ask("selection", {});
     if (layers.length === 0) {
-      setAsking(`Which layers to ${action.label.toLowerCase()}? Select them in Figma, then press ${action.label} again.`);
+      setAsking({
+        action,
+        frames
+      });
       return;
     }
     setAsking(undefined);
     await send(action.words);
+  };
+  const pick = async (action, frame) => {
+    await ask("select", { layers: [frame.id] });
+    await act(action);
   };
   var _el$17 = _tmpl$9();
   var _el$18 = _el$17.firstChild;
@@ -4102,7 +4109,23 @@ function Actions() {
     return () => {
       return _c$3() ? (() => {
         var _el$21 = _tmpl$11();
-        insert(_el$21, asking);
+        var _el$22 = _el$21.firstChild;
+        insert(_el$22, () => {
+          return `Which layers to ${asking().action.label.toLowerCase()}? Pick one, or select them in Figma.`;
+        });
+        insert(_el$21, createComponent(For, {
+          get each() {
+            return asking().frames;
+          },
+          children: (frame) => (() => {
+            var _el$23 = _tmpl$10();
+            _el$23._$$click = () => void pick(asking().action, frame);
+            insert(_el$23, () => {
+              return frame.name;
+            });
+            return _el$23;
+          })()
+        }), null);
         return _el$21;
       })() : undefined;
     };
@@ -4130,28 +4153,28 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$22 = _tmpl$12();
-  _el$22._$$pointerdown = start;
-  return _el$22;
+  var _el$24 = _tmpl$12();
+  _el$24._$$pointerdown = start;
+  return _el$24;
 }
 function App() {
-  var _el$23 = _tmpl$13();
-  var _el$24 = _el$23.firstChild;
-  var _el$25 = _el$24.firstChild;
-  var _el$26 = _el$25.nextSibling;
-  var _el$27 = _el$24.nextSibling;
+  var _el$25 = _tmpl$13();
+  var _el$26 = _el$25.firstChild;
+  var _el$27 = _el$26.firstChild;
   var _el$28 = _el$27.nextSibling;
-  insert(_el$24, createComponent(Show, {
+  var _el$29 = _el$26.nextSibling;
+  var _el$30 = _el$29.nextSibling;
+  insert(_el$26, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$29 = _tmpl$14();
-      insert(_el$29, notice);
-      return _el$29;
+      var _el$31 = _tmpl$14();
+      insert(_el$31, notice);
+      return _el$31;
     })()
-  }), _el$25);
-  insert(_el$24, (() => {
+  }), _el$27);
+  insert(_el$26, (() => {
     var _c$4 = memo(() => {
       return status().is === "asking-key";
     });
@@ -4163,14 +4186,14 @@ function App() {
         act: giveKey
       }) : undefined;
     };
-  })(), _el$26);
-  insert(_el$26, createComponent(For, {
+  })(), _el$28);
+  insert(_el$28, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$23, (() => {
+  insert(_el$25, (() => {
     var _c$5 = memo(() => {
       return status().is === "connected";
     });
@@ -4183,9 +4206,9 @@ function App() {
         act: send
       })] : undefined;
     };
-  })(), _el$27);
-  insert(_el$23, createComponent(Grip, {}), _el$28);
-  return _el$23;
+  })(), _el$29);
+  insert(_el$25, createComponent(Grip, {}), _el$30);
+  return _el$25;
 }
 delegateEvents([
   "input",

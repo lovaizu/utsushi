@@ -73,6 +73,7 @@ export function askOf(message: unknown, origin: string): Ask | undefined {
   if (ask === "hello" || ask === "selection") return { id, ask };
   if (ask === "keep-key" && typeof key === "string") return { id, ask, key };
   if (ask === "resize" && isLength(width) && isLength(height)) return { id, ask, width, height };
+  if (ask === "select" && isIds(layers)) return { id, ask, layers };
   if (ask === "capture" && isIds(layers)) return { id, ask, layers };
   if (ask === "images" && isIds(layers) && isIds(pictures)) return { id, ask, layers, pictures };
   return undefined;
@@ -90,8 +91,10 @@ function madeOf(
 
 /**
  * Answers the ask: to `hello`, this plugin main's version of the protocol, the key kept in the
- * plugin's storage, or null where none is, and the file's name; to `selection`, the file's name and
- * each layer selected on the page shown, by its id and name, in the order Figma gives them; to
+ * plugin's storage, or null where none is, and the file's name; to `selection`, the file's name,
+ * each layer selected on the page shown, and each layer at the top of that page, each by its id and
+ * name, in the order Figma gives them; to `select`, an empty answer, once Figma selects the layers
+ * at the top of the page shown that the ask names; to
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
  * `resize`, an empty answer, once the window is the size asked, kept between the least and the most
  * size, and the plugin's storage keeps that size for the next time it opens; to
@@ -115,8 +118,15 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
     return { id: ask.id, answer: { version: VERSION, key, file: figma.root.name } };
   }
   if (ask.ask === "selection") {
-    const layers = figma.currentPage.selection.map(({ id, name }) => ({ id, name }));
-    return { id: ask.id, answer: { file: figma.root.name, layers } };
+    const layerOf = ({ id, name }: BaseNode) => ({ id, name });
+    const layers = figma.currentPage.selection.map(layerOf);
+    const frames = figma.currentPage.children.map(layerOf);
+    return { id: ask.id, answer: { file: figma.root.name, layers, frames } };
+  }
+  if (ask.ask === "select") {
+    const page = figma.currentPage;
+    page.selection = page.children.filter((layer) => ask.layers.includes(layer.id));
+    return { id: ask.id, answer: {} };
   }
   if (ask.ask === "resize") {
     const { width, height } = sizeOf(ask.width, ask.height);

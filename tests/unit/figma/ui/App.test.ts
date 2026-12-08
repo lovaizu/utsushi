@@ -171,7 +171,7 @@ test("Given the plugin UI connected, when the designer presses Check above the f
   const root = shown();
   await connectedWith(KEY);
   typed(root, "Message to Claude Code", "Draft");
-  const buttons = [...root.querySelectorAll<HTMLButtonElement>("nav button")];
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("nav > button")];
 
   buttons[0]!.click();
   await settled();
@@ -185,20 +185,62 @@ test("Given the plugin UI connected, when the designer presses Check above the f
   ]);
 });
 
-test("Given no layer selected, when the designer presses Implement, then nothing goes to Claude Code and the plugin UI asks which layers", async () => {
+// The file FILE with no layer selected, whose page holds the frames Hero and Footer.
+const UNSELECTED = {
+  name: "Landing page",
+  selection: [],
+  pages: [
+    {
+      id: "0:1",
+      name: "Page 1",
+      children: [
+        { id: "1:23", name: "Hero", type: "FRAME" },
+        { id: "1:24", name: "Footer", type: "FRAME" },
+      ],
+    },
+  ],
+};
+
+test("Given no layer selected, when the designer presses Implement, then nothing goes to Claude Code and the plugin UI asks which layers, with a button for each frame of the page", async () => {
   const root = shown();
   const server = startServer();
-  openIn({ name: "Landing page", selection: [], key: KEY });
+  openIn({ ...UNSELECTED, key: KEY });
   void connect();
   await settled();
 
-  [...root.querySelectorAll<HTMLButtonElement>("nav button")][2]!.click();
+  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][2]!.click();
   await settled();
 
   expect(await (await server.tell("/messages")).json()).toEqual([]);
-  expect(root.querySelector(".asking")!.textContent).toBe(
-    "Which layers to implement? Select them in Figma, then press Implement again.",
+  expect(root.querySelector(".asking p")!.textContent).toBe(
+    "Which layers to implement? Pick one, or select them in Figma.",
   );
+  expect([...root.querySelectorAll(".asking button")].map((each) => each.textContent)).toEqual([
+    "Hero",
+    "Footer",
+  ]);
+});
+
+test("Given the plugin UI asking which layers to implement, when the designer picks Footer, then Figma selects Footer and the action's words go to Claude Code with it, and the question goes", async () => {
+  const root = shown();
+  startServer();
+  const figma = openIn({ ...UNSELECTED, key: KEY });
+  void connect();
+  await settled();
+  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][2]!.click();
+  await settled();
+
+  [...root.querySelectorAll<HTMLButtonElement>(".asking button")][1]!.click();
+  await settled();
+
+  expect(figma.currentPage.selection.map((layer) => layer.name)).toEqual(["Footer"]);
+  expect(root.querySelector(".asking")).toBeNull();
+  expect(seen(root)).toEqual([
+    "message: Write the selected layers as HTML and CSS.",
+    "layers: Footer",
+    "reply pending: Claude Code is working on it…",
+    "field Message to Claude Code: ",
+  ]);
 });
 
 test("Given the plugin UI connected, when the designer sends spaces alone, then nothing goes to the server and the field keeps them", async () => {
@@ -219,7 +261,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 3. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 4. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
 

@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 3;
+  var VERSION = 4;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -166,6 +166,8 @@
       return { id, ask, key };
     if (ask === "resize" && isLength(width) && isLength(height))
       return { id, ask, width, height };
+    if (ask === "select" && isIds(layers))
+      return { id, ask, layers };
     if (ask === "capture" && isIds(layers))
       return { id, ask, layers };
     if (ask === "images" && isIds(layers) && isIds(pictures))
@@ -189,8 +191,15 @@
       return { id: ask.id, answer: { version: VERSION, key, file: figma2.root.name } };
     }
     if (ask.ask === "selection") {
-      const layers = figma2.currentPage.selection.map(({ id, name }) => ({ id, name }));
-      return { id: ask.id, answer: { file: figma2.root.name, layers } };
+      const layerOf = ({ id, name }) => ({ id, name });
+      const layers = figma2.currentPage.selection.map(layerOf);
+      const frames = figma2.currentPage.children.map(layerOf);
+      return { id: ask.id, answer: { file: figma2.root.name, layers, frames } };
+    }
+    if (ask.ask === "select") {
+      const page = figma2.currentPage;
+      page.selection = page.children.filter((layer) => ask.layers.includes(layer.id));
+      return { id: ask.id, answer: {} };
     }
     if (ask.ask === "resize") {
       const { width, height } = sizeOf(ask.width, ask.height);

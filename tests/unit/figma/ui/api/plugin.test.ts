@@ -37,9 +37,9 @@ test("Given two asks waiting, when Figma's window hands the answer of the second
   const second = ask("selection", {});
   const id = (posted[1]![0] as { pluginMessage: { id: number } }).pluginMessage.id;
 
-  hand({ id, answer: { file: "Landing page", layers: [] } });
+  hand({ id, answer: { file: "Landing page", layers: [], frames: [] } });
 
-  expect(await second).toEqual({ file: "Landing page", layers: [] });
+  expect(await second).toEqual({ file: "Landing page", layers: [], frames: [] });
   expect(first).toBeUndefined();
 });
 
@@ -49,7 +49,7 @@ test("Given an ask waiting, when an origin other than Figma's hands its answer, 
   void ask("hello", {}).then((answer) => (answered = answer));
   const id = (posted[0]![0] as { pluginMessage: { id: number } }).pluginMessage.id;
 
-  hand({ id, answer: { version: 3, key: null, file: "Landing page" } }, "http://localhost:7468");
+  hand({ id, answer: { version: 4, key: null, file: "Landing page" } }, "http://localhost:7468");
   await settle();
 
   expect(answered).toBeUndefined();

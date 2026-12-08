@@ -1,7 +1,7 @@
 // What the designer sees and does in the plugin's window, laid out as a talk: the conversation, what to do where the plugin can't connect, the field for the key, and the field
 // for a message.
 import { createSignal, For, Show } from "solid-js";
-import type { Entry } from "../../../plugins/utsushi/protocol";
+import type { Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
 import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
@@ -175,21 +175,25 @@ const ACTIONS = [
   },
   { label: "Implement", words: "Write the selected layers as HTML and CSS." },
 ];
+type Action = (typeof ACTIONS)[number];
 
 // A row of buttons above the field for a message, one for each of ACTIONS. A press with no layer
-// selected sends nothing and asks which layers, under the buttons, until a press finds some.
+// selected sends nothing and asks which layers, under the buttons, with a button for each layer at
+// the top of the page, which selects it in Figma and sends the action's words with it.
 function Actions() {
-  const [asking, setAsking] = createSignal<string>();
-  const act = async (action: (typeof ACTIONS)[number]) => {
-    const { layers } = await ask("selection", {});
+  const [asking, setAsking] = createSignal<{ action: Action; frames: Layer[] }>();
+  const act = async (action: Action) => {
+    const { layers, frames } = await ask("selection", {});
     if (layers.length === 0) {
-      setAsking(
-        `Which layers to ${action.label.toLowerCase()}? Select them in Figma, then press ${action.label} again.`,
-      );
+      setAsking({ action, frames });
       return;
     }
     setAsking(undefined);
     await send(action.words);
+  };
+  const pick = async (action: Action, frame: Layer) => {
+    await ask("select", { layers: [frame.id] });
+    await act(action);
   };
   return (
     <nav class="actions" aria-label="Ask Claude Code">
@@ -200,7 +204,20 @@ function Actions() {
           </button>
         )}
       </For>
-      <Show when={asking()}>{(question) => <p class="asking">{question()}</p>}</Show>
+      <Show when={asking()}>
+        {(asked) => (
+          <div class="asking">
+            <p>{`Which layers to ${asked().action.label.toLowerCase()}? Pick one, or select them in Figma.`}</p>
+            <For each={asked().frames}>
+              {(frame) => (
+                <button type="button" onClick={() => void pick(asked().action, frame)}>
+                  {frame.name}
+                </button>
+              )}
+            </For>
+          </div>
+        )}
+      </Show>
     </nav>
   );
 }
