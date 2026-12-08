@@ -33,8 +33,8 @@ Run each check from the top of the repository. The workflow
 `bun run coverage` counts with Istanbul as Bun loads each module, as Bun's own coverage counts no
 branch. It prints each module short of 100%, with the lines that no case ran, and exits with 1.
 
-The tests of the server's start run it on port 7468, which the Figma plugin reaches. Before you
-run the tests, end each Claude Code session that runs Utsushi, as its server holds that port.
+The tests of the server's start run it on a free port, which they give in `UTSUSHI_PORT`, so they
+run beside the server of a Claude Code session, which holds port 7468.
 
 The mod's tests run the mod on the double of Claude Code's engine in
 [contract/claude-code/](contract/claude-code/), which answers each call with what a real session

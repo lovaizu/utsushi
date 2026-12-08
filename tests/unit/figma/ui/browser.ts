@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { answerOf, askOf } from "../../../../figma/src/main/asks";
 import { serve } from "../../../../plugins/utsushi/server/serve";
 import { newFolder } from "../../folders";
+export { freePort } from "../../processes";
 import { figmaOf, type File } from "../file";
 
 /** The key of the tests' servers. */
@@ -68,14 +69,6 @@ export function reachPort(port: number): void {
       ...init,
       headers: { ...(init.headers as Record<string, string>), Host: "localhost:7468" },
     })) as typeof fetch;
-}
-
-/** Gives a port that nothing listens on now. */
-export function freePort(): number {
-  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-  const port = probe.port as number;
-  probe.stop(true);
-  return port;
 }
 
 /**

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { settingsOf, WrongSetting } from "../../../plugins/utsushi/server/settings";
+import { portOf, settingsOf, WrongSetting } from "../../../plugins/utsushi/server/settings";
 
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 
@@ -106,3 +106,19 @@ test("Given no project folder, when the server reads its settings, then it refus
     new WrongSetting('UTSUSHI_PROJECT must be the absolute path of the project\'s folder, not ""'),
   );
 });
+
+test("Given no port, as the mod starts the server, when the server reads its port, then it gives 7468, which the Figma plugin reaches", () => {
+  expect(portOf({})).toBe(7468);
+});
+
+test("Given a port, as the tests start the server, when the server reads its port, then it gives that port", () => {
+  expect(portOf({ UTSUSHI_PORT: "65535" })).toBe(65_535);
+});
+
+for (const written of ["0", "65536", "80a", "", "-1"]) {
+  test(`Given the port "${written}", when the server reads its port, then it refuses, naming the port and what it takes`, () => {
+    expect(() => portOf({ UTSUSHI_PORT: written })).toThrow(
+      new WrongSetting(`UTSUSHI_PORT must be a port from 1 to 65535, not "${written}"`),
+    );
+  });
+}

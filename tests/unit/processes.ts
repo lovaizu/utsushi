@@ -23,3 +23,11 @@ export function envOf(more: Record<string, string> = {}): Record<string, string>
   if (process.env.UTSUSHI_COVERAGE) env.BUN_OPTIONS = `--preload ${COUNT}`;
   return env;
 }
+
+/** Gives a port that nothing listens on now. */
+export function freePort(): number {
+  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+  const port = probe.port as number;
+  probe.stop(true);
+  return port;
+}

@@ -1,7 +1,7 @@
 // What the server is started with, read from the environment that the mod gives it.
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { KEY_FORM } from "../protocol";
+import { KEY_FORM, PORT } from "../protocol";
 
 // The longest path a Unix socket takes on macOS, whose limit is the lowest.
 const SOCKET_BYTES = 103;
@@ -63,4 +63,19 @@ export function settingsOf(env: Record<string, string | undefined>): Settings {
   // Claude Code reads its keybindings from the folder of its settings in the user's home.
   const keybindings = join(homedir(), ".claude", "keybindings.json");
   return { key, socket, project, address, keybindings };
+}
+
+/**
+ * Gives the port of UTSUSHI_PORT in `env`, on which the plugin's side listens: PORT, which the
+ * Figma plugin reaches, where it's unset, as the mod leaves it, or another for the tests, which run
+ * beside the server of a session. Throws WrongSetting, naming what it takes, where it isn't a port.
+ */
+export function portOf(env: Record<string, string | undefined>): number {
+  const written = env.UTSUSHI_PORT;
+  if (written === undefined) return PORT;
+  const port = Number(written);
+  if (!/^\d+$/.test(written) || port < 1 || port > 65_535) {
+    throw new WrongSetting(`UTSUSHI_PORT must be a port from 1 to 65535, not "${written}"`);
+  }
+  return port;
 }

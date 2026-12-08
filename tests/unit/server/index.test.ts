@@ -1,10 +1,10 @@
-// The unit tests of the server as the mod starts it: a process of its own on the port that the
-// plugin reaches, 7468, which no other program on the machine may hold while they run.
-import { afterEach, expect, test } from "bun:test";
+// The unit tests of the server as the mod starts it: a process of its own, on a port that nothing
+// held as the test started, as the server of a session may hold 7468, which the plugin reaches.
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Subprocess } from "bun";
 import { join } from "node:path";
 import { newFolder } from "../folders";
-import { envOf, PLUGIN } from "../processes";
+import { envOf, freePort, PLUGIN } from "../processes";
 
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 
@@ -31,9 +31,17 @@ function spawnServer(settings: Record<string, string>) {
   return server;
 }
 
-// The settings that the mod starts the server with, its socket in a folder of the test's.
+// The port of the test's servers, a new one for each test.
+let port = 0;
+beforeEach(() => {
+  port = freePort();
+});
+
+// The settings that the mod starts the server with, its socket in a folder of the test's, and the
+// test's port.
 function settings(): Record<string, string> {
   return {
+    UTSUSHI_PORT: String(port),
     UTSUSHI_KEY: KEY,
     UTSUSHI_SOCKET: join(newFolder(), "abc.sock"),
     UTSUSHI_PROJECT: newFolder(),
@@ -59,11 +67,11 @@ async function ended(server: Subprocess<"ignore", "pipe", "pipe">) {
   return { exitCode, stdout, stderr };
 }
 
-test("Given the port free, when the mod starts the server, then it prints ready and serves the plugin at 127.0.0.1:7468", async () => {
+test("Given the port free, when the mod starts the server, then it prints ready and serves the plugin at 127.0.0.1 on its port", async () => {
   const server = spawnServer(settings());
 
   const printed = await firstLine(server);
-  const probed = await fetch("http://127.0.0.1:7468/utsushi");
+  const probed = await fetch(`http://127.0.0.1:${port}/utsushi`);
 
   expect(printed).toBe("ready\n");
   expect(await probed.text()).toBe(new Bun.CryptoHasher("sha256").update(KEY).digest("hex"));
@@ -89,8 +97,7 @@ test("Given the server of another session on the port, when the mod starts the s
   expect(await ended(server)).toEqual({
     exitCode: 2,
     stdout: "",
-    stderr:
-      "utsushi: the Utsushi server of another Claude Code session holds port 7468; end that session, or talk to Claude Code from it\n",
+    stderr: `utsushi: the Utsushi server of another Claude Code session holds port ${port}; end that session, or talk to Claude Code from it\n`,
   });
 });
 
@@ -101,29 +108,26 @@ test("Given the Utsushi server of another key on the port, when the mod starts t
   const server = spawnServer(settings());
 
   expect((await ended(server)).stderr).toBe(
-    "utsushi: another program holds port 7468 of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n",
+    `utsushi: another program holds port ${port} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n`,
   );
 });
 
 test("Given another program that answers HTTP on the port, when the mod starts the server, then it ends with 2, naming that another program holds the port", async () => {
-  started.push(
-    Bun.serve({ hostname: "127.0.0.1", port: 7468, fetch: () => new Response("other") }),
-  );
+  started.push(Bun.serve({ hostname: "127.0.0.1", port, fetch: () => new Response("other") }));
 
   const server = spawnServer(settings());
 
   expect(await ended(server)).toEqual({
     exitCode: 2,
     stdout: "",
-    stderr:
-      "utsushi: another program holds port 7468 of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n",
+    stderr: `utsushi: another program holds port ${port} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n`,
   });
 });
 
 test("Given another program that answers no HTTP on the port, when the mod starts the server, then it ends with 2, naming that another program holds the port", async () => {
   const other = Bun.listen({
     hostname: "127.0.0.1",
-    port: 7468,
+    port,
     socket: { data: (socket) => void socket.end(), open: () => {} },
   });
   started.push({ stop: () => other.stop(true) });
@@ -131,7 +135,7 @@ test("Given another program that answers no HTTP on the port, when the mod start
   const server = spawnServer(settings());
 
   expect((await ended(server)).stderr).toBe(
-    "utsushi: another program holds port 7468 of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n",
+    `utsushi: another program holds port ${port} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n`,
   );
 });
 
@@ -143,4 +147,14 @@ test("Given a socket path in a folder that isn't there, when the mod starts the 
 
   expect(exitCode).toBe(1);
   expect(stderr).toContain(`ENOENT: no such file or directory, listen '${socket}'`);
+});
+
+test("Given a port that isn't one, when the mod starts the server, then it ends with 2, naming the port", async () => {
+  const server = spawnServer({ ...settings(), UTSUSHI_PORT: "70000" });
+
+  expect(await ended(server)).toEqual({
+    exitCode: 2,
+    stdout: "",
+    stderr: 'utsushi: UTSUSHI_PORT must be a port from 1 to 65535, not "70000"\n',
+  });
 });
