@@ -176,17 +176,31 @@ const ACTIONS = [
   { label: "Implement", words: "Write the selected layers as HTML and CSS." },
 ];
 
-// A row of buttons above the field for a message, one for each of ACTIONS.
+// A row of buttons above the field for a message, one for each of ACTIONS. A press with no layer
+// selected sends nothing and asks which layers, under the buttons, until a press finds some.
 function Actions() {
+  const [asking, setAsking] = createSignal<string>();
+  const act = async (action: (typeof ACTIONS)[number]) => {
+    const { layers } = await ask("selection", {});
+    if (layers.length === 0) {
+      setAsking(
+        `Which layers to ${action.label.toLowerCase()}? Select them in Figma, then press ${action.label} again.`,
+      );
+      return;
+    }
+    setAsking(undefined);
+    await send(action.words);
+  };
   return (
     <nav class="actions" aria-label="Ask Claude Code">
       <For each={ACTIONS}>
         {(action) => (
-          <button type="button" onClick={() => void send(action.words)}>
+          <button type="button" onClick={() => void act(action)}>
             {action.label}
           </button>
         )}
       </For>
+      <Show when={asking()}>{(question) => <p class="asking">{question()}</p>}</Show>
     </nav>
   );
 }

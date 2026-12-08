@@ -185,6 +185,22 @@ test("Given the plugin UI connected, when the designer presses Check above the f
   ]);
 });
 
+test("Given no layer selected, when the designer presses Implement, then nothing goes to Claude Code and the plugin UI asks which layers", async () => {
+  const root = shown();
+  const server = startServer();
+  openIn({ name: "Landing page", selection: [], key: KEY });
+  void connect();
+  await settled();
+
+  [...root.querySelectorAll<HTMLButtonElement>("nav button")][2]!.click();
+  await settled();
+
+  expect(await (await server.tell("/messages")).json()).toEqual([]);
+  expect(root.querySelector(".asking")!.textContent).toBe(
+    "Which layers to implement? Select them in Figma, then press Implement again.",
+  );
+});
+
 test("Given the plugin UI connected, when the designer sends spaces alone, then nothing goes to the server and the field keeps them", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
