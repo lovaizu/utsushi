@@ -214,7 +214,7 @@ function Actions() {
 }
 
 // The plugin's question of which layers, at the left of the talk as a reply is, with a button for
-// each layer at the top of the page, scrolled into view.
+// each layer at the top of the page and one that takes the question back, scrolled into view.
 function Asking() {
   return (
     <Show when={asking()}>
@@ -233,6 +233,9 @@ function Asking() {
                 </button>
               )}
             </For>
+            <button type="button" class="cancel" onClick={() => setAsking(undefined)}>
+              Cancel
+            </button>
           </div>
         </div>
       )}

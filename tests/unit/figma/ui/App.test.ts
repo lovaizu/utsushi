@@ -218,7 +218,24 @@ test("Given no layer selected, when the designer presses Implement, then nothing
   expect([...root.querySelectorAll(".asking button")].map((each) => each.textContent)).toEqual([
     "Hero",
     "Footer",
+    "Cancel",
   ]);
+});
+
+test("Given the plugin UI asking which layers to implement, when the designer presses Cancel, then the question goes and nothing goes to Claude Code", async () => {
+  const root = shown();
+  const server = startServer();
+  openIn({ ...UNSELECTED, key: KEY });
+  void connect();
+  await settled();
+  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][2]!.click();
+  await settled();
+
+  root.querySelector<HTMLButtonElement>(".asking .cancel")!.click();
+  flush();
+
+  expect(root.querySelector(".asking")).toBeNull();
+  expect(await (await server.tell("/messages")).json()).toEqual([]);
 });
 
 test("Given the plugin UI asking which layers to implement, when the designer picks Footer, then Figma selects Footer and the action's words go to Claude Code with it, and the question goes", async () => {

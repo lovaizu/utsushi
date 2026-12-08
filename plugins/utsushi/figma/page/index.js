@@ -3859,7 +3859,7 @@ var _tmpl$7 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>
 var _tmpl$8 = /* @__PURE__ */ template(`<button type=submit>`);
 var _tmpl$9 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code">`);
 var _tmpl$10 = /* @__PURE__ */ template(`<button type=button>`);
-var _tmpl$11 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>Cancel`);
 var _tmpl$12 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
 var _tmpl$13 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
 var _tmpl$14 = /* @__PURE__ */ template(`<p role=status>`);
@@ -4111,6 +4111,7 @@ function Asking() {
       var _el$20 = _el$19.firstChild;
       var _el$21 = _el$20.nextSibling;
       var _el$22 = _el$21.nextSibling;
+      var _el$23 = _el$22.firstChild;
       ref(() => {
         return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
       }, _el$19);
@@ -4122,14 +4123,15 @@ function Asking() {
           return asking().frames;
         },
         children: (frame) => (() => {
-          var _el$23 = _tmpl$10();
-          _el$23._$$click = () => void pick(asking().action, frame);
-          insert(_el$23, () => {
+          var _el$24 = _tmpl$10();
+          _el$24._$$click = () => void pick(asking().action, frame);
+          insert(_el$24, () => {
             return frame.name;
           });
-          return _el$23;
+          return _el$24;
         })()
-      }));
+      }), _el$23);
+      _el$23._$$click = () => setAsking(undefined);
       return _el$19;
     })() : undefined;
   });
@@ -4155,29 +4157,29 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$24 = _tmpl$12();
-  _el$24._$$pointerdown = start;
-  return _el$24;
+  var _el$25 = _tmpl$12();
+  _el$25._$$pointerdown = start;
+  return _el$25;
 }
 function App() {
-  var _el$25 = _tmpl$13();
-  var _el$26 = _el$25.firstChild;
+  var _el$26 = _tmpl$13();
   var _el$27 = _el$26.firstChild;
-  var _el$28 = _el$27.nextSibling;
+  var _el$28 = _el$27.firstChild;
   var _el$29 = _el$28.nextSibling;
-  var _el$30 = _el$26.nextSibling;
-  var _el$31 = _el$30.nextSibling;
-  insert(_el$26, createComponent(Show, {
+  var _el$30 = _el$29.nextSibling;
+  var _el$31 = _el$27.nextSibling;
+  var _el$32 = _el$31.nextSibling;
+  insert(_el$27, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$32 = _tmpl$14();
-      insert(_el$32, notice);
-      return _el$32;
+      var _el$33 = _tmpl$14();
+      insert(_el$33, notice);
+      return _el$33;
     })()
-  }), _el$27);
-  insert(_el$26, (() => {
+  }), _el$28);
+  insert(_el$27, (() => {
     var _c$3 = memo(() => {
       return status().is === "asking-key";
     });
@@ -4189,15 +4191,15 @@ function App() {
         act: giveKey
       }) : undefined;
     };
-  })(), _el$28);
-  insert(_el$28, createComponent(For, {
+  })(), _el$29);
+  insert(_el$29, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$26, createComponent(Asking, {}), _el$29);
-  insert(_el$25, (() => {
+  insert(_el$27, createComponent(Asking, {}), _el$30);
+  insert(_el$26, (() => {
     var _c$4 = memo(() => {
       return status().is === "connected";
     });
@@ -4210,9 +4212,9 @@ function App() {
         act: send
       })] : undefined;
     };
-  })(), _el$30);
-  insert(_el$25, createComponent(Grip, {}), _el$31);
-  return _el$25;
+  })(), _el$31);
+  insert(_el$26, createComponent(Grip, {}), _el$32);
+  return _el$26;
 }
 delegateEvents([
   "input",
