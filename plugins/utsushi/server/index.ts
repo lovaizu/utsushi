@@ -4,7 +4,7 @@
 // Code ends it with the session that spawned it.
 import { PROBE_PATH, proofOf } from "./probe";
 import { serve } from "./serve";
-import { LOOPBACK, portOf, settingsOf, WrongSetting, type Settings } from "./settings";
+import { LOOPBACK, portOf, settingsOf } from "./settings";
 
 function fail(message: string): never {
   console.error(`utsushi: ${message}`);
@@ -26,16 +26,8 @@ async function holderOf(key: string, port: number): Promise<string> {
   return `another program holds port ${port} of ${LOOPBACK}, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again`;
 }
 
-let settings: Settings;
-let port: number;
-try {
-  settings = settingsOf(process.env);
-  port = portOf(process.env);
-} catch (error) {
-  /* istanbul ignore if -- settingsOf() throws WrongSetting alone */
-  if (!(error instanceof WrongSetting)) throw error;
-  fail(error.message);
-}
+const settings = settingsOf(process.env);
+const port = portOf(process.env);
 try {
   serve(settings, port);
 } catch (error) {

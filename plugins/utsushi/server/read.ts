@@ -1,8 +1,8 @@
 // The order of a read: the capture of the layers asked, then of the frames that show them at other
 // widths, then the images that Figma draws, each asked of the plugin open in the file, and the read
 // kept in the work folder with its images; and the refusal of a read that the file can't give.
-import type { ReadAsk } from "../protocol";
-import { capturedOf, drawnOf } from "./design/capture";
+import type { Answers, ReadAsk } from "../protocol";
+import { capturedOf } from "./design/capture";
 import { readOf, withFiles, type DesignRead, type Others } from "./design";
 import type { Plugins } from "./plugins";
 import { readFolderOf, writeIn } from "./work";
@@ -40,7 +40,7 @@ function failedIn(file: string, what: string, failed: string): Unreadable {
 // The capture of the layers of the ids `layers` in the file `file`, or the ids of those that the
 // file no longer holds; or the refusal where Figma failed at it.
 async function captureOrMissingIn(plugins: Plugins, file: string, layers: string[]) {
-  const captured = capturedOf(await plugins.ask(file, "capture", { layers }), layers);
+  const captured = capturedOf(await plugins.ask(file, "capture", { layers }));
   if ("failed" in captured) throw failedIn(file, "capture the layers", captured.failed);
   return captured;
 }
@@ -85,12 +85,10 @@ async function withDrawingsIn(
   folder: string,
   read: DesignRead,
 ): Promise<DesignRead> {
-  const drawn = drawnOf(
-    await plugins.ask(file, "images", {
-      layers: read.images.map(({ layer }) => layer),
-      pictures: read.pictures.map(({ hash }) => hash),
-    }),
-  );
+  const drawn = (await plugins.ask(file, "images", {
+    layers: read.images.map(({ layer }) => layer),
+    pictures: read.pictures.map(({ hash }) => hash),
+  })) as Answers["images"];
   if ("failed" in drawn) throw failedIn(file, "draw the images", drawn.failed);
   const layers = new Map(
     drawn.layers.map(({ id, svg }) => [
@@ -119,8 +117,7 @@ async function withDrawingsIn(
  * Throws Unreadable where the file no longer holds any one of the layers asked, naming each that it
  * no longer holds, so that no read goes with part of the layers; where no layer is selected; or
  * where Figma fails to capture or draw, naming what Figma said; Plugins's Unanswered where the
- * plugin can't be asked; design/capture.ts's WrongCapture where its answer doesn't take the
- * protocol's form; and work.ts's Unkept where the work folder can't keep the read.
+ * plugin can't be asked; and work.ts's Unkept where the work folder can't keep the read.
  */
 export async function readLayers(
   plugins: Plugins,

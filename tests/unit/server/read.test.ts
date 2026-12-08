@@ -3,7 +3,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
-import { WrongCapture } from "../../../plugins/utsushi/server/design/capture";
 import type { Mode } from "../../../plugins/utsushi/server/design/modes";
 import { Plugins, Unanswered } from "../../../plugins/utsushi/server/plugins";
 import { readLayers, Unreadable } from "../../../plugins/utsushi/server/read";
@@ -428,15 +427,6 @@ test("Given no plugin open in the file, when Claude Code reads a layer, then the
   await expect(
     readLayers(new Plugins(), newFolder(), { file: FILE, layers: ["1:1"] }),
   ).rejects.toBeInstanceOf(Unanswered);
-});
-
-test("Given a plugin that answers in another form, when Claude Code reads a layer, then the read is refused as the capture's reader refuses it", async () => {
-  const plugins = new Plugins();
-  openPlugin(plugins, FILE, () => ({ capture: "frame" }));
-
-  await expect(
-    readLayers(plugins, newFolder(), { file: FILE, layers: ["1:1"] }),
-  ).rejects.toBeInstanceOf(WrongCapture);
 });
 
 test("Given a project whose work folder can't be made, when Claude Code reads a layer, then the read is refused as the work folder refuses it", async () => {

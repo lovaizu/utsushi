@@ -6,55 +6,31 @@ import { ask } from "./api/plugin";
 import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
 
-// The layers that a message named, by their names, or nothing where none was selected.
-function Layers(props: { entry: Entry }) {
-  return (
-    <Show when={props.entry.layers.length > 0}>
-      <p class="layers">{props.entry.layers.map((layer) => layer.name).join(", ")}</p>
-    </Show>
-  );
-}
-
-// Claude Code's reply in its bubble; or, while it works, what it said at once of the message, where
-// it has, and three moving dots, which a screen reader reads as words.
+// Claude Code's reply, or, until it comes, what Claude Code said at once of the message, or nothing
+// before that.
 function Reply(props: { entry: Entry }) {
+  const said = () => props.entry.reply ?? props.entry.interim;
   return (
-    <Show
-      when={props.entry.reply}
-      fallback={
-        <>
-          <Show when={props.entry.interim}>
-            {(interim) => <p class="reply interim">{interim()}</p>}
-          </Show>
-          <p class="reply pending">
-            <span class="dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span class="unseen">Claude Code is working on it…</span>
-          </p>
-        </>
-      }
-    >
-      {(reply) => <p class="reply">{reply()}</p>}
+    <Show when={said()}>
+      {(text) => (
+        <div class="theirs">
+          <span class="name">Claude Code</span>
+          <p class={props.entry.reply === undefined ? "reply interim" : "reply"}>{text()}</p>
+        </div>
+      )}
     </Show>
   );
 }
 
-// A message of the designer at the right, with the layers it named, and Claude Code's reply at the
-// left, under its name, so that who said what shows at a glance; the newest one scrolled into view.
+// A message of the designer at the right, and Claude Code's words at the left, under its name, so
+// that who said what shows at a glance; the newest one scrolled into view.
 function Exchange(props: { entry: Entry }) {
   return (
     <li ref={(element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }))}>
       <div class="mine">
         <p class="message">{props.entry.text}</p>
-        <Layers entry={props.entry} />
       </div>
-      <div class="theirs">
-        <span class="name">Claude Code</span>
-        <Reply entry={props.entry} />
-      </div>
+      <Reply entry={props.entry} />
     </li>
   );
 }

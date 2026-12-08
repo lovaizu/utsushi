@@ -60,9 +60,8 @@ test("Given a plugin UI that follows the stream, when the mod gives a message it
   const stream = conversation.stream(new AbortController().signal, KEYS);
   await sent(stream, 1);
 
-  const kept = conversation.reply({ id: message.id, reply: "Yes" });
+  conversation.reply({ id: message.id, reply: "Yes" });
 
-  expect(kept).toBe(true);
   expect(await sent(stream, 1)).toBe(
     `event: reply\ndata: ${JSON.stringify({ id: message.id, reply: "Yes" })}\n\n`,
   );
@@ -74,36 +73,13 @@ test("Given a plugin UI that follows the stream, when the mod gives a message Cl
   const stream = conversation.stream(new AbortController().signal, KEYS);
   await sent(stream, 1);
 
-  const kept = conversation.interim({ id: message.id, interim: "On it" });
+  conversation.interim({ id: message.id, interim: "On it" });
 
-  expect(kept).toBe(true);
   expect(await sent(stream, 1)).toBe(
     `event: interim\ndata: ${JSON.stringify({ id: message.id, interim: "On it" })}\n\n`,
   );
   expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
     `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, interim: "On it" }], keys: KEYS })}\n\n`,
-  );
-});
-
-test("Given no message of the id, when the mod gives a first word, then the conversation keeps and tells nothing", async () => {
-  const conversation = new Conversation();
-
-  const kept = conversation.interim({ id: "no-such-id", interim: "On it" });
-
-  expect(kept).toBe(false);
-  expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS })}\n\n`,
-  );
-});
-
-test("Given no message of the id, when the mod gives a reply, then the conversation keeps and tells nothing", async () => {
-  const conversation = new Conversation();
-
-  const kept = conversation.reply({ id: "no-such-id", reply: "Yes" });
-
-  expect(kept).toBe(false);
-  expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS })}\n\n`,
   );
 });
 

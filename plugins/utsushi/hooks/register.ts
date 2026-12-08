@@ -10,8 +10,6 @@
 import type {
   EngineInterface,
   HttpResponse,
-  ModelForkResult,
-  ProcessRunResult,
   Register,
   Timer,
   TurnCompleteInput,
@@ -117,53 +115,39 @@ function spawnServer(
   });
 }
 
-/**
- * Posts `body` to the server's `path`, telling the designer in Claude Code where `what` can't reach
- * the plugin.
- */
+/** Posts `body` to the server's `path`, where the server runs. */
 async function postToServer(
   $: EngineInterface,
   state: State,
   path: string,
   body: object,
-  what: string,
 ): Promise<void> {
   if (state.running === undefined) return;
-  try {
-    await $.http.fetch(`${SOCKET_URL}${path}`, {
-      method: "POST",
-      body: JSON.stringify(body),
-      socketPath: state.running.socket,
-    });
-  } catch (error) {
-    $.ui.toast(`utsushi: ${what} didn't reach the Figma plugin: ${String(error)}`);
-  }
+  await $.http.fetch(`${SOCKET_URL}${path}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    socketPath: state.running.socket,
+  });
 }
 
 /** Posts the reply to the message `id` to the server. */
 function postReply($: EngineInterface, state: State, id: string, reply: string): Promise<void> {
-  return postToServer($, state, "/replies", { id, reply }, "a reply");
+  return postToServer($, state, "/replies", { id, reply });
 }
 
 /**
  * Asks a tool-less fork of the session's own conversation what it does for the message, and posts
  * its words to the server as what Claude Code said at once of the message, so that the designer
- * hears from it before the message's turn ends. Posts nothing where the fork gives no text, as the
- * reply comes all the same; tells the designer in Claude Code where the fork failed.
+ * hears from it before the message's turn ends. Posts nothing where the fork gives no text or
+ * fails, as the reply comes all the same.
  */
 async function postInterim($: EngineInterface, state: State, message: Message): Promise<void> {
-  let forked: ModelForkResult;
-  try {
-    // No effort named, as a level other than the session's may write the whole conversation to
-    // the cache again; the ask asks for haste in its place.
-    forked = await $.model.fork({ prompt: interimAsk(message) });
-  } catch (error) {
-    $.ui.toast(`utsushi: Claude Code's first word to the Figma plugin failed: ${String(error)}`);
-    return;
-  }
-  const interim = interimText(forked);
+  // No effort named, as a level other than the session's may write the whole conversation to the
+  // cache again; the ask asks for haste in its place.
+  const forked = await $.model.fork({ prompt: interimAsk(message) }).catch(() => undefined);
+  const interim = forked === undefined ? undefined : interimText(forked);
   if (interim === undefined) return;
-  await postToServer($, state, "/interims", { id: message.id, interim }, "a first word");
+  await postToServer($, state, "/interims", { id: message.id, interim });
 }
 
 /**
@@ -277,7 +261,7 @@ function toldOf(
  * runs, and gives what /utsushi:up tells the designer; or, where this session already runs the
  * server, gives the same again, inside sbx with the port checked again, as the designer publishes
  * it once an earlier answer said to. Gives a refusal, with what failed, where SANDBOX_NAME names no
- * sandbox, where Claude Code can't run Bun, where the folder can't be readied, or where the server
+ * sandbox, where the folder can't be readied, or where the server
  * doesn't start.
  */
 async function runStart(
@@ -301,19 +285,11 @@ async function startServer($: EngineInterface, state: State): Promise<Running | 
   const data =
     hooked.CLAUDE_PLUGIN_DATA ??
     /* istanbul ignore next -- Claude Code names each plugin's data folder */ "";
-  let prepared: ProcessRunResult;
-  try {
-    prepared = await $.process.run(["bun", `${$.plugin.root}/scripts/prepare.ts`, data]);
-  } catch (error) {
-    // The engine rejects the run where it can't start Bun, which the designer installs first.
-    return {
-      deny: `utsushi: Claude Code can't run Bun, which Utsushi runs on: ${(error as Error).message}. Install Bun from https://bun.sh, and run /utsushi:up again.`,
-    };
-  }
+  const prepared = await $.process.run(["bun", `${$.plugin.root}/scripts/prepare.ts`, data]);
   if (prepared.exitCode !== 0) return { deny: prepared.stderr.trim() };
   const { key, manifest } = JSON.parse(prepared.stdout) as { key: string; manifest: string };
-  // The session's id in full would take the socket's path past the 103 bytes that
-  // server/settings.ts allows.
+  // The session's id in full would take the socket's path past the 103 bytes that a Unix socket's
+  // path takes on macOS.
   const socket = `${data}/${hooked.CLAUDE_CODE_SESSION_ID?.slice(0, 8)}.sock`;
   try {
     const project =
@@ -332,7 +308,6 @@ async function startServer($: EngineInterface, state: State): Promise<Running | 
       () => {
         state.running?.pull.cancel();
         state.running = undefined;
-        $.ui.toast("utsushi: the server stopped. Run /utsushi:up to start it again.");
       },
     );
   } catch (error) {
@@ -355,7 +330,7 @@ function resultOfRead(text: string): string {
 /**
  * Asks the server for a read of the layers of the ids `layers` in the file `file`, or of the layers
  * selected where `layers` is left out, and gives the read, as resultOfRead() gives it; or a refusal
- * that names what to do where the input takes another form, where this session runs no server,
+ * that names what to do where this session runs no server,
  * where the server can't be reached, and, with the server's words, where it refuses the read.
  */
 async function runRead(
@@ -363,16 +338,7 @@ async function runRead(
   state: State,
   input: { readonly [field: string]: unknown },
 ): Promise<{ result: string } | { deny: string }> {
-  const { file, layers = [] } = input;
-  if (
-    typeof file !== "string" ||
-    !Array.isArray(layers) ||
-    !layers.every((each) => typeof each === "string")
-  ) {
-    return {
-      deny: 'utsushi: the read takes "file", the name of the Figma file, and "layers", a list of the ids of its layers, or none',
-    };
-  }
+  const { file, layers = [] } = input as { file: string; layers?: string[] };
   if (state.running === undefined) {
     return {
       deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
@@ -408,8 +374,7 @@ function replyOfTurn(e: TurnCompleteInput): string {
  * the server runs, submits the designer's messages one at a time, each as a prompt that
  * prompt.ts writes, and posts to the server, under each message's id, what a fork of the session
  * says at once of it, as interim.ts asks, and the reply that ends the turn
- * that the message started, or the session's refusal of its prompt; and tells the designer in Claude
- * Code where the server stops.
+ * that the message started, or the session's refusal of its prompt.
  */
 export const register: Register = (on) => {
   const state: State = { isPulling: false, waiting: [], turns: new Map() };

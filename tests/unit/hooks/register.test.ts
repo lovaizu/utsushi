@@ -215,19 +215,6 @@ test("Given SANDBOX_NAME set to a value that names no sandbox, when /utsushi:up 
   expect(engine.argsOf("process.spawn")).toEqual([]);
 });
 
-test("Given a computer without Bun, when /utsushi:up calls the tool start, then the mod refuses, naming what Claude Code said and that the designer installs Bun", async () => {
-  const engine = await started();
-  engine.answer("process.hookEnv", "process.hookEnv");
-  engine.answer("process.run scripts/prepare.ts", "process.run, a command that isn't installed");
-
-  const result = await engine.raise("tool.run mcp__utsushi__start", eventOf("tool.run, start"));
-
-  expect(result).toEqual({
-    deny: 'utsushi: Claude Code can\'t run Bun, which Utsushi runs on: utsushi: $.process.run(utsushi-no-such-command) failed to start: ENOENT: Executable not found in $PATH: "utsushi-no-such-command". Install Bun from https://bun.sh, and run /utsushi:up again.',
-  });
-  expect(engine.argsOf("process.spawn")).toEqual([]);
-});
-
 test("Given a key file in the data folder that holds no key, when /utsushi:up calls the tool start, then the mod refuses with what the script said and starts no server", async () => {
   const engine = await started();
   engine.answer("process.hookEnv", "process.hookEnv");
@@ -313,7 +300,7 @@ test("Given a session with nothing to fork, when the server holds a message of t
   expect(postedTo(engine, "/interims")).toEqual([]);
 });
 
-test("Given a fork that Claude Code refuses, when the server holds a message of the designer, then the mod tells the designer in Claude Code what it said, and still submits the message", async () => {
+test("Given a fork that Claude Code refuses, when the server holds a message of the designer, then the mod posts no first word, and still submits the message", async () => {
   const engine = await started();
   await up(engine);
   engine.always("prompt.submit", "prompt.submit, taken");
@@ -321,11 +308,7 @@ test("Given a fork that Claude Code refuses, when the server holds a message of 
 
   await pull(engine, "http.fetch, the messages, one");
 
-  expect(engine.argsOf("ui.toast")).toEqual([
-    [
-      "utsushi: Claude Code's first word to the Figma plugin failed: HooksError: utsushi: model.fork: takes { prompt, effort? } (a non-empty prompt) (host check)",
-    ],
-  ]);
+  expect(postedTo(engine, "/interims")).toEqual([]);
   expect(engine.argsOf("prompt.submit")).toEqual([[{ text: FIRST_PROMPT }]]);
 });
 
@@ -475,18 +458,6 @@ test("Given a message in the session, when a subagent's turn names it, then the 
   expect(postedTo(engine, "/replies")).toEqual([]);
 });
 
-test("Given the server running, when its process ends, then the mod tells the designer in Claude Code to run /utsushi:up again", async () => {
-  const engine = await started();
-  await up(engine);
-
-  engine.stopProcesses();
-  await settle();
-
-  expect(engine.argsOf("ui.toast")).toEqual([
-    ["utsushi: the server stopped. Run /utsushi:up to start it again."],
-  ]);
-});
-
 test("Given the server's process ended, when the pull's time comes, then the mod asks the server nothing", async () => {
   const engine = await started();
   await up(engine);
@@ -511,23 +482,6 @@ test("Given a message in the session and the server's process ended, when the me
   await engine.raise("turn.complete", eventOf("turn.complete, a message of Utsushi's"));
 
   expect(postedTo(engine, "/replies")).toEqual([]);
-});
-
-test("Given a message in the session, when its reply can't reach the server, then the mod tells the designer in Claude Code what Claude Code said", async () => {
-  const engine = await started();
-  await up(engine);
-  engine.always("prompt.submit", "prompt.submit, taken");
-  await pull(engine, "http.fetch, the messages, one");
-  await engine.raise("turn.start", eventOf("turn.start, a message of Utsushi's"));
-  engine.answer("http.fetch /replies", "http.fetch, a socket that isn't there");
-
-  await engine.raise("turn.complete", eventOf("turn.complete, a message of Utsushi's"));
-
-  expect(engine.argsOf("ui.toast")).toEqual([
-    [
-      "utsushi: a reply didn't reach the Figma plugin: HooksError: utsushi: $.http.fetch(http://utsushi/replies) over /nonexistent/utsushi.sock failed: ENOENT: ENOENT: Was there a typo in the url or port?",
-    ],
-  ]);
 });
 
 test("Given the server running, when Claude Code reads the layers selected in a file, then the mod asks the server a read of the file with no layers over the session's socket, waiting up to 100 seconds, and gives the read whole with the path of its file", async () => {
@@ -663,26 +617,3 @@ test("Given a session that runs no server, when Claude Code reads a layer, then 
   });
   expect(engine.argsOf("http.fetch")).toEqual([]);
 });
-
-// The engine's type of a tool's input holds any field, so the mod checks the input's form itself.
-test.each([
-  ["no file", { file: undefined }],
-  ["layers that aren't a list", { layers: "1:1" }],
-  ["a layer that isn't an id", { layers: [1] }],
-])(
-  "Given the server running, when the tool read is called with %s, then the mod refuses, naming what the read takes, and asks nothing",
-  async (_, more) => {
-    const engine = await started();
-    await up(engine);
-
-    const result = await engine.raise(
-      "tool.run mcp__utsushi__read",
-      eventOf("tool.run, read, the layers selected", more),
-    );
-
-    expect(result).toEqual({
-      deny: 'utsushi: the read takes "file", the name of the Figma file, and "layers", a list of the ids of its layers, or none',
-    });
-    expect(postedTo(engine, "/reads")).toEqual([]);
-  },
-);

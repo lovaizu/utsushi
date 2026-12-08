@@ -26,7 +26,6 @@ export async function started(): Promise<Engine> {
   engine.answer("tool.register", "tool.register", "tool.register, read");
   engine.always("env.get", "env.get, SANDBOX_NAME unset");
   engine.always("http.fetch /replies", "http.fetch, a post to the server");
-  engine.always("ui.toast", "ui.toast");
   engine.always("model.fork", "model.fork, nothing to fork");
   await engine.raise("session.start", eventOf("session.start"));
   return engine;

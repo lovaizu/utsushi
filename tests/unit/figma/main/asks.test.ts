@@ -1,7 +1,7 @@
 // The unit tests of which messages of the plugin UI the plugin main takes as asks, and what it
 // answers to each, on a double of a Figma file.
 import { expect, test } from "bun:test";
-import { answerOf, askOf, windowOf } from "../../../../figma/src/main/asks";
+import { answerOf, askOf } from "../../../../figma/src/main/asks";
 import { captureOf } from "../../../../figma/src/main/capture";
 import { figmaOf } from "../file";
 
@@ -15,61 +15,8 @@ test("Given an ask of the key, the file, and the version from the server's page,
   expect(askOf({ id: 1, ask: "hello" }, ADDRESS)).toEqual({ id: 1, ask: "hello" });
 });
 
-test("Given an ask of the selection from the server's page, when the plugin main reads it, then it takes it", () => {
-  expect(askOf({ id: 2, ask: "selection" }, ADDRESS)).toEqual({ id: 2, ask: "selection" });
-});
-
-test("Given an ask to keep a key from the server's page, when the plugin main reads it, then it takes it with the key", () => {
-  expect(askOf({ id: 3, ask: "keep-key", key: "AAAAAAAAAAAAAAAAAAAAAA" }, ADDRESS)).toEqual({
-    id: 3,
-    ask: "keep-key",
-    key: "AAAAAAAAAAAAAAAAAAAAAA",
-  });
-});
-
 test("Given an ask from a page at another origin, when the plugin main reads it, then it takes nothing", () => {
   expect(askOf({ id: 1, ask: "hello" }, "https://evil.example")).toBeUndefined();
-});
-
-test("Given a message that isn't an object, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf("hello", ADDRESS)).toBeUndefined();
-});
-
-test("Given an ask without a number as its id, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: "1", ask: "hello" }, ADDRESS)).toBeUndefined();
-});
-
-test("Given an ask to keep a key that isn't a string, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: 3, ask: "keep-key", key: 5 }, ADDRESS)).toBeUndefined();
-});
-
-test("Given an ask of a kind that the protocol doesn't name, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: 4, ask: "draw" }, ADDRESS)).toBeUndefined();
-});
-
-test("Given an ask of a capture of layers from the server's page, when the plugin main reads it, then it takes it with the layers' ids", () => {
-  expect(askOf({ id: 5, ask: "capture", layers: ["1:1"] }, ADDRESS)).toEqual({
-    id: 5,
-    ask: "capture",
-    layers: ["1:1"],
-  });
-});
-
-test("Given an ask of a capture whose layers hold a number, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: 5, ask: "capture", layers: [1] }, ADDRESS)).toBeUndefined();
-});
-
-test("Given an ask of images of layers and pictures from the server's page, when the plugin main reads it, then it takes it with both", () => {
-  expect(askOf({ id: 6, ask: "images", layers: ["1:4"], pictures: ["abc"] }, ADDRESS)).toEqual({
-    id: 6,
-    ask: "images",
-    layers: ["1:4"],
-    pictures: ["abc"],
-  });
-});
-
-test("Given an ask of images without pictures, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: 6, ask: "images", layers: ["1:4"] }, ADDRESS)).toBeUndefined();
 });
 
 test("Given a plugin that keeps a key, when the plugin UI asks hello, then the plugin main answers its version, the key, and the file's name", async () => {
@@ -138,14 +85,6 @@ test("Given a page of two frames, when the plugin UI asks the selection, then th
         { id: "1:24", name: "Footer" },
       ],
     },
-  });
-});
-
-test("Given an ask to select layers from the server's page, when the plugin main reads it, then it takes it with the layers' ids", () => {
-  expect(askOf({ id: 2, ask: "select", layers: ["1:24"] }, ADDRESS)).toEqual({
-    id: 2,
-    ask: "select",
-    layers: ["1:24"],
   });
 });
 
@@ -228,59 +167,11 @@ test("Given a vector that Figma fails to draw, when the plugin UI asks its image
   expect(answer).toEqual({ id: 6, answer: { failed: `Error: ${FAILED}` } });
 });
 
-test("Given an ask to resize the window from the server's page, when the plugin main reads it, then it takes it with the size", () => {
-  expect(askOf({ id: 4, ask: "resize", width: 500, height: 700 }, ADDRESS)).toEqual({
-    id: 4,
-    ask: "resize",
-    width: 500,
-    height: 700,
-  });
-});
-
-test("Given an ask to resize the window with a size that isn't a number, when the plugin main reads it, then it takes nothing", () => {
-  expect(askOf({ id: 4, ask: "resize", width: "500", height: 700 }, ADDRESS)).toBeUndefined();
-  expect(askOf({ id: 4, ask: "resize", width: 500, height: Infinity }, ADDRESS)).toBeUndefined();
-});
-
-test("Given an ask to resize the window, when the plugin main answers it, then the window takes the size, rounded, and the plugin keeps it", async () => {
+test("Given an ask to resize the window, when the plugin main answers it, then the window takes the size", async () => {
   const figma = figmaOf({ name: "Landing page", selection: [] });
 
-  const answer = await answerOf(figma, { id: 4, ask: "resize", width: 500.4, height: 700.6 });
+  const answer = await answerOf(figma, { id: 4, ask: "resize", width: 500, height: 700 });
 
   expect(answer).toEqual({ id: 4, answer: {} });
-  expect(figma.sizes).toEqual([[500, 701]]);
-  expect(figma.storage.get("size")).toEqual({ width: 500, height: 701 });
-});
-
-test("Given an ask to resize the window past the least and the most size, when the plugin main answers it, then the window stops at them", async () => {
-  const figma = figmaOf({ name: "Landing page", selection: [] });
-
-  await answerOf(figma, { id: 4, ask: "resize", width: 100, height: 9000 });
-  await answerOf(figma, { id: 5, ask: "resize", width: 9000, height: 100 });
-
-  expect(figma.sizes).toEqual([
-    [300, 1600],
-    [1200, 400],
-  ]);
-});
-
-test("Given a plugin that keeps no size, when the plugin main reads the size of its window, then it gives 420 by 640", async () => {
-  expect(await windowOf(figmaOf({ name: "Landing page", selection: [] }))).toEqual({
-    width: 420,
-    height: 640,
-  });
-});
-
-test("Given a plugin that keeps the size the designer made its window, when the plugin main reads the size of its window, then it gives that size", async () => {
-  const figma = figmaOf({ name: "Landing page", selection: [] });
-  figma.storage.set("size", { width: 520, height: 800 });
-
-  expect(await windowOf(figma)).toEqual({ width: 520, height: 800 });
-});
-
-test("Given a plugin that keeps a size that isn't one, when the plugin main reads the size of its window, then it gives 420 by 640", async () => {
-  const figma = figmaOf({ name: "Landing page", selection: [] });
-  figma.storage.set("size", { width: "wide" });
-
-  expect(await windowOf(figma)).toEqual({ width: 420, height: 640 });
+  expect(figma.sizes).toEqual([[500, 700]]);
 });

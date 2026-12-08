@@ -3,9 +3,9 @@
 # inside a Docker Sandbox (sbx): a folder inside one that sbx shares with the host, where the same
 # path names the same folder on both. /utsushi:up runs it inside sbx alone, as Claude Code's Bash:
 #
-#   setup.sh propose        writes the folder to propose: utsushi in the shared folder that holds
-#                           the working folder, or else in the first, or utsushi-figma where a
-#                           folder named utsushi lies there that this script didn't make
+#   setup.sh propose        writes the folder to propose: utsushi in the first shared folder, or
+#                           utsushi-figma where a folder named utsushi lies there that this
+#                           script didn't make
 #   setup.sh put <folder>   puts manifest.json, code.js, and ui.html of the plugin's build in
 #                           <folder>, which it makes where it isn't, and writes the manifest's path
 #
@@ -54,16 +54,9 @@ is_inside() {
 }
 
 propose() {
-  local folders base folder here
+  local folders base
   folders="$(shared_or_refuse)"
   base="$(head -n 1 <<<"$folders")"
-  here="$(pwd -P)"
-  while read -r folder; do
-    if [[ "$here" == "$folder" ]] || is_inside "$here" "$folder"; then
-      base="$folder"
-      break
-    fi
-  done <<<"$folders"
   if [[ -e "$base/utsushi" && ! -e "$base/utsushi/$MARK" ]]; then
     echo "$base/utsushi-figma"
   else
@@ -93,7 +86,6 @@ put() {
   done <<<"$folders"
   [[ -n "$inside" ]] ||
     refuse "$named lies outside every folder that this sandbox shares with the host, so the Figma desktop app on the host can't import the plugin from it; name a folder inside one of these: ${folders//$'\n'/, }"
-  [[ ! -e "$real" || -d "$real" ]] || refuse "$named is a file, not a folder; name a folder for the plugin"
   mkdir -p "$real"
   for name in "${IMPORTED[@]}"; do cp "$BUILD/$name" "$real/$name"; done
   echo "This folder holds the Utsushi plugin, which /utsushi:up puts here." >"$real/$MARK"

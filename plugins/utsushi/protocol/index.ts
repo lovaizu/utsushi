@@ -109,7 +109,7 @@ export type ServerEvents = {
  * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
  * for the file, the layers selected now, and the layers at the top of the page shown; `select`, to
  * select the layers `layers` at the top of the page shown in Figma; `keep-key`, to keep `key` as the plugin's key; `resize`,
- * to make the plugin's window `width` by `height` and keep that size for the next time it opens;
+ * to make the plugin's window `width` by `height`;
  * and each ask of the server, which the plugin UI carries, as ServerAsks gives it.
  */
 export type Asks = {

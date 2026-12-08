@@ -6,6 +6,7 @@ import { createComponent, render } from "@solidjs/web";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { flush } from "solid-js";
+import type { Entry } from "../../../../plugins/utsushi/protocol";
 import App from "../../../../figma/src/ui/App";
 import { connect } from "../../../../figma/src/ui/state/conversation";
 import { newFolder } from "../../folders";
@@ -69,6 +70,13 @@ function seen(root: HTMLElement): string[] {
   );
 }
 
+// The names of the layers of each message that the server holds for the mod, which it holds no
+// longer once given.
+async function layersSent(server: Server): Promise<string[][]> {
+  const held = (await (await server.tell("/messages")).json()) as Entry[];
+  return held.map((message) => message.layers.map((layer) => layer.name));
+}
+
 // Connects the plugin open in FILE, with `key` kept, to a new server, and gives the server.
 async function connectedWith(key?: string): Promise<Server> {
   const server = startServer();
@@ -89,12 +97,7 @@ test("Given messages shown, when the plugin UI connects again, then it shows tha
   await settled();
 
   expect(connecting).toEqual(["notice: Connecting to Claude Code…"]);
-  expect(seen(root)).toEqual([
-    "message: Hello",
-    "layers: Hero",
-    "reply pending: Claude Code is working on it…",
-    "field Message to Claude Code: ",
-  ]);
+  expect(seen(root)).toEqual(["message: Hello", "field Message to Claude Code: "]);
 });
 
 test("Given a plugin that keeps no key, when the plugin UI connects, then it asks for the key in a field of its own", async () => {
@@ -117,18 +120,14 @@ test("Given the plugin UI asking for the key, when the designer pastes the serve
   expect(seen(root)).toEqual(["field Message to Claude Code: "]);
 });
 
-test("Given the plugin UI connected, when the designer sends words, then the field empties and the words show with the layers selected and that Claude Code works on them", async () => {
+test("Given the plugin UI connected, when the designer sends words, then the field empties and the words show, and go to the server with the layers selected", async () => {
   const root = shown();
-  await connectedWith(KEY);
+  const server = await connectedWith(KEY);
 
   await send(root, "Is the padding even?");
 
-  expect(seen(root)).toEqual([
-    "message: Is the padding even?",
-    "layers: Hero",
-    "reply pending: Claude Code is working on it…",
-    "field Message to Claude Code: ",
-  ]);
+  expect(seen(root)).toEqual(["message: Is the padding even?", "field Message to Claude Code: "]);
+  expect(await layersSent(server)).toEqual([["Hero"]]);
 });
 
 test("Given words sent, when Claude Code's reply comes, then the reply shows under the words", async () => {
@@ -143,15 +142,10 @@ test("Given words sent, when Claude Code's reply comes, then the reply shows und
   });
   await settled();
 
-  expect(seen(root)).toEqual([
-    "message: Hello",
-    "layers: Hero",
-    "reply: Hi",
-    "field Message to Claude Code: ",
-  ]);
+  expect(seen(root)).toEqual(["message: Hello", "reply: Hi", "field Message to Claude Code: "]);
 });
 
-test("Given words sent, when Claude Code's first word comes, then it shows above the dots until the reply comes in its place", async () => {
+test("Given words sent, when Claude Code's first word comes, then it shows until the reply comes in its place", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
   await send(root, "Hello");
@@ -171,38 +165,27 @@ test("Given words sent, when Claude Code's first word comes, then it shows above
 
   expect(meanwhile).toEqual([
     "message: Hello",
-    "layers: Hero",
     "reply interim: I'll look at Hero.",
-    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
-  expect(seen(root)).toEqual([
-    "message: Hello",
-    "layers: Hero",
-    "reply: Hi",
-    "field Message to Claude Code: ",
-  ]);
+  expect(seen(root)).toEqual(["message: Hello", "reply: Hi", "field Message to Claude Code: "]);
 });
 
-test("Given no layer selected, when the designer sends words, then the words show with no line of layers", async () => {
+test("Given no layer selected, when the designer sends words, then the words go to the server with no layer", async () => {
   const root = shown();
-  startServer();
+  const server = startServer();
   openIn({ name: "Landing page", selection: [], key: KEY });
   void connect();
   await settled();
 
   await send(root, "Hello");
 
-  expect(seen(root)).toEqual([
-    "message: Hello",
-    "reply pending: Claude Code is working on it…",
-    "field Message to Claude Code: ",
-  ]);
+  expect(await layersSent(server)).toEqual([[]]);
 });
 
 test("Given the plugin UI connected, when the designer presses Check above the field, then its words go to Claude Code with the layers selected, and the field keeps what it holds", async () => {
   const root = shown();
-  await connectedWith(KEY);
+  const server = await connectedWith(KEY);
   typed(root, "Message to Claude Code", "Draft");
   const buttons = [...root.querySelectorAll<HTMLButtonElement>("nav > button")];
 
@@ -212,10 +195,9 @@ test("Given the plugin UI connected, when the designer presses Check above the f
   expect(buttons.map((button) => button.textContent)).toEqual(["Check", "Refactor", "Implement"]);
   expect(seen(root)).toEqual([
     "message: Check whether the selected layers follow this file's rules, and list each that doesn't.",
-    "layers: Hero",
-    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: Draft",
   ]);
+  expect(await layersSent(server)).toEqual([["Hero"]]);
 });
 
 // The file FILE with no layer selected, whose page holds the frames Hero and Footer.
@@ -273,7 +255,7 @@ test("Given the plugin UI asking which layers to implement, when the designer pr
 
 test("Given the plugin UI asking which layers to implement, when the designer picks Footer, then Figma selects Footer and the action's words go to Claude Code with it, and the question goes", async () => {
   const root = shown();
-  startServer();
+  const server = startServer();
   const figma = openIn({ ...UNSELECTED, key: KEY });
   void connect();
   await settled();
@@ -284,11 +266,10 @@ test("Given the plugin UI asking which layers to implement, when the designer pi
   await settled();
 
   expect(figma.currentPage.selection.map((layer) => layer.name)).toEqual(["Footer"]);
+  expect(await layersSent(server)).toEqual([["Footer"]]);
   expect(root.querySelector(".asking")).toBeNull();
   expect(seen(root)).toEqual([
     "message: Write the selected layers as HTML and CSS.",
-    "layers: Footer",
-    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
 });
@@ -397,12 +378,7 @@ test("Given a keybindings file that sends by Ctrl+Enter alone, when the designer
   await settled();
 
   expect(hint(root)).toBe("Ctrl+Enter to send · Enter or Shift+Enter or Ctrl+J for a new line");
-  expect(seen(root)).toEqual([
-    "message: a\n",
-    "layers: Hero",
-    "reply pending: Claude Code is working on it…",
-    "field Message to Claude Code: ",
-  ]);
+  expect(seen(root)).toEqual(["message: a\n", "field Message to Claude Code: "]);
 });
 
 test("Given a keybindings file that isn't JSON, when the plugin UI connects, then the line under the field says why the keys can't be read, and the button sends", async () => {
@@ -421,12 +397,7 @@ test("Given a keybindings file that isn't JSON, when the plugin UI connects, the
   expect(hint(root)).toStartWith(
     `Claude Code's keys can't be read, so the button sends: ${keybindings} isn't JSON: `,
   );
-  expect(seen(root)).toEqual([
-    "message: Hello",
-    "layers: Hero",
-    "reply pending: Claude Code is working on it…",
-    "field Message to Claude Code: ",
-  ]);
+  expect(seen(root)).toEqual(["message: Hello", "field Message to Claude Code: "]);
 });
 
 test("Given the plugin UI asking for the key, when the designer presses Enter in the field for the key, then the plugin UI leaves the press to the field", async () => {

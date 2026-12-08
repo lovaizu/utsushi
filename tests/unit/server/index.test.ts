@@ -77,17 +77,6 @@ test("Given the port free, when the mod starts the server, then it prints ready 
   expect(await probed.text()).toBe(new Bun.CryptoHasher("sha256").update(KEY).digest("hex"));
 });
 
-test("Given a key that isn't one, when the mod starts the server, then it ends with 2, naming the key", async () => {
-  const server = spawnServer({ ...settings(), UTSUSHI_KEY: "key" });
-
-  expect(await ended(server)).toEqual({
-    exitCode: 2,
-    stdout: "",
-    stderr:
-      'utsushi: UTSUSHI_KEY must be 22 characters of URL-safe Base64 without padding, not "key"\n',
-  });
-});
-
 test("Given the server of another session on the port, when the mod starts the server, then it ends with 2, naming that another session's server holds the port", async () => {
   const first = spawnServer(settings());
   await firstLine(first);
@@ -147,14 +136,4 @@ test("Given a socket path in a folder that isn't there, when the mod starts the 
 
   expect(exitCode).toBe(1);
   expect(stderr).toContain(`ENOENT: no such file or directory, listen '${socket}'`);
-});
-
-test("Given a port that isn't one, when the mod starts the server, then it ends with 2, naming the port", async () => {
-  const server = spawnServer({ ...settings(), UTSUSHI_PORT: "70000" });
-
-  expect(await ended(server)).toEqual({
-    exitCode: 2,
-    stdout: "",
-    stderr: 'utsushi: UTSUSHI_PORT must be a port from 1 to 65535, not "70000"\n',
-  });
 });

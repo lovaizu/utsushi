@@ -552,7 +552,7 @@ test("Given a capture of a hero frame at the desktop width, in the form that the
   const white = { r: 1, g: 1, b: 1, a: 1 };
   const black = { r: 0, g: 0, b: 0, a: 1 };
 
-  expect(readOf(capturedOf({ capture }, ["1:1"]) as Captured)).toEqual({
+  expect(readOf(capturedOf({ capture }) as Captured)).toEqual({
     read: {
       form: 1,
       file: "Landing page",

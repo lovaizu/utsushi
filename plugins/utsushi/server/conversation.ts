@@ -31,28 +31,21 @@ export class Conversation {
   }
 
   /**
-   * Keeps what Claude Code said at once under its message, and tells it to each plugin UI as the
-   * event `interim`. Gives false, keeping and telling nothing, where no message of this run has its
-   * id.
+   * Keeps what Claude Code said at once under its message, which the mod took from this run, and
+   * tells it to each plugin UI as the event `interim`.
    */
-  interim(interim: Interim): boolean {
-    const entry = this.#entries.find((each) => each.id === interim.id);
-    if (entry === undefined) return false;
-    entry.interim = interim.interim;
+  interim(interim: Interim): void {
+    this.#entries.find((each) => each.id === interim.id)!.interim = interim.interim;
     this.#tell("interim", interim);
-    return true;
   }
 
   /**
-   * Keeps the reply under its message, and tells it to each plugin UI as the event `reply`. Gives
-   * false, keeping and telling nothing, where no message of this run has the reply's id.
+   * Keeps the reply under its message, which the mod took from this run, and tells it to each
+   * plugin UI as the event `reply`.
    */
-  reply(reply: Reply): boolean {
-    const entry = this.#entries.find((each) => each.id === reply.id);
-    if (entry === undefined) return false;
-    entry.reply = reply.reply;
+  reply(reply: Reply): void {
+    this.#entries.find((each) => each.id === reply.id)!.reply = reply.reply;
     this.#tell("reply", reply);
-    return true;
   }
 
   /**

@@ -16,7 +16,6 @@ import {
   type ReadAsk,
 } from "../protocol";
 import { Conversation } from "./conversation";
-import { WrongCapture } from "./design/capture";
 import { refusalOf } from "./guard";
 import { keysOf } from "./keys";
 import { Plugins, Unanswered } from "./plugins";
@@ -71,19 +70,6 @@ async function file(pathname: string): Promise<Response> {
   return new Response(found);
 }
 
-// The name of the file that the plugin UI's connection names, or undefined where it names none, or
-// one that doesn't decode.
-function fileOf(request: Request): string | undefined {
-  try {
-    const file = request.headers.get(FILE_HEADER);
-    return file === null ? undefined : decodeURIComponent(file);
-  } catch (error) {
-    /* istanbul ignore if -- decodeURIComponent() throws URIError alone */
-    if (!(error instanceof URIError)) throw error;
-    return undefined;
-  }
-}
-
 // The stream of events of the plugin UI that `request` connects, with the keys of the keybindings
 // file at `keybindings`, or 400 where it names no file.
 function follow(
@@ -92,15 +78,15 @@ function follow(
   conversation: Conversation,
   plugins: Plugins,
 ): Response {
-  const file = fileOf(request);
-  if (file === undefined) {
+  const file = request.headers.get(FILE_HEADER);
+  if (file === null) {
     return new Response(
       `utsushi: the plugin must name the file it's open in, in the header ${FILE_HEADER}, as encodeURIComponent() writes it`,
       { status: 400 },
     );
   }
   const events = conversation.stream(request.signal, keysOf(keybindings));
-  return new Response(plugins.follow(file, request.signal, events), {
+  return new Response(plugins.follow(decodeURIComponent(file), request.signal, events), {
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
   });
 }
@@ -149,32 +135,18 @@ function servePlugin(
   return server.port as number;
 }
 
-// The status of each refusal of a read, by the error that refused it: the file can't give it, the
-// plugin can't be asked, the plugin answers in another form, or the work folder can't keep it.
-const REFUSALS: Array<[new (message: string) => Error, number]> = [
-  [Unreadable, 422],
-  [Unanswered, 503],
-  [WrongCapture, 502],
-  [Unkept, 500],
-];
+// The errors that refuse a read: the file can't give it, the plugin can't be asked, or the work
+// folder can't keep it.
+const REFUSALS = [Unreadable, Unanswered, Unkept];
 
 async function read(settings: Settings, plugins: Plugins, ask: ReadAsk): Promise<Response> {
   try {
     return Response.json(await readLayers(plugins, settings.project, ask));
   } catch (error) {
-    const status = REFUSALS.find(([refusal]) => error instanceof refusal)?.[1];
     /* istanbul ignore if -- readLayers() refuses with REFUSALS's errors alone; any other is a fault of the code */
-    if (status === undefined) throw error;
-    return new Response(`utsushi: ${(error as Error).message}`, { status });
+    if (!REFUSALS.some((refusal) => error instanceof refusal)) throw error;
+    return new Response(`utsushi: ${(error as Error).message}`, { status: 422 });
   }
-}
-
-// 204 where the conversation kept what the mod posted of the message `id`, or 404 where no message
-// of this run has the id.
-function keptOf(isKept: boolean, id: string): Response {
-  return isKept
-    ? new Response(null, { status: 204 })
-    : new Response(`utsushi: no message of this run has the id ${id}`, { status: 404 });
 }
 
 function serveMod(settings: Settings, conversation: Conversation, plugins: Plugins): void {
@@ -190,14 +162,16 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
         return Response.json(conversation.take());
       }
       if (pathname === "/interims" && request.method === "POST") {
-        return answerMessage(request, interimOf, (interim) =>
-          keptOf(conversation.interim(interim), interim.id),
-        );
+        return answerMessage(request, interimOf, (interim) => {
+          conversation.interim(interim);
+          return new Response(null, { status: 204 });
+        });
       }
       if (pathname === "/replies" && request.method === "POST") {
-        return answerMessage(request, replyOf, (reply) =>
-          keptOf(conversation.reply(reply), reply.id),
-        );
+        return answerMessage(request, replyOf, (reply) => {
+          conversation.reply(reply);
+          return new Response(null, { status: 204 });
+        });
       }
       return noSuchRequest();
     },
@@ -223,13 +197,10 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and holds none after; takes,
  * at POST /interims, what Claude Code said at once of a message, and at POST /replies, a reply,
- * each of the protocol's form, giving 204, 404 where no message of this run has its id, or 400
- * naming what it takes; and, at POST /reads, reads the layers of a read of the
- * protocol's form as read.ts's readLayers() does, giving `{ "path": <read.json's path>, "read":
- * <the design read> }` as JSON; 422 where the file no longer holds any one of the layers asked,
- * naming each that it no longer holds, or where no layer is selected, 503 where no plugin can be
- * asked, 502 where the plugin's answer takes another form, and 500 where the work folder can't keep
- * the read, each naming why and what to do; or 400 naming what a read takes. Any other request gets
+ * each of the protocol's form, giving 204, or 400 naming what it takes; and, at POST /reads, reads
+ * the layers of a read of the protocol's form as read.ts's readLayers() does, giving `{ "path":
+ * <read.json's path>, "read": <the design read> }` as JSON; 422 where readLayers() refuses, naming
+ * why and what to do; or 400 naming what a read takes. Any other request gets
  * 404.
  *
  * Throws Bun's error, whose code is EADDRINUSE, where another program holds `port`, before it

@@ -132,47 +132,9 @@
 
   // figma/src/main/asks.ts
   var KEY_STORAGE = "key";
-  var SIZE_STORAGE = "size";
   var WINDOW = { width: 420, height: 640 };
-  var LEAST = { width: 300, height: 400 };
-  var MOST = { width: 1200, height: 1600 };
-  function sizeOf(width, height) {
-    const within = (value, least, most) => Math.min(most, Math.max(least, Math.round(value)));
-    return {
-      width: within(width, LEAST.width, MOST.width),
-      height: within(height, LEAST.height, MOST.height)
-    };
-  }
-  async function windowOf(figma2) {
-    const kept = await figma2.clientStorage.getAsync(SIZE_STORAGE);
-    const { width, height } = kept ?? {};
-    return isLength(width) && isLength(height) ? sizeOf(width, height) : WINDOW;
-  }
-  function isLength(value) {
-    return typeof value === "number" && Number.isFinite(value);
-  }
-  function isIds(value) {
-    return Array.isArray(value) && value.every((each) => typeof each === "string");
-  }
   function askOf(message, origin) {
-    if (origin !== ADDRESS || typeof message !== "object" || message === null)
-      return;
-    const { id, ask, key, layers, pictures, width, height } = message;
-    if (typeof id !== "number")
-      return;
-    if (ask === "hello" || ask === "selection")
-      return { id, ask };
-    if (ask === "keep-key" && typeof key === "string")
-      return { id, ask, key };
-    if (ask === "resize" && isLength(width) && isLength(height))
-      return { id, ask, width, height };
-    if (ask === "select" && isIds(layers))
-      return { id, ask, layers };
-    if (ask === "capture" && isIds(layers))
-      return { id, ask, layers };
-    if (ask === "images" && isIds(layers) && isIds(pictures))
-      return { id, ask, layers, pictures };
-    return;
+    return origin === ADDRESS ? message : undefined;
   }
   function madeOf(figma2, ask) {
     return ask.ask === "capture" ? captureOf(figma2, ask.layers) : drawnOf(figma2, ask.layers, ask.pictures);
@@ -202,9 +164,7 @@
       return { id: ask.id, answer: {} };
     }
     if (ask.ask === "resize") {
-      const { width, height } = sizeOf(ask.width, ask.height);
-      figma2.ui.resize(width, height);
-      await figma2.clientStorage.setAsync(SIZE_STORAGE, { width, height });
+      figma2.ui.resize(ask.width, ask.height);
       return { id: ask.id, answer: {} };
     }
     await figma2.clientStorage.setAsync(KEY_STORAGE, ask.key);
@@ -212,7 +172,7 @@
   }
 
   // figma/src/main/index.ts
-  windowOf(figma).then((size) => figma.showUI(__html__, { ...size, title: "Utsushi" }));
+  figma.showUI(__html__, { ...WINDOW, title: "Utsushi" });
   figma.ui.onmessage = async (message, { origin }) => {
     const ask = askOf(message, origin);
     if (ask === undefined)

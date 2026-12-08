@@ -331,34 +331,6 @@ test("Given a plugin UI that follows the stream, when the mod posts Claude Code'
   );
 });
 
-test("Given the server, when the mod posts a first word on no message of the run, then it answers 404, naming the id", async () => {
-  const served = started();
-
-  const response = await served.tell("/interims", {
-    method: "POST",
-    body: JSON.stringify({ id: "no-such-id", interim: "On it" }),
-  });
-
-  expect({ status: response.status, text: await response.text() }).toEqual({
-    status: 404,
-    text: "utsushi: no message of this run has the id no-such-id",
-  });
-});
-
-test("Given the server, when the mod posts a reply to no message of the run, then it answers 404, naming the id", async () => {
-  const served = started();
-
-  const response = await served.tell("/replies", {
-    method: "POST",
-    body: JSON.stringify({ id: "no-such-id", reply: "Yes" }),
-  });
-
-  expect({ status: response.status, text: await response.text() }).toEqual({
-    status: 404,
-    text: "utsushi: no message of this run has the id no-such-id",
-  });
-});
-
 test("Given the server, when the mod posts what isn't a reply, then it answers 400, naming what a reply takes", async () => {
   const served = started();
 
@@ -459,19 +431,6 @@ test("Given a plugin UI that connects without naming its file, when the server t
   });
 });
 
-test("Given a plugin UI that names its file in a form that doesn't decode, when the server takes the connection, then it answers 400, naming the header", async () => {
-  const served = started();
-
-  const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "4", "X-Utsushi-File": "%E0%A4%A" },
-  });
-
-  expect({ status: response.status, text: await response.text() }).toEqual({
-    status: 400,
-    text: "utsushi: the plugin must name the file it's open in, in the header X-Utsushi-File, as encodeURIComponent() writes it",
-  });
-});
-
 test("Given a plugin open in the file, when the mod asks a read of a frame and the plugin answers its capture, then the server takes the answer with 204, and gives the mod the read and the path of read.json", async () => {
   const project = newFolder();
   const served = started(join(newFolder(), "abc.sock"), project);
@@ -499,47 +458,6 @@ test("Given a frame that the file no longer holds, when the mod asks a read of i
   expect({ status: response.status, text: await response.text() }).toEqual({
     status: 422,
     text: 'utsushi: the Figma file "Landing page" holds no layer of the ids 1:1 any longer; ask the designer to select the layers again',
-  });
-});
-
-test("Given a plugin that answers in another form, when the mod asks a read, then the server answers 502, naming what a capture holds", async () => {
-  const served = started();
-  const reader = await follow(served);
-
-  const reading = askRead(served);
-  await answerNext(served, reader, { capture: "frame" });
-  const response = await reading;
-
-  expect({ status: response.status, text: await response.text() }).toEqual({
-    status: 502,
-    text: "utsushi: the plugin's capture must hold an object",
-  });
-});
-
-test("Given a project whose work folder can't be made, when the mod asks a read, then the server answers 500, naming the work folder", async () => {
-  const project = newFolder();
-  writeFileSync(join(project, ".utsushi"), "");
-  const served = started(join(newFolder(), "abc.sock"), project);
-  const reader = await follow(served);
-
-  const reading = askRead(served);
-  await answerNext(served, reader, { capture: CAPTURE });
-  const response = await reading;
-
-  expect(response.status).toBe(500);
-  expect(await response.text()).toStartWith(
-    `utsushi: can't keep the read in ${join(project, ".utsushi")}, as `,
-  );
-});
-
-test("Given no plugin open in the file, when the mod asks a read, then the server answers 503, asking the designer to open the plugin there", async () => {
-  const served = started();
-
-  const response = await askRead(served);
-
-  expect({ status: response.status, text: await response.text() }).toEqual({
-    status: 503,
-    text: 'utsushi: no Utsushi plugin is open in the Figma file "Landing page"; ask the designer to open the plugin in that file',
   });
 });
 

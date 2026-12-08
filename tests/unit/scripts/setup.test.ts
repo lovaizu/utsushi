@@ -68,17 +68,7 @@ function filesOf(folder: string): Record<string, string> {
 const MARKED = "This folder holds the Utsushi plugin, which /utsushi:up puts here.\n";
 
 describe.skipIf(process.platform === "win32")("the plugin setup", () => {
-  test("Given the working folder inside the second of two shared folders, when /utsushi:up asks the folder to propose, then it gives utsushi in that shared folder", () => {
-    const [first, second] = [newFolder(), newFolder()];
-    const project = join(second, "project");
-    mkdirSync(project);
-
-    const done = ran(mountinfo(mount(first, first), mount(second, second)), project, "propose");
-
-    expect(done).toEqual({ exitCode: 0, stdout: `${second}/utsushi\n`, stderr: "" });
-  });
-
-  test("Given the working folder outside every shared folder, when /utsushi:up asks the folder to propose, then it gives utsushi in the first shared folder", () => {
+  test("Given two shared folders, when /utsushi:up asks the folder to propose, then it gives utsushi in the first", () => {
     const [first, second] = [newFolder(), newFolder()];
 
     const done = ran(mountinfo(mount(first, first), mount(second, second)), newFolder(), "propose");
@@ -223,20 +213,6 @@ describe.skipIf(process.platform === "win32")("the plugin setup", () => {
       exitCode: 2,
       stdout: "",
       stderr: `utsushi: the plugin's folder must be an absolute path without . or .. in it, not "${named}"\n`,
-    });
-  });
-
-  test("Given a file in a shared folder, when the designer names it, then the setup refuses with 2, naming it", () => {
-    const shared = newFolder();
-    const file = join(shared, "notes");
-    writeFileSync(file, "notes");
-
-    const done = ran(mountinfo(mount(shared, shared)), shared, "put", file);
-
-    expect(done).toEqual({
-      exitCode: 2,
-      stdout: "",
-      stderr: `utsushi: ${file} is a file, not a folder; name a folder for the plugin\n`,
     });
   });
 
