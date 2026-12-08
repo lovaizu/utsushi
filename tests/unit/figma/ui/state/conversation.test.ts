@@ -170,6 +170,54 @@ test("Given a message that shows, when the mod posts its reply, then the message
   ]);
 });
 
+test("Given a message that shows, when the mod posts Claude Code's first word on it, then the message shows with it", async () => {
+  const server = startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+  await send("Hello");
+  await settle();
+  const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+
+  await server.tell("/interims", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, interim: "On it" }),
+  });
+  await settle();
+  flush();
+
+  expect(entries()).toEqual([
+    {
+      id: message!.id,
+      text: "Hello",
+      file: "Landing page",
+      layers: [{ id: "1:23", name: "Hero" }],
+      interim: "On it",
+    },
+  ]);
+});
+
+test("Given two messages that show, when the mod posts Claude Code's first word on the second, then the second shows with it and the first shows none", async () => {
+  const server = startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+  await send("First");
+  await send("Second");
+  await settle();
+  const [first, second] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+
+  await server.tell("/interims", {
+    method: "POST",
+    body: JSON.stringify({ id: second!.id, interim: "On it" }),
+  });
+  await settle();
+  flush();
+
+  expect(entries().map((entry) => [entry.id, entry.interim])).toEqual([
+    [first!.id, undefined],
+    [second!.id, "On it"],
+  ]);
+});
+
 test("Given two messages that show, when the mod posts the reply of the second, then the second shows with it and the first still waits", async () => {
   const server = startServer();
   openIn({ ...FILE, key: KEY });

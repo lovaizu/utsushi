@@ -15,21 +15,26 @@ function Layers(props: { entry: Entry }) {
   );
 }
 
-// Claude Code's reply in its bubble, or three moving dots while it works, which a screen reader
-// reads as words.
+// Claude Code's reply in its bubble; or, while it works, what it said at once of the message, where
+// it has, and three moving dots, which a screen reader reads as words.
 function Reply(props: { entry: Entry }) {
   return (
     <Show
       when={props.entry.reply}
       fallback={
-        <p class="reply pending">
-          <span class="dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span class="unseen">Claude Code is working on it…</span>
-        </p>
+        <>
+          <Show when={props.entry.interim}>
+            {(interim) => <p class="reply interim">{interim()}</p>}
+          </Show>
+          <p class="reply pending">
+            <span class="dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span class="unseen">Claude Code is working on it…</span>
+          </p>
+        </>
       }
     >
       {(reply) => <p class="reply">{reply()}</p>}

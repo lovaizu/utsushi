@@ -54,8 +54,17 @@ export type Message = Draft & { id: string };
 /** The reply that ended the turn of the message `id`. */
 export type Reply = { id: string; reply: string };
 
-/** A message of the conversation, with its reply once the turn has ended. */
-export type Entry = Message & { reply?: string };
+/**
+ * What Claude Code says at once of the message `id`, before its turn ends: what it does for the
+ * message, and, where it's busy with another turn, that it gets to the message once that's done.
+ */
+export type Interim = { id: string; interim: string };
+
+/**
+ * A message of the conversation, with what Claude Code said at once of it, and its reply once the
+ * turn has ended.
+ */
+export type Entry = Message & { interim?: string; reply?: string };
 
 /**
  * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
@@ -83,12 +92,14 @@ export type Keys = { submit: string[]; newline: string[] };
 /**
  * What the server sends the plugin UI on its stream of events, by the event's name: as the
  * connection opens, the messages of this run so far, and the keys of the designer's Claude Code, or
- * why they can't be read; each message that the server takes; each reply; and each ask of the
+ * why they can't be read; each message that the server takes; what Claude Code says at once of each;
+ * each reply; and each ask of the
  * server to the plugin open in the plugin UI's file.
  */
 export type ServerEvents = {
   ready: { entries: Entry[]; keys: Keys | { unread: string } };
   message: Message;
+  interim: Interim;
   reply: Reply;
   ask: ServerAsk;
 };
@@ -281,6 +292,20 @@ export function readAskOf(text: string): ReadAsk {
     throw new WrongMessage('a read\'s "layers" must be a list of the ids of layers');
   }
   return { file, layers };
+}
+
+/**
+ * Gives what Claude Code said at once of the mod's JSON, `{ "id": <a message's id>, "interim":
+ * <text> }`. Throws WrongMessage, naming what it takes, where a field is missing or of another type.
+ */
+export function interimOf(text: string): Interim {
+  const { id, interim } = objectOf(text, "a first word");
+  if (typeof id !== "string")
+    throw new WrongMessage("a first word's \"id\" must be a message's id");
+  if (typeof interim !== "string") {
+    throw new WrongMessage('a first word\'s "interim" must be its text');
+  }
+  return { id, interim };
 }
 
 /**

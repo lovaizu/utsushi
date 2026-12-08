@@ -81,6 +81,9 @@ function hear(event: ServerEvent): void {
   } else if (event.event === "message") {
     const message = event.data;
     setEntries((all) => [...all, message]);
+  } else if (event.event === "interim") {
+    const { id, interim } = event.data;
+    setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, interim } : entry)));
   } else if (event.event === "reply") {
     const { id, reply } = event.data;
     setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, reply } : entry)));

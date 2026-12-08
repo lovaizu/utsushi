@@ -7,6 +7,7 @@ import {
   answerOf,
   draftOf,
   readAskOf,
+  interimOf,
   replyOf,
   WrongMessage,
 } from "../../../plugins/utsushi/protocol";
@@ -90,6 +91,25 @@ test("Given a draft with a layer without its name, when the server reads it, the
     new WrongMessage(
       'a message\'s "layers" must be a list of the layers selected, each with its "id" and "name"',
     ),
+  );
+});
+
+test("Given a first word of Claude Code on a message, when the server reads it, then it gives the id and the words", () => {
+  expect(interimOf(JSON.stringify({ id: "m1", interim: "On it" }))).toEqual({
+    id: "m1",
+    interim: "On it",
+  });
+});
+
+test("Given a first word without an id, when the server reads it, then it refuses, naming the id", () => {
+  expect(() => interimOf(JSON.stringify({ interim: "On it" }))).toThrow(
+    new WrongMessage("a first word's \"id\" must be a message's id"),
+  );
+});
+
+test("Given a first word whose text isn't a string, when the server reads it, then it refuses, naming the words", () => {
+  expect(() => interimOf(JSON.stringify({ id: "m1", interim: 5 }))).toThrow(
+    new WrongMessage('a first word\'s "interim" must be its text'),
   );
 });
 

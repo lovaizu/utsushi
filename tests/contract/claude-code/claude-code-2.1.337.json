@@ -1,6 +1,6 @@
 {
  "claudeCode": "2.1.337",
- "how": "Recorded from real Claude Code 2.1.337 sessions of claude -p with stream-json input that ran Utsushi's mod from a copy of plugins/utsushi whose hooks/register.ts logged, by $.process.run of tee, each event that reached its hooks and each call of $ that it made, with what came back; then curated: each call's value as the caller of $ gets it, the paths of the machine put as /work and /home/user, and Claude Code's process id put as 1000. The main session ran /utsushi:up, took two messages that curl posted to the server as the plugin UI does, the second interrupted by stream-json's control request interrupt, and a third message that Claude Code dropped after the interrupt; the http.fetch to a socket that isn't there was made once as the session started, and the process.run of a command that isn't installed once as another session started. Three more sessions ran /utsushi:up alone: one with a key file that held no key, one while a server of another program held port 7468, and one while the Utsushi server of another session held it. The call ui.toast gives nothing, as the engine's types say; a process.spawn's chunks are what the mod read, and the value that the stream ended with went unrecorded, as the mod reads none. Another session ran /utsushi:up, then had Claude Code call the tool read four times, while two fake plugin UIs, each a Bun script, followed the server in the Figma files \"Landing page\" and \"Large file\" and answered each ask, the first with tests/fixtures/capture.json and the second with a frame of 600 texts: for the layers selected in the first, for a layer of the second, whose read is too large for one tool result, for a layer of a file where no plugin was open, and for a layer of the first after the socket was removed; the copy of hooks/register.ts logged the tool's registration, each tool.run of read, and each http.fetch of a read. Three more sessions ran /utsushi:up alone with the copy logging each env.get of SANDBOX_NAME and each http.fetch of the server's probe through the host's port: one inside a Docker Sandbox (sbx), whose name was put as my-sandbox, where no port was published to the host, so that the sandbox's proxy answered 502; one outside sbx, with SANDBOX_NAME unset; and one with SANDBOX_NAME set to a value that names no sandbox. As no port could be published from inside the sandbox, the probe's answer of a published port was recorded from the same server at 127.0.0.1 inside the sandbox, with its digest put as that of the key of the record of scripts/prepare.ts.",
+ "how": "Recorded from real Claude Code 2.1.337 sessions of claude -p with stream-json input that ran Utsushi's mod from a copy of plugins/utsushi whose hooks/register.ts logged, by $.process.run of tee, each event that reached its hooks and each call of $ that it made, with what came back; then curated: each call's value as the caller of $ gets it, the paths of the machine put as /work and /home/user, and Claude Code's process id put as 1000. The main session ran /utsushi:up, took two messages that curl posted to the server as the plugin UI does, the second interrupted by stream-json's control request interrupt, and a third message that Claude Code dropped after the interrupt; the http.fetch to a socket that isn't there was made once as the session started, and the process.run of a command that isn't installed once as another session started. Three more sessions ran /utsushi:up alone: one with a key file that held no key, one while a server of another program held port 7468, and one while the Utsushi server of another session held it. The call ui.toast gives nothing, as the engine's types say; a process.spawn's chunks are what the mod read, and the value that the stream ended with went unrecorded, as the mod reads none. Another session ran /utsushi:up, then had Claude Code call the tool read four times, while two fake plugin UIs, each a Bun script, followed the server in the Figma files \"Landing page\" and \"Large file\" and answered each ask, the first with tests/fixtures/capture.json and the second with a frame of 600 texts: for the layers selected in the first, for a layer of the second, whose read is too large for one tool result, for a layer of a file where no plugin was open, and for a layer of the first after the socket was removed; the copy of hooks/register.ts logged the tool's registration, each tool.run of read, and each http.fetch of a read. Three more sessions ran /utsushi:up alone with the copy logging each env.get of SANDBOX_NAME and each http.fetch of the server's probe through the host's port: one inside a Docker Sandbox (sbx), whose name was put as my-sandbox, where no port was published to the host, so that the sandbox's proxy answered 502; one outside sbx, with SANDBOX_NAME unset; and one with SANDBOX_NAME set to a value that names no sandbox. As no port could be published from inside the sandbox, the probe's answer of a published port was recorded from the same server at 127.0.0.1 inside the sandbox, with its digest put as that of the key of the record of scripts/prepare.ts. The three records of model.fork come from the record of spot's mod in the repository ccpm, dev/spot/tests/unit/hooks/recorded/claude-code-2.1.334.json, made from a real Claude Code 2.1.334 session, as Utsushi's mod forks the session as spot's does: one answered, one with nothing to fork, and one refused, whose mod's name was put as utsushi.",
  "calls": {
   "tool.register": {
    "result": {
@@ -228,6 +228,31 @@
      "date": "Mon, 07 Dec 2026 09:52:06 GMT"
     },
     "text": "3fe01ac552de3b8c3c0950364eb0d8a76b1846bcf1ac044b443a76a71bfb4c02"
+   }
+  },
+  "model.fork, answered": {
+   "result": {
+    "isAnswered": true,
+    "text": "いま calc.py の `add` を足し算に直して docstring を付ける作業中です。README.md 3行目のコメントには、これが終わってから対応します。",
+    "usage": {
+     "input_tokens": 314,
+     "output_tokens": 54,
+     "cache_read_input_tokens": 48987,
+     "cache_creation_input_tokens": 0
+    },
+    "effort": "medium"
+   }
+  },
+  "model.fork, nothing to fork": {
+   "result": {
+    "isAnswered": false,
+    "reason": "nothing-to-fork"
+   }
+  },
+  "model.fork, refused": {
+   "error": {
+    "name": "HooksError",
+    "message": "utsushi: model.fork: takes { prompt, effort? } (a non-empty prompt) (host check)"
    }
   }
  },

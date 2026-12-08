@@ -3812,6 +3812,9 @@ function hear(event) {
   } else if (event.event === "message") {
     const message = event.data;
     setEntries((all) => [...all, message]);
+  } else if (event.event === "interim") {
+    const { id, interim } = event.data;
+    setEntries((all) => all.map((entry) => entry.id === id ? { ...entry, interim } : entry));
   } else if (event.event === "reply") {
     const { id, reply } = event.data;
     setEntries((all) => all.map((entry) => entry.id === id ? { ...entry, reply } : entry));
@@ -3851,18 +3854,19 @@ async function send(text) {
 // figma/src/ui/App.tsx
 var _tmpl$ = /* @__PURE__ */ template(`<p class=layers>`);
 var _tmpl$2 = /* @__PURE__ */ template(`<p class="reply pending"><span class=dots aria-hidden=true><i></i><i></i><i></i></span><span class=unseen>Claude Code is working on it…`);
-var _tmpl$3 = /* @__PURE__ */ template(`<p class=reply>`);
-var _tmpl$4 = /* @__PURE__ */ template(`<li><div class=mine><p class=message></p></div><div class=theirs><span class=name>Claude Code`);
-var _tmpl$5 = /* @__PURE__ */ template(`<kbd>`);
-var _tmpl$6 = /* @__PURE__ */ template(`<p class=keys>`);
-var _tmpl$7 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
-var _tmpl$8 = /* @__PURE__ */ template(`<button type=submit>`);
-var _tmpl$9 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code">`);
-var _tmpl$10 = /* @__PURE__ */ template(`<button type=button>`);
-var _tmpl$11 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>Cancel`);
-var _tmpl$12 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
-var _tmpl$13 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
-var _tmpl$14 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$3 = /* @__PURE__ */ template(`<p class="reply interim">`);
+var _tmpl$4 = /* @__PURE__ */ template(`<p class=reply>`);
+var _tmpl$5 = /* @__PURE__ */ template(`<li><div class=mine><p class=message></p></div><div class=theirs><span class=name>Claude Code`);
+var _tmpl$6 = /* @__PURE__ */ template(`<kbd>`);
+var _tmpl$7 = /* @__PURE__ */ template(`<p class=keys>`);
+var _tmpl$8 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
+var _tmpl$9 = /* @__PURE__ */ template(`<button type=submit>`);
+var _tmpl$10 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code">`);
+var _tmpl$11 = /* @__PURE__ */ template(`<button type=button>`);
+var _tmpl$12 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>Cancel`);
+var _tmpl$13 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
+var _tmpl$14 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
+var _tmpl$15 = /* @__PURE__ */ template(`<p role=status>`);
 function Layers(props) {
   return memo(() => {
     return memo(() => {
@@ -3882,33 +3886,42 @@ function Reply(props) {
       return props.entry.reply;
     },
     get fallback() {
-      return _tmpl$2();
+      return [createComponent(Show, {
+        get when() {
+          return props.entry.interim;
+        },
+        children: (interim) => (() => {
+          var _el$3 = _tmpl$3();
+          insert(_el$3, interim);
+          return _el$3;
+        })()
+      }), _tmpl$2()];
     },
     children: (reply) => (() => {
-      var _el$3 = _tmpl$3();
-      insert(_el$3, reply);
-      return _el$3;
+      var _el$4 = _tmpl$4();
+      insert(_el$4, reply);
+      return _el$4;
     })()
   });
 }
 function Exchange(props) {
-  var _el$4 = _tmpl$4();
-  var _el$5 = _el$4.firstChild;
+  var _el$5 = _tmpl$5();
   var _el$6 = _el$5.firstChild;
-  var _el$7 = _el$5.nextSibling;
+  var _el$7 = _el$6.firstChild;
+  var _el$8 = _el$6.nextSibling;
   ref(() => {
     return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
-  }, _el$4);
-  insert(_el$6, () => {
+  }, _el$5);
+  insert(_el$7, () => {
     return props.entry.text;
   });
-  insert(_el$5, createComponent(Layers, { get entry() {
+  insert(_el$6, createComponent(Layers, { get entry() {
     return props.entry;
   } }), null);
-  insert(_el$7, createComponent(Reply, { get entry() {
+  insert(_el$8, createComponent(Reply, { get entry() {
     return props.entry;
   } }), null);
-  return _el$4;
+  return _el$5;
 }
 function breakLine(field) {
   field.setRangeText(`
@@ -3928,9 +3941,9 @@ function KeyList(props) {
         return index() > 0;
       })() ? " or " : undefined;
     }), (() => {
-      var _el$9 = _tmpl$5();
-      insert(_el$9, key);
-      return _el$9;
+      var _el$10 = _tmpl$6();
+      insert(_el$10, key);
+      return _el$10;
     })()]
   });
 }
@@ -3955,8 +3968,8 @@ function KeysHint() {
           return phrases().length > 0;
         },
         get children() {
-          var _el$10 = _tmpl$6();
-          insert(_el$10, createComponent(For, {
+          var _el$11 = _tmpl$7();
+          insert(_el$11, createComponent(For, {
             get each() {
               return phrases();
             },
@@ -3975,16 +3988,16 @@ function KeysHint() {
               })
             ]
           }));
-          return _el$10;
+          return _el$11;
         }
       });
     },
     children: (unread) => (() => {
-      var _el$11 = _tmpl$6();
-      insert(_el$11, () => {
+      var _el$12 = _tmpl$7();
+      insert(_el$12, () => {
         return `Claude Code's keys can't be read, so the button sends: ${unread()}`;
       });
-      return _el$11;
+      return _el$12;
     })()
   });
 }
@@ -4013,35 +4026,35 @@ function Form(props) {
     else
       breakLine(event.currentTarget);
   };
-  var _el$12 = _tmpl$7();
-  var _el$13 = _el$12.firstChild;
-  var _el$14 = _el$13.nextSibling;
+  var _el$13 = _tmpl$8();
+  var _el$14 = _el$13.firstChild;
   var _el$15 = _el$14.nextSibling;
-  _el$12.addEventListener("submit", submit);
-  _el$13._$$keydown = press;
-  _el$13._$$input = (event) => setWords(event.currentTarget.value);
-  insert(_el$12, (() => {
+  var _el$16 = _el$15.nextSibling;
+  _el$13.addEventListener("submit", submit);
+  _el$14._$$keydown = press;
+  _el$14._$$input = (event) => setWords(event.currentTarget.value);
+  insert(_el$13, (() => {
     var _c$ = memo(() => {
       return !!(!props.byKeys || keysShown().send.length === 0);
     });
     return () => {
       return _c$() ? (() => {
-        var _el$16 = _tmpl$8();
-        insert(_el$16, () => {
+        var _el$17 = _tmpl$9();
+        insert(_el$17, () => {
           return props.button;
         });
-        return _el$16;
+        return _el$17;
       })() : undefined;
     };
-  })(), _el$14);
-  insert(_el$12, (() => {
+  })(), _el$15);
+  insert(_el$13, (() => {
     var _c$2 = memo(() => {
       return !!props.byKeys;
     });
     return () => {
       return _c$2() ? createComponent(KeysHint, {}) : undefined;
     };
-  })(), _el$15);
+  })(), _el$16);
   effect2(() => {
     return {
       e: props.label,
@@ -4050,11 +4063,11 @@ function Form(props) {
       o: heldRead2()
     };
   }, ({ e, t, a, o }, _p$) => {
-    e !== _p$?.e && setAttribute(_el$13, "aria-label", e);
-    t !== _p$?.t && setAttribute(_el$13, "placeholder", t);
-    (a !== _p$?.a || !o) && (_el$13.value = a ?? "");
+    e !== _p$?.e && setAttribute(_el$14, "aria-label", e);
+    t !== _p$?.t && setAttribute(_el$14, "placeholder", t);
+    (a !== _p$?.a || !o) && (_el$14.value = a ?? "");
   });
-  return _el$12;
+  return _el$13;
 }
 var ACTIONS = [
   {
@@ -4088,51 +4101,51 @@ async function pick(action, frame) {
   await act(action);
 }
 function Actions() {
-  var _el$17 = _tmpl$9();
-  insert(_el$17, createComponent(For, {
+  var _el$18 = _tmpl$10();
+  insert(_el$18, createComponent(For, {
     each: ACTIONS,
     children: (action) => (() => {
-      var _el$18 = _tmpl$10();
-      _el$18._$$click = () => void act(action);
-      insert(_el$18, () => {
+      var _el$19 = _tmpl$11();
+      _el$19._$$click = () => void act(action);
+      insert(_el$19, () => {
         return action.label;
       });
-      return _el$18;
+      return _el$19;
     })()
   }));
-  return _el$17;
+  return _el$18;
 }
 function Asking() {
   return memo(() => {
     return memo(() => {
       return !!asking();
     })() ? (() => {
-      var _el$19 = _tmpl$11();
-      var _el$20 = _el$19.firstChild;
-      var _el$21 = _el$20.nextSibling;
+      var _el$20 = _tmpl$12();
+      var _el$21 = _el$20.firstChild;
       var _el$22 = _el$21.nextSibling;
-      var _el$23 = _el$22.firstChild;
+      var _el$23 = _el$22.nextSibling;
+      var _el$24 = _el$23.firstChild;
       ref(() => {
         return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
-      }, _el$19);
-      insert(_el$21, () => {
+      }, _el$20);
+      insert(_el$22, () => {
         return `Which layers to ${asking().action.label.toLowerCase()}? Pick one, or select them in Figma.`;
       });
-      insert(_el$22, createComponent(For, {
+      insert(_el$23, createComponent(For, {
         get each() {
           return asking().frames;
         },
         children: (frame) => (() => {
-          var _el$24 = _tmpl$10();
-          _el$24._$$click = () => void pick(asking().action, frame);
-          insert(_el$24, () => {
+          var _el$25 = _tmpl$11();
+          _el$25._$$click = () => void pick(asking().action, frame);
+          insert(_el$25, () => {
             return frame.name;
           });
-          return _el$24;
+          return _el$25;
         })()
-      }), _el$23);
-      _el$23._$$click = () => setAsking(undefined);
-      return _el$19;
+      }), _el$24);
+      _el$24._$$click = () => setAsking(undefined);
+      return _el$20;
     })() : undefined;
   });
 }
@@ -4157,29 +4170,29 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$25 = _tmpl$12();
-  _el$25._$$pointerdown = start;
-  return _el$25;
+  var _el$26 = _tmpl$13();
+  _el$26._$$pointerdown = start;
+  return _el$26;
 }
 function App() {
-  var _el$26 = _tmpl$13();
-  var _el$27 = _el$26.firstChild;
+  var _el$27 = _tmpl$14();
   var _el$28 = _el$27.firstChild;
-  var _el$29 = _el$28.nextSibling;
+  var _el$29 = _el$28.firstChild;
   var _el$30 = _el$29.nextSibling;
-  var _el$31 = _el$27.nextSibling;
-  var _el$32 = _el$31.nextSibling;
-  insert(_el$27, createComponent(Show, {
+  var _el$31 = _el$30.nextSibling;
+  var _el$32 = _el$28.nextSibling;
+  var _el$33 = _el$32.nextSibling;
+  insert(_el$28, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$33 = _tmpl$14();
-      insert(_el$33, notice);
-      return _el$33;
+      var _el$34 = _tmpl$15();
+      insert(_el$34, notice);
+      return _el$34;
     })()
-  }), _el$28);
-  insert(_el$27, (() => {
+  }), _el$29);
+  insert(_el$28, (() => {
     var _c$3 = memo(() => {
       return status().is === "asking-key";
     });
@@ -4191,15 +4204,15 @@ function App() {
         act: giveKey
       }) : undefined;
     };
-  })(), _el$29);
-  insert(_el$29, createComponent(For, {
+  })(), _el$30);
+  insert(_el$30, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$27, createComponent(Asking, {}), _el$30);
-  insert(_el$26, (() => {
+  insert(_el$28, createComponent(Asking, {}), _el$31);
+  insert(_el$27, (() => {
     var _c$4 = memo(() => {
       return status().is === "connected";
     });
@@ -4212,9 +4225,9 @@ function App() {
         act: send
       })] : undefined;
     };
-  })(), _el$31);
-  insert(_el$26, createComponent(Grip, {}), _el$32);
-  return _el$26;
+  })(), _el$32);
+  insert(_el$27, createComponent(Grip, {}), _el$33);
+  return _el$27;
 }
 delegateEvents([
   "input",

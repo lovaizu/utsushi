@@ -6,8 +6,11 @@ import type { Message } from "../protocol";
 // its own before a prompt that a plugin submits, as the turn's text shows it.
 const HEADER = /\[Utsushi ([0-9a-f-]{36})\]/;
 
-// The layers as the prompt names them, each by its name in quotes and its id.
-function layersOf(message: Message): string {
+/**
+ * Gives the layers of the message as a prompt names them, each by its name in quotes and its id,
+ * or that none was selected.
+ */
+export function layersOf(message: Message): string {
   if (message.layers.length === 0) return "with no layer selected";
   const named = message.layers.map(({ id, name }) => `${JSON.stringify(name)} (${id})`);
   return `with the layers selected: ${named.join(", ")}`;

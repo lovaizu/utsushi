@@ -2,13 +2,15 @@
 // folder, starts the server on the address that fits whether the session runs inside a Docker
 // Sandbox (sbx), and gives what /utsushi:up tells the designer; the tool with which
 // Claude Code reads layers of a Figma file, and how much of the read one tool result takes; the
-// order in which the designer's messages reach the session, one turn at a time; and which reply
+// order in which the designer's messages reach the session, one turn at a time; what Claude Code
+// says at once of each; and which reply
 // goes back to each. The server runs as a process that the session spawned, which Claude Code ends
 // as the session's process ends, before the session's end reaches the mod, as the record in
 // tests/contract/claude-code/ shows.
 import type {
   EngineInterface,
   HttpResponse,
+  ModelForkResult,
   ProcessRunResult,
   Register,
   Timer,
@@ -16,6 +18,7 @@ import type {
 } from "claude-code";
 import { PORT, type Message } from "../protocol";
 import { PROBE_PATH, proofOf } from "../server/probe";
+import { interimAsk, interimText } from "./interim";
 import { idOfPrompt, promptOf } from "./prompt";
 
 // How often the mod asks the server for the designer's messages.
@@ -114,23 +117,53 @@ function spawnServer(
   });
 }
 
-/** Posts the reply to the message `id` to the server, telling the designer in Claude Code where it can't. */
-async function postReply(
+/**
+ * Posts `body` to the server's `path`, telling the designer in Claude Code where `what` can't reach
+ * the plugin.
+ */
+async function postToServer(
   $: EngineInterface,
   state: State,
-  id: string,
-  reply: string,
+  path: string,
+  body: object,
+  what: string,
 ): Promise<void> {
   if (state.running === undefined) return;
   try {
-    await $.http.fetch(`${SOCKET_URL}/replies`, {
+    await $.http.fetch(`${SOCKET_URL}${path}`, {
       method: "POST",
-      body: JSON.stringify({ id, reply }),
+      body: JSON.stringify(body),
       socketPath: state.running.socket,
     });
   } catch (error) {
-    $.ui.toast(`utsushi: a reply didn't reach the Figma plugin: ${String(error)}`);
+    $.ui.toast(`utsushi: ${what} didn't reach the Figma plugin: ${String(error)}`);
   }
+}
+
+/** Posts the reply to the message `id` to the server. */
+function postReply($: EngineInterface, state: State, id: string, reply: string): Promise<void> {
+  return postToServer($, state, "/replies", { id, reply }, "a reply");
+}
+
+/**
+ * Asks a tool-less fork of the session's own conversation what it does for the message, and posts
+ * its words to the server as what Claude Code said at once of the message, so that the designer
+ * hears from it before the message's turn ends. Posts nothing where the fork gives no text, as the
+ * reply comes all the same; tells the designer in Claude Code where the fork failed.
+ */
+async function postInterim($: EngineInterface, state: State, message: Message): Promise<void> {
+  let forked: ModelForkResult;
+  try {
+    // No effort named, as a level other than the session's may write the whole conversation to
+    // the cache again; the ask asks for haste in its place.
+    forked = await $.model.fork({ prompt: interimAsk(message) });
+  } catch (error) {
+    $.ui.toast(`utsushi: Claude Code's first word to the Figma plugin failed: ${String(error)}`);
+    return;
+  }
+  const interim = interimText(forked);
+  if (interim === undefined) return;
+  await postToServer($, state, "/interims", { id: message.id, interim }, "a first word");
 }
 
 /**
@@ -161,7 +194,9 @@ async function pull($: EngineInterface, state: State, socket: string): Promise<v
   state.isPulling = true;
   try {
     const taken = await $.http.fetch(`${SOCKET_URL}/messages`, { socketPath: socket });
-    state.waiting.push(...(JSON.parse(taken.text) as Message[]));
+    const messages = JSON.parse(taken.text) as Message[];
+    for (const message of messages) void postInterim($, state, message);
+    state.waiting.push(...messages);
     await submitNext($, state);
   } finally {
     state.isPulling = false;
@@ -371,7 +406,8 @@ function replyOfTurn(e: TurnCompleteInput): string {
  * Gives the session the tool mcp__utsushi__start, which /utsushi:up's skill calls, and the tool
  * mcp__utsushi__read, with which Claude Code reads layers of a Figma file, and serves both; once
  * the server runs, submits the designer's messages one at a time, each as a prompt that
- * prompt.ts writes, and posts to the server, under each message's id, the reply that ends the turn
+ * prompt.ts writes, and posts to the server, under each message's id, what a fork of the session
+ * says at once of it, as interim.ts asks, and the reply that ends the turn
  * that the message started, or the session's refusal of its prompt; and tells the designer in Claude
  * Code where the server stops.
  */

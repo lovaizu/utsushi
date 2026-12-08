@@ -10,6 +10,7 @@ import {
   FILE_HEADER,
   MESSAGES_PATH,
   readAskOf,
+  interimOf,
   replyOf,
   WrongMessage,
   type ReadAsk,
@@ -168,6 +169,14 @@ async function read(settings: Settings, plugins: Plugins, ask: ReadAsk): Promise
   }
 }
 
+// 204 where the conversation kept what the mod posted of the message `id`, or 404 where no message
+// of this run has the id.
+function keptOf(isKept: boolean, id: string): Response {
+  return isKept
+    ? new Response(null, { status: 204 })
+    : new Response(`utsushi: no message of this run has the id ${id}`, { status: 404 });
+}
+
 function serveMod(settings: Settings, conversation: Conversation, plugins: Plugins): void {
   rmSync(settings.socket, { force: true });
   Bun.serve({
@@ -180,13 +189,14 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
       if (pathname === "/messages" && request.method === "GET") {
         return Response.json(conversation.take());
       }
+      if (pathname === "/interims" && request.method === "POST") {
+        return answerMessage(request, interimOf, (interim) =>
+          keptOf(conversation.interim(interim), interim.id),
+        );
+      }
       if (pathname === "/replies" && request.method === "POST") {
         return answerMessage(request, replyOf, (reply) =>
-          conversation.reply(reply)
-            ? new Response(null, { status: 204 })
-            : new Response(`utsushi: no message of this run has the id ${reply.id}`, {
-                status: 404,
-              }),
+          keptOf(conversation.reply(reply), reply.id),
         );
       }
       return noSuchRequest();
@@ -212,8 +222,9 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * 404, as does a path that names no file of the page or doesn't decode.
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and holds none after; takes,
- * at POST /replies, a reply of the protocol's form, giving 204, 404 where no message of this run
- * has its id, or 400 naming what it takes; and, at POST /reads, reads the layers of a read of the
+ * at POST /interims, what Claude Code said at once of a message, and at POST /replies, a reply,
+ * each of the protocol's form, giving 204, 404 where no message of this run has its id, or 400
+ * naming what it takes; and, at POST /reads, reads the layers of a read of the
  * protocol's form as read.ts's readLayers() does, giving `{ "path": <read.json's path>, "read":
  * <the design read> }` as JSON; 422 where the file no longer holds any one of the layers asked,
  * naming each that it no longer holds, or where no layer is selected, 503 where no plugin can be

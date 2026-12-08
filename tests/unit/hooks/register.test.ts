@@ -283,6 +283,52 @@ test("Given the server running, when the server holds a message of the designer,
   expect(engine.argsOf("prompt.submit")).toEqual([[{ text: FIRST_PROMPT }]]);
 });
 
+test("Given the server running, when the server holds a message of the designer, then the mod asks a fork of the session what it does for the message, and posts the fork's words as Claude Code's first word on it", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.always("prompt.submit", "prompt.submit, taken");
+  engine.answer("model.fork", "model.fork, answered");
+  engine.always("http.fetch /interims", "http.fetch, a post to the server");
+
+  await pull(engine, "http.fetch, the messages, one");
+
+  expect(engine.argsOf("model.fork")).toEqual([
+    [{ prompt: expect.stringContaining("> What is 2 + 3? Answer with the number alone.") }],
+  ]);
+  expect(postedTo(engine, "/interims")).toEqual([
+    {
+      id: "702abb15-c1e3-457d-be88-c773a1e0ecc7",
+      interim: resultOf("model.fork, answered").text,
+    },
+  ]);
+});
+
+test("Given a session with nothing to fork, when the server holds a message of the designer, then the mod posts no first word", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.always("prompt.submit", "prompt.submit, taken");
+
+  await pull(engine, "http.fetch, the messages, one");
+
+  expect(postedTo(engine, "/interims")).toEqual([]);
+});
+
+test("Given a fork that Claude Code refuses, when the server holds a message of the designer, then the mod tells the designer in Claude Code what it said, and still submits the message", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.always("prompt.submit", "prompt.submit, taken");
+  engine.answer("model.fork", "model.fork, refused");
+
+  await pull(engine, "http.fetch, the messages, one");
+
+  expect(engine.argsOf("ui.toast")).toEqual([
+    [
+      "utsushi: Claude Code's first word to the Figma plugin failed: HooksError: utsushi: model.fork: takes { prompt, effort? } (a non-empty prompt) (host check)",
+    ],
+  ]);
+  expect(engine.argsOf("prompt.submit")).toEqual([[{ text: FIRST_PROMPT }]]);
+});
+
 test("Given the server running, when the server holds no message, then the mod submits nothing", async () => {
   const engine = await started();
   await up(engine);

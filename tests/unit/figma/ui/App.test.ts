@@ -151,6 +151,39 @@ test("Given words sent, when Claude Code's reply comes, then the reply shows und
   ]);
 });
 
+test("Given words sent, when Claude Code's first word comes, then it shows above the dots until the reply comes in its place", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await send(root, "Hello");
+  const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+
+  await server.tell("/interims", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, interim: "I'll look at Hero." }),
+  });
+  await settled();
+  const meanwhile = seen(root);
+  await server.tell("/replies", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, reply: "Hi" }),
+  });
+  await settled();
+
+  expect(meanwhile).toEqual([
+    "message: Hello",
+    "layers: Hero",
+    "reply interim: I'll look at Hero.",
+    "reply pending: Claude Code is working on it…",
+    "field Message to Claude Code: ",
+  ]);
+  expect(seen(root)).toEqual([
+    "message: Hello",
+    "layers: Hero",
+    "reply: Hi",
+    "field Message to Claude Code: ",
+  ]);
+});
+
 test("Given no layer selected, when the designer sends words, then the words show with no line of layers", async () => {
   const root = shown();
   startServer();

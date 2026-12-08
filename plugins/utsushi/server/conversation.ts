@@ -1,6 +1,6 @@
 // The conversation of this run: each message of the designer, held until the mod takes it, each
 // reply, and what the plugin UIs that follow the stream of events are told of them.
-import type { Draft, Entry, Message, Reply, ServerEvents } from "../protocol";
+import type { Draft, Entry, Interim, Message, Reply, ServerEvents } from "../protocol";
 
 // One server-sent event, as the plugin UI's server.ts reads it.
 function eventText<E extends keyof ServerEvents>(event: E, data: ServerEvents[E]): string {
@@ -28,6 +28,19 @@ export class Conversation {
   /** Gives each message held, in the order the designer sent them, and holds none after. */
   take(): Message[] {
     return this.#held.splice(0);
+  }
+
+  /**
+   * Keeps what Claude Code said at once under its message, and tells it to each plugin UI as the
+   * event `interim`. Gives false, keeping and telling nothing, where no message of this run has its
+   * id.
+   */
+  interim(interim: Interim): boolean {
+    const entry = this.#entries.find((each) => each.id === interim.id);
+    if (entry === undefined) return false;
+    entry.interim = interim.interim;
+    this.#tell("interim", interim);
+    return true;
   }
 
   /**

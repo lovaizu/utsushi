@@ -314,6 +314,37 @@ test("Given a plugin UI that follows the stream, when the mod posts a reply, the
   );
 });
 
+test("Given a plugin UI that follows the stream, when the mod posts Claude Code's first word, then the server answers 204 and the stream tells it", async () => {
+  const served = started();
+  const id = await posted(served);
+  const reader = await follow(served);
+  await read(reader, 1);
+
+  const response = await served.tell("/interims", {
+    method: "POST",
+    body: JSON.stringify({ id, interim: "On it" }),
+  });
+
+  expect(response.status).toBe(204);
+  expect(await read(reader, 1)).toBe(
+    `event: interim\ndata: ${JSON.stringify({ id, interim: "On it" })}\n\n`,
+  );
+});
+
+test("Given the server, when the mod posts a first word on no message of the run, then it answers 404, naming the id", async () => {
+  const served = started();
+
+  const response = await served.tell("/interims", {
+    method: "POST",
+    body: JSON.stringify({ id: "no-such-id", interim: "On it" }),
+  });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 404,
+    text: "utsushi: no message of this run has the id no-such-id",
+  });
+});
+
 test("Given the server, when the mod posts a reply to no message of the run, then it answers 404, naming the id", async () => {
   const served = started();
 
