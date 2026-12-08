@@ -1997,6 +1997,18 @@ function untrack(e, t) {
   }
 }
 var refOwner = 0;
+function runRefCallback(e) {
+  const t = refOwner;
+  refOwner = context;
+  try {
+    if (false)
+      ;
+    else
+      untrack(e);
+  } finally {
+    refOwner = t;
+  }
+}
 var spectating = false;
 function prepareComputed(e, t) {
   if (e.R & REACTIVE_LAZY) {
@@ -3209,6 +3221,13 @@ function setAttribute(node, name, value) {
     node._$multiple = true;
   reclaimAttribute(node, name);
 }
+function applyRef(r, element) {
+  Array.isArray(r) ? r.flat(Infinity).forEach((f) => f && f(element)) : r(element);
+}
+function ref(fn, element) {
+  const resolved = untrack(fn);
+  runRefCallback(() => applyRef(resolved, element));
+}
 var SCOPE_OPTIONS = {
   scope: true
 };
@@ -3831,13 +3850,15 @@ async function send(text) {
 
 // figma/src/ui/App.tsx
 var _tmpl$ = /* @__PURE__ */ template(`<p class=layers>`);
-var _tmpl$2 = /* @__PURE__ */ template(`<li><p class=message></p><p class=reply>`);
-var _tmpl$3 = /* @__PURE__ */ template(`<kbd>`);
-var _tmpl$4 = /* @__PURE__ */ template(`<p class=keys>`);
-var _tmpl$5 = /* @__PURE__ */ template(`<form><textarea></textarea><!><!>`);
-var _tmpl$6 = /* @__PURE__ */ template(`<button type=submit>`);
-var _tmpl$7 = /* @__PURE__ */ template(`<main><!><ol></ol><!>`);
-var _tmpl$8 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$2 = /* @__PURE__ */ template(`<p class="reply pending"><span class=dots aria-hidden=true><i></i><i></i><i></i></span><span class=unseen>Claude Code is working on it…`);
+var _tmpl$3 = /* @__PURE__ */ template(`<p class=reply>`);
+var _tmpl$4 = /* @__PURE__ */ template(`<li><div class=mine><p class=message></p></div><div class=theirs><span class=avatar aria-hidden=true>C</span><div><span class=name>Claude Code`);
+var _tmpl$5 = /* @__PURE__ */ template(`<kbd>`);
+var _tmpl$6 = /* @__PURE__ */ template(`<p class=keys>`);
+var _tmpl$7 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
+var _tmpl$8 = /* @__PURE__ */ template(`<button type=submit>`);
+var _tmpl$9 = /* @__PURE__ */ template(`<main><header>Claude Code</header><section class=talk><!><ol>`);
+var _tmpl$10 = /* @__PURE__ */ template(`<p role=status>`);
 function Layers(props) {
   return memo(() => {
     return memo(() => {
@@ -3851,20 +3872,41 @@ function Layers(props) {
     })() : undefined;
   });
 }
+function Reply(props) {
+  return createComponent(Show, {
+    get when() {
+      return props.entry.reply;
+    },
+    get fallback() {
+      return _tmpl$2();
+    },
+    children: (reply) => (() => {
+      var _el$3 = _tmpl$3();
+      insert(_el$3, reply);
+      return _el$3;
+    })()
+  });
+}
 function Exchange(props) {
-  var _el$2 = _tmpl$2();
-  var _el$3 = _el$2.firstChild;
-  var _el$4 = _el$3.nextSibling;
-  insert(_el$3, () => {
+  var _el$4 = _tmpl$4();
+  var _el$5 = _el$4.firstChild;
+  var _el$6 = _el$5.firstChild;
+  var _el$7 = _el$5.nextSibling;
+  var _el$8 = _el$7.firstChild;
+  var _el$9 = _el$8.nextSibling;
+  ref(() => {
+    return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
+  }, _el$4);
+  insert(_el$6, () => {
     return props.entry.text;
   });
-  insert(_el$2, createComponent(Layers, { get entry() {
+  insert(_el$5, createComponent(Layers, { get entry() {
     return props.entry;
-  } }), _el$4);
-  insert(_el$4, () => {
-    return props.entry.reply ?? "Claude Code is working on it…";
-  });
-  return _el$2;
+  } }), null);
+  insert(_el$9, createComponent(Reply, { get entry() {
+    return props.entry;
+  } }), null);
+  return _el$4;
 }
 function breakLine(field) {
   field.setRangeText(`
@@ -3884,9 +3926,9 @@ function KeyList(props) {
         return index() > 0;
       })() ? " or " : undefined;
     }), (() => {
-      var _el$5 = _tmpl$3();
-      insert(_el$5, key);
-      return _el$5;
+      var _el$11 = _tmpl$5();
+      insert(_el$11, key);
+      return _el$11;
     })()]
   });
 }
@@ -3911,8 +3953,8 @@ function KeysHint() {
           return phrases().length > 0;
         },
         get children() {
-          var _el$6 = _tmpl$4();
-          insert(_el$6, createComponent(For, {
+          var _el$12 = _tmpl$6();
+          insert(_el$12, createComponent(For, {
             get each() {
               return phrases();
             },
@@ -3931,16 +3973,16 @@ function KeysHint() {
               })
             ]
           }));
-          return _el$6;
+          return _el$12;
         }
       });
     },
     children: (unread) => (() => {
-      var _el$7 = _tmpl$4();
-      insert(_el$7, () => {
+      var _el$13 = _tmpl$6();
+      insert(_el$13, () => {
         return `Claude Code's keys can't be read, so the button sends: ${unread()}`;
       });
-      return _el$7;
+      return _el$13;
     })()
   });
 }
@@ -3969,94 +4011,99 @@ function Form(props) {
     else
       breakLine(event.currentTarget);
   };
-  var _el$8 = _tmpl$5();
-  var _el$9 = _el$8.firstChild;
-  var _el$10 = _el$9.nextSibling;
-  var _el$11 = _el$10.nextSibling;
-  _el$8.addEventListener("submit", submit);
-  _el$9._$$keydown = press;
-  _el$9._$$input = (event) => setWords(event.currentTarget.value);
-  insert(_el$8, (() => {
+  var _el$14 = _tmpl$7();
+  var _el$15 = _el$14.firstChild;
+  var _el$16 = _el$15.nextSibling;
+  var _el$17 = _el$16.nextSibling;
+  _el$14.addEventListener("submit", submit);
+  _el$15._$$keydown = press;
+  _el$15._$$input = (event) => setWords(event.currentTarget.value);
+  insert(_el$14, (() => {
     var _c$ = memo(() => {
-      return !!props.byKeys;
-    });
-    return () => {
-      return _c$() ? createComponent(KeysHint, {}) : undefined;
-    };
-  })(), _el$10);
-  insert(_el$8, (() => {
-    var _c$2 = memo(() => {
       return !!(!props.byKeys || keysShown().send.length === 0);
     });
     return () => {
-      return _c$2() ? (() => {
-        var _el$12 = _tmpl$6();
-        insert(_el$12, () => {
+      return _c$() ? (() => {
+        var _el$18 = _tmpl$8();
+        insert(_el$18, () => {
           return props.button;
         });
-        return _el$12;
+        return _el$18;
       })() : undefined;
     };
-  })(), _el$11);
+  })(), _el$16);
+  insert(_el$14, (() => {
+    var _c$2 = memo(() => {
+      return !!props.byKeys;
+    });
+    return () => {
+      return _c$2() ? createComponent(KeysHint, {}) : undefined;
+    };
+  })(), _el$17);
   effect2(() => {
     return {
       e: props.label,
-      t: words(),
-      a: heldRead2()
+      t: props.placeholder,
+      a: words(),
+      o: heldRead2()
     };
-  }, ({ e, t, a }, _p$) => {
-    e !== _p$?.e && setAttribute(_el$9, "aria-label", e);
-    (t !== _p$?.t || !a) && (_el$9.value = t ?? "");
+  }, ({ e, t, a, o }, _p$) => {
+    e !== _p$?.e && setAttribute(_el$15, "aria-label", e);
+    t !== _p$?.t && setAttribute(_el$15, "placeholder", t);
+    (a !== _p$?.a || !o) && (_el$15.value = a ?? "");
   });
-  return _el$8;
+  return _el$14;
 }
 function App() {
-  var _el$13 = _tmpl$7();
-  var _el$14 = _el$13.firstChild;
-  var _el$15 = _el$14.nextSibling;
-  var _el$16 = _el$15.nextSibling;
-  insert(_el$13, createComponent(Show, {
+  var _el$19 = _tmpl$9();
+  var _el$20 = _el$19.firstChild;
+  var _el$21 = _el$20.nextSibling;
+  var _el$22 = _el$21.firstChild;
+  var _el$23 = _el$22.nextSibling;
+  insert(_el$21, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$17 = _tmpl$8();
-      insert(_el$17, notice);
-      return _el$17;
+      var _el$24 = _tmpl$10();
+      insert(_el$24, notice);
+      return _el$24;
     })()
-  }), _el$14);
-  insert(_el$13, (() => {
+  }), _el$22);
+  insert(_el$21, (() => {
     var _c$3 = memo(() => {
       return status().is === "asking-key";
     });
     return () => {
       return _c$3() ? createComponent(Form, {
         label: "Key",
+        placeholder: "Paste the key",
         button: "Connect",
         act: giveKey
       }) : undefined;
     };
-  })(), _el$15);
-  insert(_el$15, createComponent(For, {
+  })(), _el$23);
+  insert(_el$23, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$13, (() => {
+  insert(_el$19, (() => {
     var _c$4 = memo(() => {
       return status().is === "connected";
     });
     return () => {
       return _c$4() ? createComponent(Form, {
         label: "Message to Claude Code",
+        placeholder: "Message",
         button: "Send",
         byKeys: true,
         act: send
       }) : undefined;
     };
-  })(), _el$16);
-  return _el$13;
+  })(), null);
+  return _el$19;
 }
 delegateEvents(["input", "keydown"]);
 

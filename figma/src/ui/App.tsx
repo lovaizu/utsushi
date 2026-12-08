@@ -1,5 +1,6 @@
-// What the designer sees and does in the plugin's window: the conversation, what to do where the
-// plugin can't connect, the field for the key, and the field for a message.
+// What the designer sees and does in the plugin's window, laid out as a messaging app such as LINE:
+// the conversation, what to do where the plugin can't connect, the field for the key, and the field
+// for a message.
 import { createSignal, For, Show } from "solid-js";
 import type { Entry } from "../../../plugins/utsushi/protocol";
 import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
@@ -14,13 +15,46 @@ function Layers(props: { entry: Entry }) {
   );
 }
 
-// A message of the designer, and Claude Code's reply under it, or that the reply hasn't come yet.
+// Claude Code's reply in its bubble, or three moving dots while it works, which a screen reader
+// reads as words.
+function Reply(props: { entry: Entry }) {
+  return (
+    <Show
+      when={props.entry.reply}
+      fallback={
+        <p class="reply pending">
+          <span class="dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span class="unseen">Claude Code is working on it…</span>
+        </p>
+      }
+    >
+      {(reply) => <p class="reply">{reply()}</p>}
+    </Show>
+  );
+}
+
+// A message of the designer at the right, with the layers it named, and Claude Code's reply at the
+// left, under its name, as a messaging app shows a talk; the newest one scrolled into view.
 function Exchange(props: { entry: Entry }) {
   return (
-    <li>
-      <p class="message">{props.entry.text}</p>
-      <Layers entry={props.entry} />
-      <p class="reply">{props.entry.reply ?? "Claude Code is working on it…"}</p>
+    <li ref={(element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }))}>
+      <div class="mine">
+        <p class="message">{props.entry.text}</p>
+        <Layers entry={props.entry} />
+      </div>
+      <div class="theirs">
+        <span class="avatar" aria-hidden="true">
+          C
+        </span>
+        <div>
+          <span class="name">Claude Code</span>
+          <Reply entry={props.entry} />
+        </div>
+      </div>
     </li>
   );
 }
@@ -88,6 +122,7 @@ function KeysHint() {
 // key does, as where the server can't read the keys.
 function Form(props: {
   label: string;
+  placeholder: string;
   button: string;
   byKeys?: boolean;
   act: (words: string) => Promise<void>;
@@ -115,37 +150,49 @@ function Form(props: {
     <form onSubmit={submit}>
       <textarea
         aria-label={props.label}
+        placeholder={props.placeholder}
+        rows={1}
         value={words()}
         onInput={(event) => setWords(event.currentTarget.value)}
         onKeyDown={press}
       />
-      <Show when={props.byKeys}>
-        <KeysHint />
-      </Show>
       <Show when={!props.byKeys || keysShown().send.length === 0}>
         <button type="submit">{props.button}</button>
+      </Show>
+      <Show when={props.byKeys}>
+        <KeysHint />
       </Show>
     </form>
   );
 }
 
 /**
- * The plugin UI: what to do next where the plugin isn't connected, the field for the key while the
- * plugin asks for it, each message of this run with its reply, and, once connected, the field in
- * which the designer writes to Claude Code.
+ * The plugin UI, as a messaging app: Claude Code's name at the top; what to do next where the
+ * plugin isn't connected, the field for the key while the plugin asks for it, and each message of
+ * this run with its reply, in the talk; and, once connected, the field in which the designer writes
+ * to Claude Code, at the bottom.
  */
 export default function App() {
   return (
     <main>
-      <Show when={noticeOf(status())}>{(notice) => <p role="status">{notice()}</p>}</Show>
-      <Show when={status().is === "asking-key"}>
-        <Form label="Key" button="Connect" act={giveKey} />
-      </Show>
-      <ol>
-        <For each={entries()}>{(entry) => <Exchange entry={entry} />}</For>
-      </ol>
+      <header>Claude Code</header>
+      <section class="talk">
+        <Show when={noticeOf(status())}>{(notice) => <p role="status">{notice()}</p>}</Show>
+        <Show when={status().is === "asking-key"}>
+          <Form label="Key" placeholder="Paste the key" button="Connect" act={giveKey} />
+        </Show>
+        <ol>
+          <For each={entries()}>{(entry) => <Exchange entry={entry} />}</For>
+        </ol>
+      </section>
       <Show when={status().is === "connected"}>
-        <Form label="Message to Claude Code" button="Send" byKeys act={send} />
+        <Form
+          label="Message to Claude Code"
+          placeholder="Message"
+          button="Send"
+          byKeys
+          act={send}
+        />
       </Show>
     </main>
   );

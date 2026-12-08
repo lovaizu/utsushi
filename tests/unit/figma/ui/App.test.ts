@@ -92,7 +92,7 @@ test("Given messages shown, when the plugin UI connects again, then it shows tha
   expect(seen(root)).toEqual([
     "message: Hello",
     "layers: Hero",
-    "reply: Claude Code is working on it…",
+    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
 });
@@ -126,7 +126,7 @@ test("Given the plugin UI connected, when the designer sends words, then the fie
   expect(seen(root)).toEqual([
     "message: Is the padding even?",
     "layers: Hero",
-    "reply: Claude Code is working on it…",
+    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
 });
@@ -162,7 +162,7 @@ test("Given no layer selected, when the designer sends words, then the words sho
 
   expect(seen(root)).toEqual([
     "message: Hello",
-    "reply: Claude Code is working on it…",
+    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
 });
@@ -274,7 +274,7 @@ test("Given a keybindings file that sends by Ctrl+Enter alone, when the designer
   expect(seen(root)).toEqual([
     "message: a\n",
     "layers: Hero",
-    "reply: Claude Code is working on it…",
+    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
 });
@@ -298,7 +298,7 @@ test("Given a keybindings file that isn't JSON, when the plugin UI connects, the
   expect(seen(root)).toEqual([
     "message: Hello",
     "layers: Hero",
-    "reply: Claude Code is working on it…",
+    "reply pending: Claude Code is working on it…",
     "field Message to Claude Code: ",
   ]);
 });
