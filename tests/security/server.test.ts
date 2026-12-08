@@ -18,7 +18,16 @@ const DRAFT = JSON.stringify({ text: "Hello", file: "Landing page", layers: [] }
 // with `headers` besides.
 function started() {
   const socket = join(newFolder(), "abc.sock");
-  const port = serve({ key: KEY, socket, project: newFolder(), address: "127.0.0.1" }, 0);
+  const port = serve(
+    {
+      key: KEY,
+      socket,
+      project: newFolder(),
+      address: "127.0.0.1",
+      keybindings: join(newFolder(), "keybindings.json"),
+    },
+    0,
+  );
   const ask = (path: string, init: RequestInit = {}, headers: Record<string, string> = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,

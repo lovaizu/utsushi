@@ -74,12 +74,20 @@ export type ServerAsk = {
 }[keyof ServerAsks];
 
 /**
- * What the server sends the plugin UI on its stream of events, by the event's name: the messages
- * of this run so far as the connection opens, each message that the server takes, each reply, and
- * each ask of the server to the plugin open in the plugin UI's file.
+ * The keys with which the designer's Claude Code submits a prompt, `submit`, and inserts a newline,
+ * `newline`, each a keystroke such as "shift+enter", whose modifiers are among ctrl, shift, alt, and
+ * cmd, in that order, and whose key is in lowercase.
+ */
+export type Keys = { submit: string[]; newline: string[] };
+
+/**
+ * What the server sends the plugin UI on its stream of events, by the event's name: as the
+ * connection opens, the messages of this run so far, and the keys of the designer's Claude Code, or
+ * why they can't be read; each message that the server takes; each reply; and each ask of the
+ * server to the plugin open in the plugin UI's file.
  */
 export type ServerEvents = {
-  ready: { entries: Entry[] };
+  ready: { entries: Entry[]; keys: Keys | { unread: string } };
   message: Message;
   reply: Reply;
   ask: ServerAsk;

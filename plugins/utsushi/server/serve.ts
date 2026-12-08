@@ -17,6 +17,7 @@ import {
 import { Conversation } from "./conversation";
 import { WrongCapture } from "./design/capture";
 import { refusalOf } from "./guard";
+import { keysOf } from "./keys";
 import { Plugins, Unanswered } from "./plugins";
 import { PROBE_PATH, proofOf } from "./probe";
 import { readLayers, Unreadable } from "./read";
@@ -82,8 +83,14 @@ function fileOf(request: Request): string | undefined {
   }
 }
 
-// The stream of events of the plugin UI that `request` connects, or 400 where it names no file.
-function follow(request: Request, conversation: Conversation, plugins: Plugins): Response {
+// The stream of events of the plugin UI that `request` connects, with the keys of the keybindings
+// file at `keybindings`, or 400 where it names no file.
+function follow(
+  request: Request,
+  keybindings: string,
+  conversation: Conversation,
+  plugins: Plugins,
+): Response {
   const file = fileOf(request);
   if (file === undefined) {
     return new Response(
@@ -91,7 +98,7 @@ function follow(request: Request, conversation: Conversation, plugins: Plugins):
       { status: 400 },
     );
   }
-  const events = conversation.stream(request.signal);
+  const events = conversation.stream(request.signal, keysOf(keybindings));
   return new Response(plugins.follow(file, request.signal, events), {
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
   });
@@ -115,7 +122,7 @@ function servePlugin(
       if (pathname === EVENTS_PATH && request.method === "GET") {
         // The stream stays open for as long as the plugin UI follows it.
         server.timeout(request, 0);
-        return follow(request, conversation, plugins);
+        return follow(request, settings.keybindings, conversation, plugins);
       }
       if (pathname === ANSWERS_PATH && request.method === "POST") {
         return answerMessage(request, answerOf, ({ id, answer }) =>

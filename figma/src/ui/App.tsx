@@ -3,6 +3,7 @@
 import { createSignal, For, Show } from "solid-js";
 import type { Entry } from "../../../plugins/utsushi/protocol";
 import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
+import { actionOf, keysShown, keysUnread } from "./state/keys";
 
 // The layers that a message named, by their names, or nothing where none was selected.
 function Layers(props: { entry: Entry }) {
@@ -24,16 +25,91 @@ function Exchange(props: { entry: Entry }) {
   );
 }
 
-// A field and a button that send its words with `act`, where they hold more than spaces, and then
-// empty the field.
-function Form(props: { label: string; button: string; act: (words: string) => Promise<void> }) {
+// Breaks the line where the caret is, as Enter does in a textarea, and tells the textarea's onInput
+// of it as of what the designer types.
+function breakLine(field: HTMLTextAreaElement): void {
+  field.setRangeText("\n", field.selectionStart, field.selectionEnd, "end");
+  field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }));
+}
+
+// The keys as one phrase, such as "Shift+Enter or Ctrl+J", each in a <kbd>.
+function KeyList(props: { keys: string[] }) {
+  return (
+    <For each={props.keys}>
+      {(key, index) => (
+        <>
+          <Show when={index() > 0}>{" or "}</Show>
+          <kbd>{key}</kbd>
+        </>
+      )}
+    </For>
+  );
+}
+
+// A quiet line under the field naming the keys that send and those that break a line, as
+// actionOf() takes them, and nothing of an action that no key does; or why the server can't read
+// the keys of Claude Code.
+function KeysHint() {
+  const phrases = () => {
+    const keys = keysShown();
+    return [
+      { keys: keys.send, does: "to send" },
+      { keys: keys.newline, does: "for a new line" },
+    ].filter((phrase) => phrase.keys.length > 0);
+  };
+  return (
+    <Show
+      when={keysUnread()}
+      fallback={
+        <Show when={phrases().length > 0}>
+          <p class="keys">
+            <For each={phrases()}>
+              {(phrase, index) => (
+                <>
+                  <Show when={index() > 0}>{" · "}</Show>
+                  <KeyList keys={phrase.keys} /> {phrase.does}
+                </>
+              )}
+            </For>
+          </p>
+        </Show>
+      }
+    >
+      {(unread) => (
+        <p class="keys">{`Claude Code's keys can't be read, so the button sends: ${unread()}`}</p>
+      )}
+    </Show>
+  );
+}
+
+// A field that sends its words with `act`, where they hold more than spaces, and then empties. Where
+// `byKeys` is set, a key with which Claude Code submits a prompt sends, one with which it inserts a
+// newline breaks the line, and a quiet line under the field names them; the button sends where no
+// key does, as where the server can't read the keys.
+function Form(props: {
+  label: string;
+  button: string;
+  byKeys?: boolean;
+  act: (words: string) => Promise<void>;
+}) {
   const [words, setWords] = createSignal("");
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
+  const send = () => {
     const given = words();
     if (given.trim() === "") return;
     setWords("");
     void props.act(given);
+  };
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    send();
+  };
+  const press = (event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => {
+    if (!props.byKeys) return;
+    const action = actionOf(event);
+    if (action === undefined) return;
+    event.preventDefault();
+    if (action === "send") send();
+    else breakLine(event.currentTarget);
   };
   return (
     <form onSubmit={submit}>
@@ -41,8 +117,14 @@ function Form(props: { label: string; button: string; act: (words: string) => Pr
         aria-label={props.label}
         value={words()}
         onInput={(event) => setWords(event.currentTarget.value)}
+        onKeyDown={press}
       />
-      <button type="submit">{props.button}</button>
+      <Show when={props.byKeys}>
+        <KeysHint />
+      </Show>
+      <Show when={!props.byKeys || keysShown().send.length === 0}>
+        <button type="submit">{props.button}</button>
+      </Show>
     </form>
   );
 }
@@ -63,7 +145,7 @@ export default function App() {
         <For each={entries()}>{(entry) => <Exchange entry={entry} />}</For>
       </ol>
       <Show when={status().is === "connected"}>
-        <Form label="Message to Claude Code" button="Send" act={send} />
+        <Form label="Message to Claude Code" button="Send" byKeys act={send} />
       </Show>
     </main>
   );

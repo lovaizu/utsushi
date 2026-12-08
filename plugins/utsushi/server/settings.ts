@@ -1,5 +1,6 @@
 // What the server is started with, read from the environment that the mod gives it.
-import { isAbsolute } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import { KEY_FORM } from "../protocol";
 
 // The longest path a Unix socket takes on macOS, whose limit is the lowest.
@@ -23,14 +24,16 @@ export type Settings = {
   project: string;
   /** The address that the plugin's side listens on: 127.0.0.1 outside sbx, and 0.0.0.0 inside. */
   address: (typeof ADDRESSES)[number];
+  /** The absolute path of the keybindings file of the designer's Claude Code. */
+  keybindings: string;
 };
 
 /** A setting that the server can't start with, named with what it takes. */
 export class WrongSetting extends Error {}
 
 /**
- * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, UTSUSHI_PROJECT, and UTSUSHI_ADDRESS in `env`.
- * Throws WrongSetting, naming the variable and what it takes, where one is missing or wrong.
+ * Gives the settings of UTSUSHI_KEY, UTSUSHI_SOCKET, UTSUSHI_PROJECT, and UTSUSHI_ADDRESS in `env`,
+ * and the path of Claude Code's keybindings file in the home folder. Throws WrongSetting, naming the variable and what it takes, where one is missing or wrong.
  */
 export function settingsOf(env: Record<string, string | undefined>): Settings {
   const key = env.UTSUSHI_KEY ?? "";
@@ -57,5 +60,7 @@ export function settingsOf(env: Record<string, string | undefined>): Settings {
       `UTSUSHI_ADDRESS must be 127.0.0.1 outside a Docker Sandbox (sbx), or 0.0.0.0 inside one, not "${env.UTSUSHI_ADDRESS ?? ""}"`,
     );
   }
-  return { key, socket, project, address };
+  // Claude Code reads its keybindings from the folder of its settings in the user's home.
+  const keybindings = join(homedir(), ".claude", "keybindings.json");
+  return { key, socket, project, address, keybindings };
 }

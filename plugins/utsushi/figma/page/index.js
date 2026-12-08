@@ -1,3 +1,22 @@
+var __esm = (fn, res, err) => () => {
+  if (fn)
+    try {
+      res = fn(fn = 0);
+    } catch (e) {
+      err = [e];
+    }
+  if (err)
+    throw err[0];
+  return res;
+};
+
+// node_modules/@ui-sdk/core/dist/foundation/kernel/events.js
+function isComposing(event) {
+  const key = "nativeEvent" in event ? event.nativeEvent : event;
+  return key.isComposing === true || key.keyCode === 229;
+}
+var init_events = () => {};
+
 // node_modules/@solidjs/signals/dist/prod/core/error.js
 class NotReadyError extends Error {
   constructor(r) {
@@ -3571,6 +3590,165 @@ async function* events(key, version, file) {
   }
 }
 
+// node_modules/@ui-sdk/core/dist/index.js
+init_events();
+
+// node_modules/@ui-sdk/core/dist/foundation/platform/env.js
+var isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
+
+// node_modules/@ui-sdk/core/dist/foundation/platform/platform.js
+var platformOverride;
+var apple;
+function isApple() {
+  if (platformOverride) {
+    return platformOverride === "apple";
+  }
+  return apple ??= isBrowser && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+}
+var keyNames = {
+  alt: "Alt",
+  option: "Alt",
+  opt: "Alt",
+  shift: "Shift",
+  ctrl: "Control",
+  control: "Control",
+  cmd: "Meta",
+  command: "Meta",
+  meta: "Meta",
+  backspace: "Backspace",
+  delete: "Delete",
+  del: "Delete",
+  enter: "Enter",
+  return: "Enter",
+  escape: "Escape",
+  esc: "Escape",
+  tab: "Tab",
+  space: "Space",
+  up: "ArrowUp",
+  down: "ArrowDown",
+  left: "ArrowLeft",
+  right: "ArrowRight",
+  arrowup: "ArrowUp",
+  arrowdown: "ArrowDown",
+  arrowleft: "ArrowLeft",
+  arrowright: "ArrowRight",
+  home: "Home",
+  end: "End",
+  pageup: "PageUp",
+  pagedown: "PageDown"
+};
+function ariaKeyshortcuts(shortcut, apple2 = isApple()) {
+  return shortcut.split("+").map((key) => {
+    const lower = key.toLowerCase();
+    if (lower === "mod") {
+      return apple2 ? "Meta" : "Control";
+    }
+    if (keyNames[lower]) {
+      return keyNames[lower];
+    }
+    return key.length > 1 ? key[0].toUpperCase() + key.slice(1) : key.toUpperCase();
+  }).join("+");
+}
+var appleGlyphs = {
+  Meta: "⌘",
+  Control: "⌃",
+  Alt: "⌥",
+  Shift: "⇧",
+  Backspace: "⌫",
+  Delete: "⌦",
+  Enter: "↩",
+  Escape: "⎋",
+  Tab: "⇥",
+  Space: "␣",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  PageUp: "⇞",
+  PageDown: "⇟",
+  Home: "↖",
+  End: "↘"
+};
+var names2 = {
+  Control: "Ctrl",
+  Delete: "Del",
+  Escape: "Esc",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right"
+};
+function formatShortcut(shortcut, apple2 = isApple()) {
+  const aria = ariaKeyshortcuts(shortcut, apple2);
+  if (!aria) {
+    return "";
+  }
+  const keys = aria.split("+");
+  const text = apple2 ? keys.map((key) => appleGlyphs[key] ?? key).join("") : keys.map((key) => names2[key] ?? key).join("+");
+  return `⁦${text}⁩`;
+}
+function matchesKey(event, key) {
+  const typed = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "Space") {
+    return typed === " ";
+  }
+  if (!/^[A-Z0-9]$/.test(key)) {
+    return typed.toLowerCase() === key.toLowerCase();
+  }
+  if (typed === key.toLowerCase()) {
+    return true;
+  }
+  if (/^[a-z0-9]$/.test(typed)) {
+    return false;
+  }
+  return event.code === (/\d/.test(key) ? `Digit${key}` : `Key${key}`);
+}
+var parsed = [/* @__PURE__ */ new Map, /* @__PURE__ */ new Map];
+function matchesShortcut(event, shortcut, apple2 = isApple()) {
+  if (typeof event.key !== "string") {
+    return false;
+  }
+  const cache = parsed[+apple2];
+  let keys = cache.get(shortcut);
+  if (!keys) {
+    cache.set(shortcut, keys = ariaKeyshortcuts(shortcut, apple2).split("+"));
+  }
+  const key = keys.at(-1);
+  const shift = keys.includes("Shift");
+  const symbol = !shift && key.length === 1 && !/\d/.test(key) && key.toLowerCase() === key.toUpperCase();
+  return matchesKey(event, key) && event.metaKey === keys.includes("Meta") && event.ctrlKey === keys.includes("Control") && event.altKey === keys.includes("Alt") && (symbol || event.shiftKey === shift);
+}
+
+// figma/src/ui/state/keys.ts
+var [keys, setKeys] = createSignal2({ submit: [], newline: [] });
+function takeKeys(told) {
+  setKeys(told);
+}
+function known() {
+  const told = keys();
+  return "unread" in told ? { submit: [], newline: [] } : told;
+}
+function actionOf(event) {
+  if (isComposing(event))
+    return;
+  if (known().submit.some((keystroke) => matchesShortcut(event, keystroke)))
+    return "send";
+  if (known().newline.some((keystroke) => matchesShortcut(event, keystroke)))
+    return "newline";
+  return;
+}
+function keysShown() {
+  const { submit, newline } = known();
+  return {
+    send: submit.map((keystroke) => formatShortcut(keystroke)),
+    newline: newline.map((keystroke) => formatShortcut(keystroke))
+  };
+}
+function keysUnread() {
+  const told = keys();
+  return "unread" in told ? told.unread : undefined;
+}
+
 // figma/src/ui/state/conversation.ts
 var [entries, setEntries] = createSignal2([]);
 var [status, setStatus] = createSignal2({ is: "connecting" });
@@ -3610,6 +3788,7 @@ async function carry({ id, ...asked }) {
 function hear(event) {
   if (event.event === "ready") {
     setEntries(event.data.entries);
+    takeKeys(event.data.keys);
     setStatus({ is: "connected" });
   } else if (event.event === "message") {
     const message = event.data;
@@ -3653,9 +3832,12 @@ async function send(text) {
 // figma/src/ui/App.tsx
 var _tmpl$ = /* @__PURE__ */ template(`<p class=layers>`);
 var _tmpl$2 = /* @__PURE__ */ template(`<li><p class=message></p><p class=reply>`);
-var _tmpl$3 = /* @__PURE__ */ template(`<form><textarea></textarea><button type=submit>`);
-var _tmpl$4 = /* @__PURE__ */ template(`<main><!><ol></ol><!>`);
-var _tmpl$5 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$3 = /* @__PURE__ */ template(`<kbd>`);
+var _tmpl$4 = /* @__PURE__ */ template(`<p class=keys>`);
+var _tmpl$5 = /* @__PURE__ */ template(`<form><textarea></textarea><!><!>`);
+var _tmpl$6 = /* @__PURE__ */ template(`<button type=submit>`);
+var _tmpl$7 = /* @__PURE__ */ template(`<main><!><ol></ol><!>`);
+var _tmpl$8 = /* @__PURE__ */ template(`<p role=status>`);
 function Layers(props) {
   return memo(() => {
     return memo(() => {
@@ -3684,24 +3866,138 @@ function Exchange(props) {
   });
   return _el$2;
 }
+function breakLine(field) {
+  field.setRangeText(`
+`, field.selectionStart, field.selectionEnd, "end");
+  field.dispatchEvent(new InputEvent("input", {
+    bubbles: true,
+    inputType: "insertLineBreak"
+  }));
+}
+function KeyList(props) {
+  return createComponent(For, {
+    get each() {
+      return props.keys;
+    },
+    children: (key, index) => [memo(() => {
+      return memo(() => {
+        return index() > 0;
+      })() ? " or " : undefined;
+    }), (() => {
+      var _el$5 = _tmpl$3();
+      insert(_el$5, key);
+      return _el$5;
+    })()]
+  });
+}
+function KeysHint() {
+  const phrases = () => {
+    const keys = keysShown();
+    return [{
+      keys: keys.send,
+      does: "to send"
+    }, {
+      keys: keys.newline,
+      does: "for a new line"
+    }].filter((phrase) => phrase.keys.length > 0);
+  };
+  return createComponent(Show, {
+    get when() {
+      return keysUnread();
+    },
+    get fallback() {
+      return createComponent(Show, {
+        get when() {
+          return phrases().length > 0;
+        },
+        get children() {
+          var _el$6 = _tmpl$4();
+          insert(_el$6, createComponent(For, {
+            get each() {
+              return phrases();
+            },
+            children: (phrase, index) => [
+              memo(() => {
+                return memo(() => {
+                  return index() > 0;
+                })() ? " · " : undefined;
+              }),
+              createComponent(KeyList, { get keys() {
+                return phrase.keys;
+              } }),
+              " ",
+              memo(() => {
+                return phrase.does;
+              })
+            ]
+          }));
+          return _el$6;
+        }
+      });
+    },
+    children: (unread) => (() => {
+      var _el$7 = _tmpl$4();
+      insert(_el$7, () => {
+        return `Claude Code's keys can't be read, so the button sends: ${unread()}`;
+      });
+      return _el$7;
+    })()
+  });
+}
 function Form(props) {
   const [words, setWords] = createSignal2("");
-  const submit = (event) => {
-    event.preventDefault();
+  const send = () => {
     const given = words();
     if (given.trim() === "")
       return;
     setWords("");
     props.act(given);
   };
-  var _el$5 = _tmpl$3();
-  var _el$6 = _el$5.firstChild;
-  var _el$7 = _el$6.nextSibling;
-  _el$5.addEventListener("submit", submit);
-  _el$6._$$input = (event) => setWords(event.currentTarget.value);
-  insert(_el$7, () => {
-    return props.button;
-  });
+  const submit = (event) => {
+    event.preventDefault();
+    send();
+  };
+  const press = (event) => {
+    if (!props.byKeys)
+      return;
+    const action = actionOf(event);
+    if (action === undefined)
+      return;
+    event.preventDefault();
+    if (action === "send")
+      send();
+    else
+      breakLine(event.currentTarget);
+  };
+  var _el$8 = _tmpl$5();
+  var _el$9 = _el$8.firstChild;
+  var _el$10 = _el$9.nextSibling;
+  var _el$11 = _el$10.nextSibling;
+  _el$8.addEventListener("submit", submit);
+  _el$9._$$keydown = press;
+  _el$9._$$input = (event) => setWords(event.currentTarget.value);
+  insert(_el$8, (() => {
+    var _c$ = memo(() => {
+      return !!props.byKeys;
+    });
+    return () => {
+      return _c$() ? createComponent(KeysHint, {}) : undefined;
+    };
+  })(), _el$10);
+  insert(_el$8, (() => {
+    var _c$2 = memo(() => {
+      return !!(!props.byKeys || keysShown().send.length === 0);
+    });
+    return () => {
+      return _c$2() ? (() => {
+        var _el$12 = _tmpl$6();
+        insert(_el$12, () => {
+          return props.button;
+        });
+        return _el$12;
+      })() : undefined;
+    };
+  })(), _el$11);
   effect2(() => {
     return {
       e: props.label,
@@ -3709,59 +4005,60 @@ function Form(props) {
       a: heldRead2()
     };
   }, ({ e, t, a }, _p$) => {
-    e !== _p$?.e && setAttribute(_el$6, "aria-label", e);
-    (t !== _p$?.t || !a) && (_el$6.value = t ?? "");
+    e !== _p$?.e && setAttribute(_el$9, "aria-label", e);
+    (t !== _p$?.t || !a) && (_el$9.value = t ?? "");
   });
-  return _el$5;
+  return _el$8;
 }
 function App() {
-  var _el$8 = _tmpl$4();
-  var _el$9 = _el$8.firstChild;
-  var _el$10 = _el$9.nextSibling;
-  var _el$11 = _el$10.nextSibling;
-  insert(_el$8, createComponent(Show, {
+  var _el$13 = _tmpl$7();
+  var _el$14 = _el$13.firstChild;
+  var _el$15 = _el$14.nextSibling;
+  var _el$16 = _el$15.nextSibling;
+  insert(_el$13, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$12 = _tmpl$5();
-      insert(_el$12, notice);
-      return _el$12;
+      var _el$17 = _tmpl$8();
+      insert(_el$17, notice);
+      return _el$17;
     })()
-  }), _el$9);
-  insert(_el$8, (() => {
-    var _c$ = memo(() => {
+  }), _el$14);
+  insert(_el$13, (() => {
+    var _c$3 = memo(() => {
       return status().is === "asking-key";
     });
     return () => {
-      return _c$() ? createComponent(Form, {
+      return _c$3() ? createComponent(Form, {
         label: "Key",
         button: "Connect",
         act: giveKey
       }) : undefined;
     };
-  })(), _el$10);
-  insert(_el$10, createComponent(For, {
+  })(), _el$15);
+  insert(_el$15, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$8, (() => {
-    var _c$2 = memo(() => {
+  insert(_el$13, (() => {
+    var _c$4 = memo(() => {
       return status().is === "connected";
     });
     return () => {
-      return _c$2() ? createComponent(Form, {
+      return _c$4() ? createComponent(Form, {
         label: "Message to Claude Code",
         button: "Send",
+        byKeys: true,
         act: send
       }) : undefined;
     };
-  })(), _el$11);
-  return _el$8;
+  })(), _el$16);
+  return _el$13;
 }
-delegateEvents(["input"]);
+delegateEvents(["input", "keydown"]);
 
 // figma/src/ui/index.tsx
 render(() => createComponent(App, {}), document.body);

@@ -1,5 +1,7 @@
 // The unit tests of the server's settings, as the mod gives them in the server's environment.
 import { expect, test } from "bun:test";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { settingsOf, WrongSetting } from "../../../plugins/utsushi/server/settings";
 
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
@@ -13,12 +15,13 @@ const SET = {
   UTSUSHI_ADDRESS: "127.0.0.1",
 };
 
-test("Given a key, an absolute socket path, an absolute project folder, and the loopback address, when the server reads its settings, then it gives all four", () => {
+test("Given a key, an absolute socket path, an absolute project folder, and the loopback address, when the server reads its settings, then it gives all four, and the path of Claude Code's keybindings file in the home folder", () => {
   expect(settingsOf(SET)).toEqual({
     key: KEY,
     socket: "/data/abc.sock",
     project: PROJECT,
     address: "127.0.0.1",
+    keybindings: join(homedir(), ".claude", "keybindings.json"),
   });
 });
 

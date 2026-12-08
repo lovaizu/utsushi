@@ -5,6 +5,7 @@ import { createSignal } from "solid-js";
 import type { Entry, ServerAsk } from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
 import { answer, events, post, Refused, WrongVersion, type ServerEvent } from "../api/server";
+import { takeKeys } from "./keys";
 
 /**
  * Where the plugin stands with the server: connecting; connected; asking the designer for the key,
@@ -75,6 +76,7 @@ async function carry({ id, ...asked }: ServerAsk): Promise<void> {
 function hear(event: ServerEvent): void {
   if (event.event === "ready") {
     setEntries(event.data.entries);
+    takeKeys(event.data.keys);
     setStatus({ is: "connected" });
   } else if (event.event === "message") {
     const message = event.data;

@@ -44,11 +44,11 @@ export class Conversation {
 
   /**
    * Gives a plugin UI's stream of server-sent events, which starts with the event `ready`, holding
-   * every message of this run with its reply, and ends when `signal` aborts.
+   * every message of this run with its reply, and `keys`, and ends when `signal` aborts.
    */
-  stream(signal: AbortSignal): ReadableStream<string> {
+  stream(signal: AbortSignal, keys: ServerEvents["ready"]["keys"]): ReadableStream<string> {
     const pages = this.#pages;
-    const ready = eventText("ready", { entries: structuredClone(this.#entries) });
+    const ready = eventText("ready", { entries: structuredClone(this.#entries), keys });
     return new ReadableStream<string>({
       start(page) {
         pages.add(page);

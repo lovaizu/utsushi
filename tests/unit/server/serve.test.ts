@@ -23,9 +23,22 @@ type Served = {
 };
 
 // Starts the server on a free port, its socket in a folder of the test's, for the project at
-// `project`.
-function started(socket = join(newFolder(), "abc.sock"), project = newFolder()): Served {
-  const port = serve({ key: KEY, socket, project, address: "127.0.0.1" }, 0);
+// `project`, with Claude Code's keybindings file at `keybindings`.
+function started(
+  socket = join(newFolder(), "abc.sock"),
+  project = newFolder(),
+  keybindings = join(newFolder(), "keybindings.json"),
+): Served {
+  const port = serve(
+    {
+      key: KEY,
+      socket,
+      project,
+      address: "127.0.0.1",
+      keybindings,
+    },
+    0,
+  );
   const ask = (path: string, init: RequestInit = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,
@@ -80,7 +93,13 @@ test("Given the server on the address 0.0.0.0, when the plugin reaches it at an 
     .flat()
     .find((each) => each?.family === "IPv4" && !each.internal)!.address;
   const port = serve(
-    { key: KEY, socket: join(newFolder(), "abc.sock"), project: newFolder(), address: "0.0.0.0" },
+    {
+      key: KEY,
+      socket: join(newFolder(), "abc.sock"),
+      project: newFolder(),
+      address: "0.0.0.0",
+      keybindings: join(newFolder(), "keybindings.json"),
+    },
     0,
   );
 
@@ -236,15 +255,43 @@ test(
   QUIET + 10_000,
 );
 
-test("Given a message of the run, when the plugin UI connects, then the stream starts with the message", async () => {
+test("Given a message of the run and no keybindings file, when the plugin UI connects, then the stream starts with the message and Claude Code's default keys", async () => {
   const served = started();
   const id = await posted(served);
 
   const reader = await follow(served);
 
   expect(await read(reader, 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ id, ...DRAFT }] })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ id, ...DRAFT }], keys: { submit: ["enter"], newline: ["shift+enter", "ctrl+j"] } })}\n\n`,
   );
+});
+
+test("Given a keybindings file changed after the server started, when the plugin UI connects, then the stream tells the keys as the file sets them now", async () => {
+  const keybindings = join(newFolder(), "keybindings.json");
+  const served = started(undefined, undefined, keybindings);
+  writeFileSync(
+    keybindings,
+    JSON.stringify({ bindings: [{ context: "Chat", bindings: { "ctrl+enter": "chat:submit" } }] }),
+  );
+
+  const reader = await follow(served);
+
+  expect(await read(reader, 1)).toBe(
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: { submit: ["enter", "ctrl+enter"], newline: ["shift+enter", "ctrl+j"] } })}\n\n`,
+  );
+});
+
+test("Given a keybindings file that isn't JSON, when the plugin UI connects, then the stream tells why the keys can't be read", async () => {
+  const keybindings = join(newFolder(), "keybindings.json");
+  writeFileSync(keybindings, "{");
+  const served = started(undefined, undefined, keybindings);
+
+  const reader = await follow(served);
+  const ready = (await read(reader, 1)).split("data: ")[1]!;
+
+  expect(JSON.parse(ready).keys).toEqual({
+    unread: expect.stringMatching(new RegExp(`^${keybindings} isn't JSON: `)),
+  });
 });
 
 test("Given a plugin UI that follows the stream, when the mod posts a reply, then the server answers 204 and the stream tells the reply", async () => {
@@ -323,6 +370,7 @@ test("Given another program on the port, when the server starts on it, then it t
         socket: join(newFolder(), "abc.sock"),
         project: newFolder(),
         address: "127.0.0.1",
+        keybindings: join(newFolder(), "keybindings.json"),
       },
       other.port as number,
     ),

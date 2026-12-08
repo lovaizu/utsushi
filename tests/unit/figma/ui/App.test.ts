@@ -3,9 +3,12 @@
 import "./browser";
 import { expect, test } from "bun:test";
 import { createComponent, render } from "@solidjs/web";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { flush } from "solid-js";
 import App from "../../../../figma/src/ui/App";
 import { connect } from "../../../../figma/src/ui/state/conversation";
+import { newFolder } from "../../folders";
 import { openIn, settle, startServer, type Server } from "./browser";
 
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
@@ -26,14 +29,34 @@ async function settled(): Promise<void> {
   flush();
 }
 
-// Types `words` in the field named `label`, and presses its button.
-async function submit(root: HTMLElement, label: string, words: string): Promise<void> {
+// Types `words` in the field named `label`, and gives the field.
+function typed(root: HTMLElement, label: string, words: string): HTMLTextAreaElement {
   const field = root.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)!;
   field.value = words;
   field.dispatchEvent(new Event("input", { bubbles: true }));
-  // A browser lets the input settle before the next event, as the designer's click.
+  // A browser lets the input settle before the next event, as the designer's key or click.
   flush();
-  field.form!.querySelector("button")!.click();
+  return field;
+}
+
+// Types `words` in the field named `label`, and presses its button.
+async function submit(root: HTMLElement, label: string, words: string): Promise<void> {
+  typed(root, label, words).form!.querySelector("button")!.click();
+  await settled();
+}
+
+// Presses the key `key`, with `more` of a KeyboardEvent such as its modifiers, in `field`, and
+// gives whether the plugin UI took the press as its own.
+function press(field: HTMLTextAreaElement, key: string, more: KeyboardEventInit = {}): boolean {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more });
+  field.dispatchEvent(event);
+  flush();
+  return event.defaultPrevented;
+}
+
+// Types `words` in the field for a message, and sends them by Enter, as Claude Code's prompt does.
+async function send(root: HTMLElement, words: string): Promise<void> {
+  press(typed(root, "Message to Claude Code", words), "Enter");
   await settled();
 }
 
@@ -58,7 +81,7 @@ async function connectedWith(key?: string): Promise<Server> {
 test("Given messages shown, when the plugin UI connects again, then it shows that it's connecting, with no message and no field, until the server tells its messages", async () => {
   const root = shown();
   await connectedWith(KEY);
-  await submit(root, "Message to Claude Code", "Hello");
+  await send(root, "Hello");
 
   void connect();
   flush();
@@ -98,7 +121,7 @@ test("Given the plugin UI connected, when the designer sends words, then the fie
   const root = shown();
   await connectedWith(KEY);
 
-  await submit(root, "Message to Claude Code", "Is the padding even?");
+  await send(root, "Is the padding even?");
 
   expect(seen(root)).toEqual([
     "message: Is the padding even?",
@@ -111,7 +134,7 @@ test("Given the plugin UI connected, when the designer sends words, then the fie
 test("Given words sent, when Claude Code's reply comes, then the reply shows under the words", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
-  await submit(root, "Message to Claude Code", "Hello");
+  await send(root, "Hello");
   const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
 
   await server.tell("/replies", {
@@ -135,7 +158,7 @@ test("Given no layer selected, when the designer sends words, then the words sho
   void connect();
   await settled();
 
-  await submit(root, "Message to Claude Code", "Hello");
+  await send(root, "Hello");
 
   expect(seen(root)).toEqual([
     "message: Hello",
@@ -148,7 +171,7 @@ test("Given the plugin UI connected, when the designer sends spaces alone, then 
   const root = shown();
   const server = await connectedWith(KEY);
 
-  await submit(root, "Message to Claude Code", "  ");
+  await send(root, "  ");
 
   expect(await (await server.tell("/messages")).json()).toEqual([]);
   expect(seen(root)).toEqual(["field Message to Claude Code:   "]);
@@ -164,4 +187,125 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   expect(seen(root)).toEqual([
     "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 2. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
+});
+
+// The line under the field for a message, which names the keys or why they can't be read, without
+// the marks that keep each key's name left to right.
+function hint(root: HTMLElement): string | undefined {
+  return root.querySelector(".keys")?.textContent?.replaceAll(/[\u2066\u2069]/g, "");
+}
+
+test("Given the plugin UI connected with Claude Code's default keys, when it shows the field for a message, then a line under it names the keys, and no button sends", async () => {
+  const root = shown();
+
+  await connectedWith(KEY);
+
+  expect(hint(root)).toBe("Enter to send · Shift+Enter or Ctrl+J for a new line");
+  expect(root.querySelector("form button")).toBeNull();
+});
+
+test("Given words in the field for a message, when the designer presses Shift+Enter, then the line breaks where the caret is and nothing goes to the server", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  const field = typed(root, "Message to Claude Code", "ab");
+  field.setSelectionRange(1, 1);
+
+  const taken = press(field, "Enter", { shiftKey: true });
+  await settled();
+
+  expect(taken).toBe(true);
+  expect(field.value).toBe("a\nb");
+  expect(await (await server.tell("/messages")).json()).toEqual([]);
+});
+
+test("Given words in the field for a message, when the designer presses Ctrl+J, then the line breaks", async () => {
+  const root = shown();
+  await connectedWith(KEY);
+  const field = typed(root, "Message to Claude Code", "a");
+
+  press(field, "j", { ctrlKey: true });
+
+  expect(field.value).toBe("a\n");
+});
+
+test("Given words that an input method composes, when the designer presses Enter to confirm the conversion, then the plugin UI leaves the press to the input method and sends nothing", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  const field = typed(root, "Message to Claude Code", "かな");
+
+  const taken = press(field, "Enter", { isComposing: true });
+  await settled();
+
+  expect(taken).toBe(false);
+  expect(await (await server.tell("/messages")).json()).toEqual([]);
+});
+
+test("Given words in the field for a message, when the designer presses a key that Claude Code binds to nothing, then the plugin UI leaves the press to the field", async () => {
+  const root = shown();
+  await connectedWith(KEY);
+
+  expect(press(typed(root, "Message to Claude Code", "a"), "b")).toBe(false);
+});
+
+test("Given a keybindings file that sends by Ctrl+Enter alone, when the designer presses Enter and then Ctrl+Enter, then Enter breaks the line and Ctrl+Enter sends", async () => {
+  const keybindings = join(newFolder(), "keybindings.json");
+  writeFileSync(
+    keybindings,
+    JSON.stringify({
+      bindings: [
+        { context: "Chat", bindings: { enter: "chat:newline", "ctrl+enter": "chat:submit" } },
+      ],
+    }),
+  );
+  const root = shown();
+  startServer(KEY, keybindings);
+  openIn({ ...FILE, key: KEY });
+  void connect();
+  await settled();
+  const field = typed(root, "Message to Claude Code", "a");
+
+  press(field, "Enter");
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  flush();
+  press(field, "Enter", { ctrlKey: true });
+  await settled();
+
+  expect(hint(root)).toBe("Ctrl+Enter to send · Enter or Shift+Enter or Ctrl+J for a new line");
+  expect(seen(root)).toEqual([
+    "message: a\n",
+    "layers: Hero",
+    "reply: Claude Code is working on it…",
+    "field Message to Claude Code: ",
+  ]);
+});
+
+test("Given a keybindings file that isn't JSON, when the plugin UI connects, then the line under the field says why the keys can't be read, and the button sends", async () => {
+  const keybindings = join(newFolder(), "keybindings.json");
+  writeFileSync(keybindings, "{");
+  const root = shown();
+  startServer(KEY, keybindings);
+  openIn({ ...FILE, key: KEY });
+  void connect();
+  await settled();
+
+  const taken = press(typed(root, "Message to Claude Code", "Hello"), "Enter");
+  await submit(root, "Message to Claude Code", "Hello");
+
+  expect(taken).toBe(false);
+  expect(hint(root)).toStartWith(
+    `Claude Code's keys can't be read, so the button sends: ${keybindings} isn't JSON: `,
+  );
+  expect(seen(root)).toEqual([
+    "message: Hello",
+    "layers: Hero",
+    "reply: Claude Code is working on it…",
+    "field Message to Claude Code: ",
+  ]);
+});
+
+test("Given the plugin UI asking for the key, when the designer presses Enter in the field for the key, then the plugin UI leaves the press to the field", async () => {
+  const root = shown();
+  await connectedWith(undefined);
+
+  expect(press(typed(root, "Key", KEY), "Enter")).toBe(false);
 });

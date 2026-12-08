@@ -38,12 +38,25 @@ export type Server = {
 };
 
 /**
- * Starts a server with `key` on a free port, and has the plugin UI's fetch reach it at its own
- * address, as the plugin UI's page does at the server that serves it.
+ * Starts a server with `key` on a free port, with Claude Code's keybindings file at `keybindings`,
+ * none by default, and has the plugin UI's fetch reach it at its own address, as the plugin UI's
+ * page does at the server that serves it.
  */
-export function startServer(key = KEY): Server {
+export function startServer(
+  key = KEY,
+  keybindings = join(newFolder(), "keybindings.json"),
+): Server {
   const socket = join(newFolder(), "abc.sock");
-  const port = serve({ key, socket, project: newFolder(), address: "127.0.0.1" }, 0);
+  const port = serve(
+    {
+      key,
+      socket,
+      project: newFolder(),
+      address: "127.0.0.1",
+      keybindings,
+    },
+    0,
+  );
   reachPort(port);
   return { tell: (path, init = {}) => reach(`http://utsushi${path}`, { ...init, unix: socket }) };
 }
