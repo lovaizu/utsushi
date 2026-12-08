@@ -201,7 +201,7 @@ const UNSELECTED = {
   ],
 };
 
-test("Given no layer selected, when the designer presses Implement, then nothing goes to Claude Code and the plugin UI asks which layers, with a button for each frame of the page", async () => {
+test("Given no layer selected, when the designer presses Implement, then nothing goes to Claude Code and the plugin UI asks in the talk which layers, with a button for each frame of the page", async () => {
   const root = shown();
   const server = startServer();
   openIn({ ...UNSELECTED, key: KEY });
@@ -212,7 +212,7 @@ test("Given no layer selected, when the designer presses Implement, then nothing
   await settled();
 
   expect(await (await server.tell("/messages")).json()).toEqual([]);
-  expect(root.querySelector(".asking p")!.textContent).toBe(
+  expect(root.querySelector(".asking .reply")!.textContent).toBe(
     "Which layers to implement? Pick one, or select them in Figma.",
   );
   expect([...root.querySelectorAll(".asking button")].map((each) => each.textContent)).toEqual([

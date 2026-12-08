@@ -177,24 +177,29 @@ const ACTIONS = [
 ];
 type Action = (typeof ACTIONS)[number];
 
-// A row of buttons above the field for a message, one for each of ACTIONS. A press with no layer
-// selected sends nothing and asks which layers, under the buttons, with a button for each layer at
-// the top of the page, which selects it in Figma and sends the action's words with it.
+// The action that a button pressed with no layer selected asks layers for, with the layers at the
+// top of the page to pick from, until a press finds layers.
+const [asking, setAsking] = createSignal<{ action: Action; frames: Layer[] }>();
+
+// Sends the action's words with the layers selected, or, where none is, asks which in the talk.
+async function act(action: Action): Promise<void> {
+  const { layers, frames } = await ask("selection", {});
+  if (layers.length === 0) {
+    setAsking({ action, frames });
+    return;
+  }
+  setAsking(undefined);
+  await send(action.words);
+}
+
+// Selects the frame in Figma, and sends the action's words with it.
+async function pick(action: Action, frame: Layer): Promise<void> {
+  await ask("select", { layers: [frame.id] });
+  await act(action);
+}
+
+// A row of buttons above the field for a message, one for each of ACTIONS.
 function Actions() {
-  const [asking, setAsking] = createSignal<{ action: Action; frames: Layer[] }>();
-  const act = async (action: Action) => {
-    const { layers, frames } = await ask("selection", {});
-    if (layers.length === 0) {
-      setAsking({ action, frames });
-      return;
-    }
-    setAsking(undefined);
-    await send(action.words);
-  };
-  const pick = async (action: Action, frame: Layer) => {
-    await ask("select", { layers: [frame.id] });
-    await act(action);
-  };
   return (
     <nav class="actions" aria-label="Ask Claude Code">
       <For each={ACTIONS}>
@@ -204,10 +209,23 @@ function Actions() {
           </button>
         )}
       </For>
-      <Show when={asking()}>
-        {(asked) => (
-          <div class="asking">
-            <p>{`Which layers to ${asked().action.label.toLowerCase()}? Pick one, or select them in Figma.`}</p>
+    </nav>
+  );
+}
+
+// The plugin's question of which layers, at the left of the talk as a reply is, with a button for
+// each layer at the top of the page, scrolled into view.
+function Asking() {
+  return (
+    <Show when={asking()}>
+      {(asked) => (
+        <div
+          class="theirs asking"
+          ref={(element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }))}
+        >
+          <span class="name">Utsushi</span>
+          <p class="reply">{`Which layers to ${asked().action.label.toLowerCase()}? Pick one, or select them in Figma.`}</p>
+          <div class="choices">
             <For each={asked().frames}>
               {(frame) => (
                 <button type="button" onClick={() => void pick(asked().action, frame)}>
@@ -216,9 +234,9 @@ function Actions() {
               )}
             </For>
           </div>
-        )}
-      </Show>
-    </nav>
+        </div>
+      )}
+    </Show>
   );
 }
 
@@ -261,6 +279,7 @@ export default function App() {
         <ol>
           <For each={entries()}>{(entry) => <Exchange entry={entry} />}</For>
         </ol>
+        <Asking />
       </section>
       <Show when={status().is === "connected"}>
         <Actions />
