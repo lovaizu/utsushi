@@ -105,9 +105,16 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
   return api;
 }
 
-/** Gives the Plugin API of the file `file`, whose storage keeps what the plugin main sets in it. */
-export function figmaOf(file: File): Figma & { storage: Map<string, unknown> } {
+/**
+ * Gives the Plugin API of the file `file`, whose storage keeps what the plugin main sets in it, and
+ * whose `sizes` holds each size that the plugin main made its window, in order.
+ */
+export function figmaOf(file: File): Figma & {
+  storage: Map<string, unknown>;
+  sizes: Array<[number, number]>;
+} {
   const storage = new Map<string, unknown>(file.key === undefined ? [] : [["key", file.key]]);
+  const sizes: Array<[number, number]> = [];
   const nodes = new Map<string, Node>();
   const root = nodeOf({ id: "0:0", name: file.name, type: "DOCUMENT", children: [] }, null, nodes);
   const pages = (file.pages ?? [{ id: "0:1", name: "Page 1", children: [] }]).map((page, at) =>
@@ -120,6 +127,8 @@ export function figmaOf(file: File): Figma & { storage: Map<string, unknown> } {
   });
   return {
     storage,
+    sizes,
+    ui: { resize: (width: number, height: number) => void sizes.push([width, height]) },
     clientStorage: {
       getAsync: async (key: string) => storage.get(key),
       setAsync: async (key: string, value: unknown) => void storage.set(key, value),
@@ -144,5 +153,5 @@ export function figmaOf(file: File): Figma & { storage: Map<string, unknown> } {
       return bytes === undefined ? null : { getBytesAsync: async () => bytes };
     },
     base64Encode: (bytes: Uint8Array) => Buffer.from(bytes).toString("base64"),
-  } as unknown as Figma & { storage: Map<string, unknown> };
+  } as unknown as Figma & { storage: Map<string, unknown>; sizes: Array<[number, number]> };
 }

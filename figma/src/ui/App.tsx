@@ -2,6 +2,7 @@
 // for a message.
 import { createSignal, For, Show } from "solid-js";
 import type { Entry } from "../../../plugins/utsushi/protocol";
+import { ask } from "./api/plugin";
 import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
 
@@ -160,10 +161,33 @@ function Form(props: {
   );
 }
 
+// A grip at the window's bottom right corner, which the designer drags to make the window larger or
+// smaller, as Figma's window has no edge of its own to drag.
+function Grip() {
+  const start = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+    const grip = event.currentTarget;
+    grip.setPointerCapture(event.pointerId);
+    const from = { x: event.screenX, y: event.screenY, width: innerWidth, height: innerHeight };
+    const move = (moved: PointerEvent) =>
+      void ask("resize", {
+        width: from.width + moved.screenX - from.x,
+        height: from.height + moved.screenY - from.y,
+      });
+    const end = () => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", end);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", end);
+  };
+  return <div class="grip" title="Drag to resize" aria-hidden="true" onPointerDown={start} />;
+}
+
 /**
  * The plugin UI, as a talk: what to do next where the plugin isn't connected, the field for the key
  * while the plugin asks for it, and each message of this run with its reply; and, once connected,
- * the field in which the designer writes to Claude Code, at the bottom.
+ * the field in which the designer writes to Claude Code, at the bottom; and the grip that resizes
+ * the window.
  */
 export default function App() {
   return (
@@ -186,6 +210,7 @@ export default function App() {
           act={send}
         />
       </Show>
+      <Grip />
     </main>
   );
 }

@@ -11,11 +11,51 @@ import {
 import { captureOf, type CaptureFigma } from "./capture";
 import { drawnOf, type DrawFigma } from "./draw";
 
-// Where the plugin keeps the key in Figma's storage for the plugin, on the designer's computer.
+// Where the plugin keeps the key, and the size of its window, in Figma's storage for the plugin, on
+// the designer's computer.
 const KEY_STORAGE = "key";
+const SIZE_STORAGE = "size";
+
+/** The size of the plugin's window until the designer changes it: wide enough for a talk. */
+export const WINDOW = { width: 420, height: 640 };
+
+// The least and the most that the designer can make the window, so that it can't vanish or outgrow
+// the screen.
+const LEAST = { width: 300, height: 400 };
+const MOST = { width: 1200, height: 1600 };
 
 /** The part of Figma's Plugin API that the answers read and write. */
-export type Figma = Pick<PluginAPI, "clientStorage"> & CaptureFigma & DrawFigma;
+export type Figma = Pick<PluginAPI, "clientStorage"> & {
+  ui: Pick<UIAPI, "resize">;
+} & CaptureFigma &
+  DrawFigma;
+
+// The size `width` by `height`, each rounded and kept between LEAST and MOST.
+function sizeOf(width: number, height: number): { width: number; height: number } {
+  const within = (value: number, least: number, most: number) =>
+    Math.min(most, Math.max(least, Math.round(value)));
+  return {
+    width: within(width, LEAST.width, MOST.width),
+    height: within(height, LEAST.height, MOST.height),
+  };
+}
+
+/**
+ * Gives the size of the plugin's window: the one that the designer last made it, as the plugin's
+ * storage keeps it, or WINDOW where it keeps none.
+ */
+export async function windowOf(figma: Pick<PluginAPI, "clientStorage">): Promise<{
+  width: number;
+  height: number;
+}> {
+  const kept: unknown = await figma.clientStorage.getAsync(SIZE_STORAGE);
+  const { width, height } = (kept ?? {}) as Record<string, unknown>;
+  return isLength(width) && isLength(height) ? sizeOf(width, height) : WINDOW;
+}
+
+function isLength(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
 
 function isIds(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((each) => typeof each === "string");
@@ -28,10 +68,11 @@ function isIds(value: unknown): value is string[] {
  */
 export function askOf(message: unknown, origin: string): Ask | undefined {
   if (origin !== ADDRESS || typeof message !== "object" || message === null) return undefined;
-  const { id, ask, key, layers, pictures } = message as Record<string, unknown>;
+  const { id, ask, key, layers, pictures, width, height } = message as Record<string, unknown>;
   if (typeof id !== "number") return undefined;
   if (ask === "hello" || ask === "selection") return { id, ask };
   if (ask === "keep-key" && typeof key === "string") return { id, ask, key };
+  if (ask === "resize" && isLength(width) && isLength(height)) return { id, ask, width, height };
   if (ask === "capture" && isIds(layers)) return { id, ask, layers };
   if (ask === "images" && isIds(layers) && isIds(pictures)) return { id, ask, layers, pictures };
   return undefined;
@@ -52,6 +93,8 @@ function madeOf(
  * plugin's storage, or null where none is, and the file's name; to `selection`, the file's name and
  * each layer selected on the page shown, by its id and name, in the order Figma gives them; to
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
+ * `resize`, an empty answer, once the window is the size asked, kept between the least and the most
+ * size, and the plugin's storage keeps that size for the next time it opens; to
  * `capture`, what capture.ts's captureOf() gives; and to `images`, what draw.ts's drawnOf() gives.
  * Where Figma throws while it captures or draws, answers what it said, as protocol's Failed gives
  * it, in place of the capture or the drawing.
@@ -74,6 +117,12 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
   if (ask.ask === "selection") {
     const layers = figma.currentPage.selection.map(({ id, name }) => ({ id, name }));
     return { id: ask.id, answer: { file: figma.root.name, layers } };
+  }
+  if (ask.ask === "resize") {
+    const { width, height } = sizeOf(ask.width, ask.height);
+    figma.ui.resize(width, height);
+    await figma.clientStorage.setAsync(SIZE_STORAGE, { width, height });
+    return { id: ask.id, answer: {} };
   }
   await figma.clientStorage.setAsync(KEY_STORAGE, ask.key);
   return { id: ask.id, answer: {} };

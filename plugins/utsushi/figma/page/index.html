@@ -197,6 +197,27 @@
       kbd {
         font: inherit;
       }
+      /* The grip that resizes the window, drawn as three short strokes in the bottom right corner. */
+      .grip {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        width: 14px;
+        height: 14px;
+        cursor: nwse-resize;
+        touch-action: none;
+        background: linear-gradient(
+          135deg,
+          transparent 0 45%,
+          var(--ink-soft) 45% 52%,
+          transparent 52% 64%,
+          var(--ink-soft) 64% 71%,
+          transparent 71% 83%,
+          var(--ink-soft) 83% 90%,
+          transparent 90%
+        );
+        opacity: 0.5;
+      }
     </style>
     <script type="module" src="/index.js"></script>
   </head>

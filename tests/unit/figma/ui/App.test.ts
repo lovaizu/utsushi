@@ -185,7 +185,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 2. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 3. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
 
@@ -308,4 +308,25 @@ test("Given the plugin UI asking for the key, when the designer presses Enter in
   await connectedWith(undefined);
 
   expect(press(typed(root, "Key", KEY), "Enter")).toBe(false);
+});
+
+test("Given the plugin UI open, when the designer drags the grip at the bottom right corner, then the window follows the drag until the designer lets go", async () => {
+  const root = shown();
+  const figma = openIn({ ...FILE, key: KEY });
+  startServer();
+  void connect();
+  await settled();
+  const grip = root.querySelector<HTMLElement>(".grip")!;
+  grip.setPointerCapture = () => {};
+  const from = { width: innerWidth, height: innerHeight };
+
+  grip.dispatchEvent(
+    new PointerEvent("pointerdown", { screenX: 100, screenY: 100, bubbles: true }),
+  );
+  grip.dispatchEvent(new PointerEvent("pointermove", { screenX: 150, screenY: 130 }));
+  grip.dispatchEvent(new PointerEvent("pointerup", { screenX: 150, screenY: 130 }));
+  grip.dispatchEvent(new PointerEvent("pointermove", { screenX: 400, screenY: 400 }));
+  await settled();
+
+  expect(figma.sizes).toEqual([[from.width + 50, from.height + 30]]);
 });

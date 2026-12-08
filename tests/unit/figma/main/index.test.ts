@@ -16,10 +16,12 @@ Object.assign(globalThis, {
   },
 });
 await import("../../../../figma/src/main/index");
+// The plugin main shows its window once it has read the size it keeps.
+await Bun.sleep(0);
 
-test("Given the designer opens the plugin, when Figma runs the plugin main, then it shows ui.html in a window named Utsushi, 360 by 560", () => {
+test("Given a plugin that keeps no size of its window, when Figma runs the plugin main, then it shows ui.html in a window named Utsushi, 420 by 640", () => {
   expect(shown).toEqual([
-    ["<p>the page of ui.html</p>", { width: 360, height: 560, title: "Utsushi" }],
+    ["<p>the page of ui.html</p>", { width: 420, height: 640, title: "Utsushi" }],
   ]);
 });
 
@@ -30,7 +32,7 @@ test("Given the plugin UI at the server's address, when it asks hello, then the 
 
   expect(posted).toEqual([
     [
-      { id: 1, answer: { version: 2, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" } },
+      { id: 1, answer: { version: 3, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" } },
       { origin: "http://localhost:7468" },
     ],
   ]);

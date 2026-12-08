@@ -75,7 +75,7 @@ async function read(reader: ReadableStreamDefaultReader<string>, events: number)
 // Opens the stream as the plugin UI does.
 async function follow(served: Served): Promise<ReadableStreamDefaultReader<string>> {
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "2", "X-Utsushi-File": "Landing%20page" },
+    headers: { "X-Utsushi-Version": "3", "X-Utsushi-File": "Landing%20page" },
   });
   return response.body!.pipeThrough(new TextDecoderStream()).getReader();
 }
@@ -223,7 +223,7 @@ test("Given the server, when the plugin UI connects, then it answers 200 with a 
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "2", "X-Utsushi-File": "Landing%20page" },
+    headers: { "X-Utsushi-Version": "3", "X-Utsushi-File": "Landing%20page" },
   });
 
   expect({
@@ -419,7 +419,7 @@ test("Given a plugin UI that connects without naming its file, when the server t
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "2" },
+    headers: { "X-Utsushi-Version": "3" },
   });
 
   expect({ status: response.status, text: await response.text() }).toEqual({
@@ -432,7 +432,7 @@ test("Given a plugin UI that names its file in a form that doesn't decode, when 
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "2", "X-Utsushi-File": "%E0%A4%A" },
+    headers: { "X-Utsushi-Version": "3", "X-Utsushi-File": "%E0%A4%A" },
   });
 
   expect({ status: response.status, text: await response.text() }).toEqual({

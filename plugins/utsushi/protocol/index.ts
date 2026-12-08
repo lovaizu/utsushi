@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 2;
+export const VERSION = 3;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -96,13 +96,15 @@ export type ServerEvents = {
 /**
  * The fields of each kind of ask of the plugin UI to the plugin main, by its name: `hello`, for the
  * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
- * for the file and the layers selected now; `keep-key`, to keep `key` as the plugin's key; and each
- * ask of the server, which the plugin UI carries, as ServerAsks gives it.
+ * for the file and the layers selected now; `keep-key`, to keep `key` as the plugin's key; `resize`,
+ * to make the plugin's window `width` by `height` and keep that size for the next time it opens;
+ * and each ask of the server, which the plugin UI carries, as ServerAsks gives it.
  */
 export type Asks = {
   hello: Record<never, never>;
   selection: Record<never, never>;
   "keep-key": { key: string };
+  resize: { width: number; height: number };
 } & ServerAsks;
 
 /** An ask of the plugin UI, with the id that its answer comes back under. */
@@ -190,6 +192,7 @@ export type Answers = {
   hello: { version: number; key: string | null; file: string };
   selection: { file: string; layers: Layer[] };
   "keep-key": Record<string, never>;
+  resize: Record<string, never>;
   /**
    * The capture; or the ids of the layers asked that the file no longer holds; or what Figma said
    * where it failed.

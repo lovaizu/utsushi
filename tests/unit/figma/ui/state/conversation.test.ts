@@ -98,7 +98,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
 
   expect(status()).toEqual({
     is: "wrong-version",
-    said: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 2",
+    said: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 3",
   });
 });
 

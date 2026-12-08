@@ -1,7 +1,7 @@
 // The unit tests of which messages of the plugin UI the plugin main takes as asks, and what it
 // answers to each, on a double of a Figma file.
 import { expect, test } from "bun:test";
-import { answerOf, askOf } from "../../../../figma/src/main/asks";
+import { answerOf, askOf, windowOf } from "../../../../figma/src/main/asks";
 import { captureOf } from "../../../../figma/src/main/capture";
 import { figmaOf } from "../file";
 
@@ -73,7 +73,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 2, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
+    answer: { version: 3, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
   });
 });
 
@@ -82,7 +82,7 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 2, key: null, file: "Landing page" },
+    answer: { version: 3, key: null, file: "Landing page" },
   });
 });
 
@@ -180,4 +180,61 @@ test("Given a vector that Figma fails to draw, when the plugin UI asks its image
   const answer = await answerOf(figma, { id: 6, ask: "images", layers: ["1:4"], pictures: [] });
 
   expect(answer).toEqual({ id: 6, answer: { failed: `Error: ${FAILED}` } });
+});
+
+test("Given an ask to resize the window from the server's page, when the plugin main reads it, then it takes it with the size", () => {
+  expect(askOf({ id: 4, ask: "resize", width: 500, height: 700 }, ADDRESS)).toEqual({
+    id: 4,
+    ask: "resize",
+    width: 500,
+    height: 700,
+  });
+});
+
+test("Given an ask to resize the window with a size that isn't a number, when the plugin main reads it, then it takes nothing", () => {
+  expect(askOf({ id: 4, ask: "resize", width: "500", height: 700 }, ADDRESS)).toBeUndefined();
+  expect(askOf({ id: 4, ask: "resize", width: 500, height: Infinity }, ADDRESS)).toBeUndefined();
+});
+
+test("Given an ask to resize the window, when the plugin main answers it, then the window takes the size, rounded, and the plugin keeps it", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+
+  const answer = await answerOf(figma, { id: 4, ask: "resize", width: 500.4, height: 700.6 });
+
+  expect(answer).toEqual({ id: 4, answer: {} });
+  expect(figma.sizes).toEqual([[500, 701]]);
+  expect(figma.storage.get("size")).toEqual({ width: 500, height: 701 });
+});
+
+test("Given an ask to resize the window past the least and the most size, when the plugin main answers it, then the window stops at them", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+
+  await answerOf(figma, { id: 4, ask: "resize", width: 100, height: 9000 });
+  await answerOf(figma, { id: 5, ask: "resize", width: 9000, height: 100 });
+
+  expect(figma.sizes).toEqual([
+    [300, 1600],
+    [1200, 400],
+  ]);
+});
+
+test("Given a plugin that keeps no size, when the plugin main reads the size of its window, then it gives 420 by 640", async () => {
+  expect(await windowOf(figmaOf({ name: "Landing page", selection: [] }))).toEqual({
+    width: 420,
+    height: 640,
+  });
+});
+
+test("Given a plugin that keeps the size the designer made its window, when the plugin main reads the size of its window, then it gives that size", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+  figma.storage.set("size", { width: 520, height: 800 });
+
+  expect(await windowOf(figma)).toEqual({ width: 520, height: 800 });
+});
+
+test("Given a plugin that keeps a size that isn't one, when the plugin main reads the size of its window, then it gives 420 by 640", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+  figma.storage.set("size", { width: "wide" });
+
+  expect(await windowOf(figma)).toEqual({ width: 420, height: 640 });
 });

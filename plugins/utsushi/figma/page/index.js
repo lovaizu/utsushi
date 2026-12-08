@@ -3857,8 +3857,9 @@ var _tmpl$5 = /* @__PURE__ */ template(`<kbd>`);
 var _tmpl$6 = /* @__PURE__ */ template(`<p class=keys>`);
 var _tmpl$7 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
 var _tmpl$8 = /* @__PURE__ */ template(`<button type=submit>`);
-var _tmpl$9 = /* @__PURE__ */ template(`<main><section class=talk><!><ol>`);
-var _tmpl$10 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$9 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
+var _tmpl$10 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol></section><!><!>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<p role=status>`);
 function Layers(props) {
   return memo(() => {
     return memo(() => {
@@ -4052,22 +4053,49 @@ function Form(props) {
   });
   return _el$12;
 }
-function App() {
+function Grip() {
+  const start = (event) => {
+    const grip = event.currentTarget;
+    grip.setPointerCapture(event.pointerId);
+    const from = {
+      x: event.screenX,
+      y: event.screenY,
+      width: innerWidth,
+      height: innerHeight
+    };
+    const move = (moved) => void ask("resize", {
+      width: from.width + moved.screenX - from.x,
+      height: from.height + moved.screenY - from.y
+    });
+    const end = () => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", end);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", end);
+  };
   var _el$17 = _tmpl$9();
-  var _el$18 = _el$17.firstChild;
+  _el$17._$$pointerdown = start;
+  return _el$17;
+}
+function App() {
+  var _el$18 = _tmpl$10();
   var _el$19 = _el$18.firstChild;
-  var _el$20 = _el$19.nextSibling;
-  insert(_el$18, createComponent(Show, {
+  var _el$20 = _el$19.firstChild;
+  var _el$21 = _el$20.nextSibling;
+  var _el$22 = _el$19.nextSibling;
+  var _el$23 = _el$22.nextSibling;
+  insert(_el$19, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$21 = _tmpl$10();
-      insert(_el$21, notice);
-      return _el$21;
+      var _el$24 = _tmpl$11();
+      insert(_el$24, notice);
+      return _el$24;
     })()
-  }), _el$19);
-  insert(_el$18, (() => {
+  }), _el$20);
+  insert(_el$19, (() => {
     var _c$3 = memo(() => {
       return status().is === "asking-key";
     });
@@ -4079,14 +4107,14 @@ function App() {
         act: giveKey
       }) : undefined;
     };
-  })(), _el$20);
-  insert(_el$20, createComponent(For, {
+  })(), _el$21);
+  insert(_el$21, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$17, (() => {
+  insert(_el$18, (() => {
     var _c$4 = memo(() => {
       return status().is === "connected";
     });
@@ -4099,10 +4127,15 @@ function App() {
         act: send
       }) : undefined;
     };
-  })(), null);
-  return _el$17;
+  })(), _el$22);
+  insert(_el$18, createComponent(Grip, {}), _el$23);
+  return _el$18;
 }
-delegateEvents(["input", "keydown"]);
+delegateEvents([
+  "input",
+  "keydown",
+  "pointerdown"
+]);
 
 // figma/src/ui/index.tsx
 render(() => createComponent(App, {}), document.body);
