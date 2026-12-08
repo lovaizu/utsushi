@@ -3483,7 +3483,7 @@ var FIGMA = "https://www.figma.com";
 var last = 0;
 var waiting = new Map;
 window.addEventListener("message", (event) => {
-  if (event.source !== window.parent)
+  if (event.origin !== FIGMA)
     return;
   const answer = event.data?.pluginMessage;
   const hear = typeof answer?.id === "number" ? waiting.get(answer.id) : undefined;

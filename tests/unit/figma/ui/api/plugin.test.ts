@@ -9,11 +9,9 @@ import { settle } from "../browser";
 const posted: unknown[][] = [];
 window.postMessage = ((...args: unknown[]) => posted.push(args)) as typeof window.postMessage;
 
-// Has Figma's window hand the plugin UI `pluginMessage`, from `source`.
-function hand(pluginMessage: unknown, source: unknown = window): void {
-  window.dispatchEvent(
-    new MessageEvent("message", { data: { pluginMessage }, source: source as Window }),
-  );
+// Has Figma hand the plugin UI `pluginMessage`, from `origin`.
+function hand(pluginMessage: unknown, origin = "https://www.figma.com"): void {
+  window.dispatchEvent(new MessageEvent("message", { data: { pluginMessage }, origin }));
 }
 
 test("Given the plugin UI, when it asks the plugin main to keep a key, then it posts the ask with an id to Figma's window, with the plugin's id, for Figma's origin alone", () => {
@@ -45,13 +43,13 @@ test("Given two asks waiting, when Figma's window hands the answer of the second
   expect(first).toBeUndefined();
 });
 
-test("Given an ask waiting, when a window other than Figma's hands its answer, then the ask still waits", async () => {
+test("Given an ask waiting, when an origin other than Figma's hands its answer, then the ask still waits", async () => {
   posted.length = 0;
   let answered: unknown;
   void ask("hello", {}).then((answer) => (answered = answer));
   const id = (posted[0]![0] as { pluginMessage: { id: number } }).pluginMessage.id;
 
-  hand({ id, answer: { version: 2, key: null, file: "Landing page" } }, null);
+  hand({ id, answer: { version: 2, key: null, file: "Landing page" } }, "http://localhost:7468");
   await settle();
 
   expect(answered).toBeUndefined();

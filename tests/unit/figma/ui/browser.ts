@@ -76,7 +76,7 @@ export function openIn(file: File, more: Record<string, unknown> = {}) {
     const ask = askOf(message.pluginMessage, location.origin)!;
     const { id, answer } = await answerOf(figma, ask);
     const data = { pluginMessage: { id, answer: { ...answer, ...more } } };
-    window.dispatchEvent(new MessageEvent("message", { data, source: window }));
+    window.dispatchEvent(new MessageEvent("message", { data, origin: "https://www.figma.com" }));
   }) as typeof window.postMessage;
   return figma;
 }

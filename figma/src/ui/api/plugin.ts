@@ -13,9 +13,10 @@ const FIGMA = "https://www.figma.com";
 let last = 0;
 const waiting = new Map<number, (answer: Answer["answer"]) => void>();
 
-// Figma's window alone hands the plugin main's answers to the plugin UI.
+// Figma's origin alone hands the plugin main's answers to the plugin UI: they come from a window of
+// Figma's other than the one that the plugin UI asks.
 window.addEventListener("message", (event: MessageEvent) => {
-  if (event.source !== window.parent) return;
+  if (event.origin !== FIGMA) return;
   const answer = (event.data as { pluginMessage?: Partial<Answer> } | null)?.pluginMessage;
   const hear = typeof answer?.id === "number" ? waiting.get(answer.id) : undefined;
   if (hear === undefined) return;
