@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 4;
+  var VERSION = 5;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -132,6 +132,7 @@
 
   // figma/src/main/asks.ts
   var KEY_STORAGE = "key";
+  var PREFERENCES_STORAGE = "preferences";
   var WINDOW = { width: 420, height: 640 };
   function askOf(message, origin) {
     return origin === ADDRESS ? message : undefined;
@@ -150,7 +151,8 @@
     if (ask.ask === "hello") {
       const kept = await figma2.clientStorage.getAsync(KEY_STORAGE);
       const key = typeof kept === "string" ? kept : null;
-      return { id: ask.id, answer: { version: VERSION, key, file: figma2.root.name } };
+      const preferences = await figma2.clientStorage.getAsync(PREFERENCES_STORAGE) ?? {};
+      return { id: ask.id, answer: { version: VERSION, key, file: figma2.root.name, preferences } };
     }
     if (ask.ask === "selection") {
       const layerOf = ({ id, name }) => ({ id, name });
@@ -165,6 +167,10 @@
     }
     if (ask.ask === "resize") {
       figma2.ui.resize(ask.width, ask.height);
+      return { id: ask.id, answer: {} };
+    }
+    if (ask.ask === "keep-preferences") {
+      await figma2.clientStorage.setAsync(PREFERENCES_STORAGE, ask.preferences);
       return { id: ask.id, answer: {} };
     }
     await figma2.clientStorage.setAsync(KEY_STORAGE, ask.key);

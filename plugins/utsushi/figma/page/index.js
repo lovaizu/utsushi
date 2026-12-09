@@ -9787,6 +9787,20 @@ function createContext2(defaultValue, options) {
 function useContext(context) {
   return getContext(context);
 }
+function children(fn) {
+  const c = createMemo(fn, {
+    lazy: true
+  });
+  const memo = createMemo(() => flatten(c()), {
+    lazy: true,
+    sync: true
+  });
+  memo.toArray = () => {
+    const v = memo();
+    return Array.isArray(v) ? v : v != null ? [v] : [];
+  };
+  return memo;
+}
 var NoHydrateContext = {
   id: Symbol("NoHydrateContext"),
   defaultValue: false
@@ -9983,6 +9997,55 @@ function Show(props) {
   }, {
     sync: true
   });
+}
+function Switch(props) {
+  const chs = children(() => props.children);
+  const switchFunc = createMemo(() => {
+    const mps = chs.toArray();
+    let func = () => {
+      return;
+    };
+    for (let i = 0;i < mps.length; i++) {
+      const index = i;
+      const mp = mps[i];
+      if (mp == null)
+        continue;
+      const prevFunc = func;
+      const conditionValue = createMemo(() => prevFunc() ? undefined : mp.when, undefined);
+      const condition = mp.keyed ? conditionValue : createMemo(conditionValue, {
+        equals: (a, b) => !a === !b,
+        sync: true
+      });
+      func = () => {
+        const prev = prevFunc();
+        if (prev)
+          return prev;
+        const c = condition();
+        return c ? [index, c, conditionValue, mp] : undefined;
+      };
+    }
+    return func;
+  }, {
+    sync: true
+  });
+  let shown;
+  return createMemo(() => {
+    const sel = shown = switchFunc()();
+    if (!sel)
+      return props.fallback;
+    const [index, value, conditionValue, mp] = sel;
+    const child = mp.children;
+    const fn = typeof child === "function" && child.length > 0;
+    return fn ? mp.keyed ? untrack(() => child(value), IS_DEV) : untrack(() => child(() => {
+      verdict && shown === sel || untrack(switchFunc)()?.[0] === index || narrowedError("Match");
+      return conditionValue();
+    }), IS_DEV) : child;
+  }, {
+    sync: true
+  });
+}
+function Match(props) {
+  return props;
 }
 // node_modules/solid-js/dist/internal.js
 var heldRead2 = heldRead;
@@ -10339,6 +10402,21 @@ function findOwner(node, state) {
     distance++;
     node = parentOf(node);
   }
+}
+function setProperty(node, name, value) {
+  if (isHydrating2(node))
+    return;
+  const nodeName = node.nodeName;
+  if (name === "value" && nodeName === "SELECT")
+    writeSelectValue(node, value);
+  else if ((name === "value" || name === "defaultValue") && (nodeName === "INPUT" || nodeName === "TEXTAREA")) {
+    if (value == null && /^(checkbox|radio)$/.test(node.type))
+      node.removeAttribute("value");
+    else
+      node[name] = value ?? "";
+  } else
+    node[name] = value;
+  reclaimAttribute(node, name);
 }
 var claimHandlers = null;
 var claimAttributeSets = [];
@@ -10753,6 +10831,26 @@ function getNextElement(template) {
     sharedConfig2.completed.add(node);
   sharedConfig2.registry.delete(key);
   return node;
+}
+function getNextMarker(start) {
+  let end = start, count = 0, current = [];
+  if (isHydrating2(start)) {
+    while (end) {
+      if (end.nodeType === 8) {
+        const v = end.nodeValue;
+        if (v === "$")
+          count++;
+        else if (v === "/") {
+          if (count === 0)
+            return [end, current];
+          count--;
+        }
+      }
+      current.push(end);
+      end = end.nextSibling;
+    }
+  }
+  return [end, current];
 }
 function runHydrationEvents() {
   if (sharedConfig2.events && !sharedConfig2.events.queued) {
@@ -11984,6 +12082,10 @@ function sourceOf(event) {
   }
   return currentSource();
 }
+function isFocusFromKeyboard() {
+  install();
+  return modality === "keyboard" && !restoring && !moving && !windowLeft;
+}
 function restoreFocus(el) {
   install();
   restoring = true;
@@ -12134,6 +12236,270 @@ function inputSource() {
 }
 function createChange(context, source = inputSource()) {
   return changeFrom(context, source);
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/storage/storage.js
+var readSaved = `function(k,i){var c=window.__uiSdkStorage||(window.__uiSdkStorage={}),n=k+":"+i;if(!(n in c)){var s=null;try{if(k==="cookie"){var m=("; "+document.cookie).split("; "+encodeURIComponent(i)+"=");if(m.length>1)s=decodeURIComponent(m[1].split(";")[0])}else s=(k==="local"?localStorage:sessionStorage).getItem(i)}catch(e){}c[n]=s}return c[n]}`;
+var seed2 = `function(k,i,a,v){try{var s=(${readSaved})(k,i),t=document.currentScript,r=t&&t.previousElementSibling;if(r&&s!==null&&v.indexOf(s)>-1)r.setAttribute(a,s)}catch(e){}}`;
+var literal = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
+
+// node_modules/@ui-sdk/core/dist/foundation/preferences/preference.js
+var checkAttribute = (attribute) => {
+  if (!/^data-[a-z0-9-]+$/.test(attribute)) {
+    throw new Error(`A preference only shows itself on data-* attributes, not "${attribute}".`);
+  }
+};
+function followIn(source, store, key) {
+  const write = () => {
+    const next = source.get();
+    if (store.get()[key] !== next) {
+      store.set({ [key]: next });
+    }
+  };
+  let stopped = false;
+  let unsubscribe;
+  queueMicrotask(() => {
+    if (stopped) {
+      return;
+    }
+    unsubscribe = source.subscribe(write);
+    write();
+  });
+  return () => {
+    stopped = true;
+    unsubscribe?.();
+  };
+}
+function createPreference(options) {
+  checkAttribute(options.attribute);
+  const { storage, values } = options;
+  const isValue = (value2) => value2 != null && values.includes(value2);
+  if (!isValue(options.defaultValue)) {
+    throw new Error(`"${options.defaultValue}" isn't one of the preference's values.`);
+  }
+  let synced = storage?.readsOnServer ? storage.get() : undefined;
+  const startValue = isValue(synced) ? synced : options.defaultValue;
+  let value = startValue;
+  const initialState = { value: startValue };
+  let state = initialState;
+  const listeners = /* @__PURE__ */ new Set;
+  let peeked;
+  let changed = false;
+  const shown = () => {
+    if (synced !== undefined || changed || !storage || storage.readsOnServer) {
+      return value;
+    }
+    peeked ??= storage.get();
+    return isValue(peeked) ? peeked : value;
+  };
+  const get = () => {
+    const current = shown();
+    if (state.value !== current) {
+      state = { value: current };
+    }
+    return state;
+  };
+  const set = (next, change = {}) => {
+    if (next === shown() || !isValue(next)) {
+      return false;
+    }
+    const reason = change.reason ?? "imperative";
+    const details = createDetails({ reason, event: change.event }, changeSource(reason, change.event));
+    options.onValueChange?.(next, details);
+    if (details.canceled) {
+      return false;
+    }
+    value = next;
+    changed = true;
+    if (reason !== "restore" && reason !== "storage-sync" && storage?.set(next)) {
+      synced = next;
+    }
+    const current = get();
+    for (const listener of [...listeners]) {
+      listener(current);
+    }
+    return true;
+  };
+  let unwatch;
+  const subscribe = (listener) => {
+    const entry = (state2) => listener(state2);
+    listeners.add(entry);
+    if (listeners.size === 1 && storage) {
+      const current = storage.get();
+      if (current !== synced) {
+        const first = synced === undefined;
+        synced = current;
+        if (isValue(current)) {
+          set(current, { reason: "restore" });
+        } else if (!first) {
+          set(options.defaultValue, { reason: "restore" });
+        }
+      }
+      unwatch = storage.subscribe((next) => {
+        synced = next;
+        set(isValue(next) ? next : options.defaultValue, {
+          reason: "storage-sync"
+        });
+      });
+    }
+    return () => {
+      if (!listeners.delete(entry) || listeners.size > 0) {
+        return;
+      }
+      unwatch?.();
+      unwatch = undefined;
+    };
+  };
+  return {
+    attribute: options.attribute,
+    global: options.global ?? false,
+    values,
+    defaultValue: options.defaultValue,
+    storage,
+    initialState,
+    get,
+    set,
+    subscribe,
+    follow: (store, key) => followIn({ get, subscribe }, store, key)
+  };
+}
+function preferencesScript(preferences) {
+  const list = preferences.map((preference) => {
+    checkAttribute(preference.attribute);
+    const { storage } = preference;
+    return [
+      storage?.kind ?? null,
+      storage?.id ?? null,
+      preference.attribute,
+      preference.global,
+      preference.values,
+      preference.defaultValue
+    ];
+  });
+  return `(function(r,p){var t=document.currentScript,e=t&&t.parentElement;for(var j=0;j<p.length;j++){try{var x=p[j],s=x[0]?r(x[0],x[1]):null;if(x[4].indexOf(s)<0)s=x[5];var o=x[3]?document.documentElement:e;if(o)o.setAttribute(x[2],s)}catch(n){}}})(${readSaved},${literal(list)})`;
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/preferences/color-scheme.js
+init_env();
+var sharedByView = /* @__PURE__ */ new WeakMap;
+function sharedOf(view) {
+  if (!view || typeof view.matchMedia !== "function") {
+    return;
+  }
+  let shared = sharedByView.get(view);
+  if (shared) {
+    return shared;
+  }
+  const query = view.matchMedia("(prefers-color-scheme: dark)");
+  const listeners = /* @__PURE__ */ new Set;
+  shared = {
+    query,
+    supported: query.media !== "not all",
+    listeners,
+    notify: () => {
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    }
+  };
+  sharedByView.set(view, shared);
+  return shared;
+}
+var resolve2 = (value, system) => value === "system" ? system : value;
+function createColorScheme(options = {}) {
+  const initial = options.initial ?? "unknown";
+  const choice = createPreference({
+    values: ["system", "light", "dark"],
+    defaultValue: options.defaultValue ?? "system",
+    attribute: "data-color-scheme",
+    global: options.global,
+    storage: options.storage,
+    onValueChange: options.onValueChange
+  });
+  const shared = () => sharedOf(options.view ?? (isBrowser ? window : undefined));
+  const listeners = /* @__PURE__ */ new Set;
+  const systemNow = () => {
+    const current = shared();
+    const system = current?.supported ? current.query.matches ? "dark" : "light" : initial;
+    return system;
+  };
+  const snapshot = (value, system) => {
+    const next = {
+      value,
+      system,
+      resolved: resolve2(value, system)
+    };
+    return next;
+  };
+  const initialState = snapshot(choice.initialState.value, initial);
+  let state = initialState;
+  const get = () => {
+    const value = choice.get().value;
+    const system = systemNow();
+    if (state.value !== value || state.system !== system) {
+      state = snapshot(value, system);
+    }
+    return state;
+  };
+  const notify = () => {
+    const next = get();
+    for (const listener of [...listeners]) {
+      listener(next);
+    }
+  };
+  let lastSystem;
+  const onSystem = () => {
+    const system = systemNow();
+    if (system === lastSystem) {
+      return;
+    }
+    lastSystem = system;
+    if (system !== "unknown") {
+      options.onSystemValueChange?.(system);
+    }
+    notify();
+  };
+  let unwatchChoice;
+  const subscribe = (listener) => {
+    const entry = (state2) => listener(state2);
+    listeners.add(entry);
+    const current = shared();
+    if (listeners.size === 1) {
+      if (current?.supported) {
+        lastSystem = systemNow();
+        if (current.listeners.size === 0) {
+          current.query.addEventListener("change", current.notify);
+        }
+        current.listeners.add(onSystem);
+      }
+      unwatchChoice = choice.subscribe(notify);
+    }
+    return () => {
+      if (!listeners.delete(entry) || listeners.size > 0) {
+        return;
+      }
+      unwatchChoice?.();
+      unwatchChoice = undefined;
+      if (!current?.listeners.delete(onSystem)) {
+        return;
+      }
+      if (current.listeners.size === 0) {
+        current.query.removeEventListener("change", current.notify);
+      }
+    };
+  };
+  return {
+    attribute: choice.attribute,
+    global: choice.global,
+    values: choice.values,
+    defaultValue: choice.defaultValue,
+    storage: choice.storage,
+    initialState,
+    get,
+    set: choice.set,
+    subscribe,
+    follow: (store, key) => followIn({ get, subscribe }, store, key)
+  };
 }
 
 // node_modules/@ui-sdk/core/dist/foundation/text/locale.js
@@ -14200,6 +14566,9 @@ function inPopupElement(target) {
   }
   return false;
 }
+function ownsEvent(el, event, same = `[data-slot="${el.getAttribute("data-slot")}"]`) {
+  return event.target.closest(same) === el;
+}
 
 // node_modules/@ui-sdk/core/dist/foundation/popups/frame-guards.js
 init_events();
@@ -14362,6 +14731,32 @@ function outsideBox(point, rect) {
 }
 function focusedFrom(el) {
   return el.getRootNode().activeElement;
+}
+var resets = () => globalThis[/* @__PURE__ */ Symbol.for("ui-sdk.popover-reset@2")] ??= /* @__PURE__ */ new WeakMap;
+function resetPopoverStyles(doc, selectors) {
+  let reset = resets().get(doc);
+  if (!reset) {
+    resets().set(doc, reset = { selectors: /* @__PURE__ */ new Set, css: "" });
+  }
+  const known = reset.selectors;
+  if (!selectors.every((selector) => known.has(selector))) {
+    selectors.forEach((selector) => known.add(selector));
+    reset.css = `@layer ui-sdk { :where(${[...known].map((selector) => `${selector}[popover]`).join(", ")}) { inset: auto; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none } }`;
+  }
+  if (reset.css) {
+    writeStyle(doc, "ui-sdk-popover-reset", reset.css);
+  }
+}
+var prepared = /* @__PURE__ */ new WeakSet;
+function prepareReset(selectors) {
+  if (!isBrowser || prepared.has(selectors)) {
+    return;
+  }
+  prepared.add(selectors);
+  ahead(() => {
+    resetPopoverStyles(document, selectors);
+    enforceHidden(document);
+  });
 }
 function watchClose(close) {
   const Watcher = globalThis.CloseWatcher;
@@ -15592,8 +15987,28 @@ function createPopup(primitiveContext, config) {
     internal: Object.assign(core, features)
   };
 }
+function popupState(options) {
+  const open = options.open ?? options.defaultOpen ?? false;
+  const state = {
+    open,
+    mounted: open,
+    trigger: null,
+    payload: undefined,
+    titled: null,
+    described: false,
+    modal: false,
+    presentation: "popover"
+  };
+  return state;
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/popup-slots.js
+init_dev_stub();
 
 // node_modules/@ui-sdk/core/dist/foundation/text/name-check-stub.js
+function nameFrom(_el, _names) {
+  return () => {};
+}
 function checkName(_el, _part, _from) {}
 
 // node_modules/@ui-sdk/core/dist/foundation/kernel/bound-keys.js
@@ -15643,6 +16058,169 @@ function flagWhileBound(store, key, { now = false } = {}) {
   const flag = (value) => now ? store.set({ [key]: value }) : later(store, (draft) => draft[key] = value);
   flag(true);
   return () => flag(false);
+}
+function settleFlag(store, key) {
+  later(store, (draft) => {
+    if (draft[key] === undefined && store.get()[key] === null) {
+      draft[key] = false;
+    }
+  });
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/popup-slots.js
+init_part();
+function triggerKeydown(internal, event, el, key, props) {
+  if (internal.press?.keydown(event, el, key, props) || internal.focus?.keydown(event)) {
+    return;
+  }
+  internal.popup.triggerKeydown(event);
+}
+function contentKeydown(internal, event, el) {
+  if (ownsEvent(el, event)) {
+    internal.popup.keydown(event);
+  }
+}
+function bindPopupContent(el, internal, key, part) {
+  const {
+    preset,
+    control,
+    contentProps,
+    triggerElement,
+    element,
+    popup,
+    press,
+    rules,
+    presentation
+  } = internal;
+  const { placement } = preset;
+  preset.resetStyles?.bind(el);
+  const inline = !!contentProps(key).inline;
+  return (presentation ?? popup).bind(el, {
+    inline,
+    anchor: () => control.anchor() ?? placement?.anchor(el, contentProps().anchor, triggerElement),
+    position: placement && !inline ? () => placement.options(contentProps(key), { side: preset.side, align: "center" }, element("arrow")) : undefined,
+    rendered: part && ((listener) => onProps(part, listener)),
+    initialFocus: press && (() => press.initialFocus(popup.element(), contentProps().initialFocus, rules?.preferredFocus)),
+    chosenFocus: press && (() => (contentProps().initialFocus ?? "auto") !== "auto"),
+    backdrop: () => element("backdrop"),
+    ...rules?.bind?.()
+  });
+}
+function bindTrigger(store, key, next) {
+  if (store.get().trigger === null) {
+    store.set({ trigger: key });
+  }
+  return () => {
+    if (store.get().trigger === key && !store.get().open) {
+      store.set({ trigger: next?.(key) ?? null });
+    }
+  };
+}
+function popupTrigger(slot) {
+  return slot({
+    props: {
+      id: "id",
+      disabled: "boolean",
+      focusableWhenDisabled: "boolean",
+      payload: "value"
+    },
+    state: (state, { key, props }) => ({
+      open: state.open && (state.trigger === null || state.trigger === key),
+      disabled: !!props.disabled
+    }),
+    attrs: (state, { id, key, props, api }) => {
+      const { press, focus, role } = api.internal;
+      return (press ?? focus)?.triggerAttrs(state, id, key, props, role) ?? {};
+    },
+    on: {
+      pointerenter: (event, { api, key, props }) => !props.disabled && api.internal.hover?.enter(event, key, props.payload),
+      pointerleave: (event, { api }) => api.internal.hover?.leave(event),
+      focusin: (event, { api, key, props }) => !props.disabled && api.internal.focus?.enter(key, props.payload, event),
+      focusout: (event, { api }) => api.internal.focus?.leave(event),
+      keydown: (event, { api, el, key, props }) => el && triggerKeydown(api.internal, event, el, key, props)
+    },
+    press: ({ api, key, props }, event) => api.internal.press?.press(key, props, event),
+    bind(el, { api, key, id, store }) {
+      if (dev) {
+        checkName(el, "The trigger", { component: api.internal.label, id });
+      }
+      const unbind = bindTrigger(store, key, api.internal.nextTrigger);
+      if (store.get().trigger === key && !el.hasAttribute("id")) {
+        el.id = `${id}-trigger`;
+      }
+      return unbind;
+    }
+  });
+}
+function popupContent(slot) {
+  return slot({
+    props: {
+      side: "string",
+      align: "string",
+      sideOffset: "number",
+      alignOffset: "number",
+      collisionPadding: "number",
+      container: "value",
+      arrowPadding: "number",
+      anchor: "string",
+      initialFocus: "string",
+      finalFocus: "string",
+      keepMounted: "boolean"
+    },
+    connect: registerPopupElement,
+    role: (state, { api }) => api.internal.role,
+    roles: ["dialog", "alertdialog", "menu", "tooltip"],
+    keys: ["Tab"],
+    state: (state) => ({
+      open: state.open,
+      modal: state.modal,
+      presentation: state.presentation,
+      payload: state.payload
+    }),
+    present: (state, { props, api }) => state.mounted || !!props.keepMounted || api.internal.role === "tooltip",
+    attrs: (state, { id, api }) => {
+      const { role, press, triggerName } = api.internal;
+      return {
+        ...popupContentAttrs(state, id),
+        tabindex: role === "tooltip" ? undefined : "-1",
+        ...press?.contentAttrs(state, id, role),
+        ...triggerName?.contentAttrs(state, id)
+      };
+    },
+    on: {
+      keydown: (event, { api, el }) => el && contentKeydown(api.internal, event, el),
+      pointerenter: (event, { api }) => api.internal.hover?.enter(event),
+      pointerleave: (event, { api }) => api.internal.hover?.leaveContent(event)
+    },
+    bind(el, part) {
+      settleFlag(part.store, "titled");
+      const name = () => {
+        const named = el.hasAttribute("aria-label");
+        if (named !== !!part.store.get().named) {
+          later(part.store, (draft) => {
+            draft.named = named;
+          });
+        }
+      };
+      name();
+      const observer = new MutationObserver(name);
+      observer.observe(el, { attributeFilter: ["aria-label"] });
+      const unbind = bindPopupContent(el, part.api.internal, part.key, part);
+      return () => {
+        observer.disconnect();
+        unbind?.();
+      };
+    }
+  });
+}
+function popupArrow(slot) {
+  return slot({
+    state: (state) => ({ open: state.open }),
+    attrs: (state) => ({ "aria-hidden": "true", ...openAttrs(state.open) }),
+    bind(_, { api }) {
+      api.internal.popup.checkPlacement();
+    }
+  });
 }
 
 // node_modules/@ui-sdk/core/dist/foundation/popups/modal-attribute.js
@@ -15743,6 +16321,217 @@ function createDismissal(options, rules = {}) {
 // node_modules/@ui-sdk/core/dist/components/menu/menu-api.js
 init_env();
 
+// node_modules/@ui-sdk/core/dist/foundation/text/accessible-name.js
+var implicitRoles = [
+  ["button", "button"],
+  ["a[href]", "link"],
+  ["input[type=checkbox][switch]", "switch"],
+  ["input[type=checkbox]", "checkbox"],
+  ["input[type=radio]", "radio"],
+  ["input[type=range]", "slider"],
+  ["dialog", "dialog"],
+  ["h1, h2, h3, h4, h5, h6", "heading"]
+];
+var namedByContent = /* @__PURE__ */ new Set([
+  "button",
+  "cell",
+  "checkbox",
+  "columnheader",
+  "gridcell",
+  "heading",
+  "link",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "option",
+  "radio",
+  "row",
+  "rowheader",
+  "switch",
+  "tab",
+  "treeitem"
+]);
+function roleOf(el) {
+  const explicit = el.getAttribute("role")?.trim().split(/\s+/)[0];
+  if (explicit) {
+    return explicit;
+  }
+  return implicitRoles.find(([selector]) => el.matches(selector))?.[1] ?? "";
+}
+function isHidden3(el) {
+  if (el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") {
+    return true;
+  }
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  return style?.display === "none" || style?.visibility === "hidden";
+}
+function byId(el, id) {
+  const root = el.getRootNode();
+  return root.getElementById?.(id) ?? null;
+}
+function labelledByOf(el) {
+  return (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => id && byId(el, id)).filter((label) => !!label).map((label) => label.getAttribute("aria-label") ?? contentOf(label, true)).join(" ");
+}
+function embeddedName(el) {
+  if (el.localName === "img") {
+    return el.getAttribute("alt") ?? "";
+  }
+  if (el.localName !== "svg") {
+    return "";
+  }
+  return [...el.children].find((child) => child.localName === "title")?.textContent ?? "";
+}
+function nameWithin(el, labelling, hidden) {
+  if (el.matches("input, select, textarea")) {
+    return "";
+  }
+  const own = !labelling && labelledByOf(el) || el.getAttribute("aria-label")?.trim() || embeddedName(el);
+  if (own) {
+    return ` ${own} `;
+  }
+  if (el.localName === "svg") {
+    return "";
+  }
+  const content = contentOf(el, labelling, hidden);
+  const title = el.getAttribute("title");
+  return content || (title ? ` ${title} ` : "");
+}
+function contentOf(el, labelling = false, hidden = isHidden3(el)) {
+  let text = "";
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.nodeValue;
+    } else if (node.nodeType === Node.ELEMENT_NODE && (hidden || !isHidden3(node))) {
+      const name = nameWithin(node, labelling, hidden);
+      text += apart(node, name) ? ` ${name} ` : name;
+    }
+  }
+  return text;
+}
+function apart(el, name) {
+  const display = el.ownerDocument.defaultView?.getComputedStyle(el).display;
+  return !!display && display !== "inline" && (!display.startsWith("inline") || !!name.trim());
+}
+var labelsOf = (el) => [...el.labels ?? []].map((label) => contentOf(label)).join(" ");
+var nameSources = [
+  labelledByOf,
+  (el) => el.getAttribute("aria-label") ?? "",
+  labelsOf,
+  embeddedName,
+  (el) => namedByContent.has(roleOf(el)) ? contentOf(el) : "",
+  (el) => el.getAttribute("title") ?? ""
+];
+var labelsLast = [
+  ...nameSources.filter((source) => source !== labelsOf),
+  labelsOf
+];
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/hover.js
+init_events();
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/bridge.js
+function bridgeBetween(trigger, popup, padding = 4) {
+  const corners = [trigger, popup].flatMap((box) => [
+    { x: box.left - padding, y: box.top - padding },
+    { x: box.right + padding, y: box.top - padding },
+    { x: box.right + padding, y: box.bottom + padding },
+    { x: box.left - padding, y: box.bottom + padding }
+  ]);
+  const hull = convexHull(corners);
+  return (x, y) => {
+    for (let index = 0;index < hull.length; index++) {
+      const from = hull[index];
+      const to = hull[(index + 1) % hull.length];
+      if ((to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x) < 0) {
+        return false;
+      }
+    }
+    return true;
+  };
+}
+function cross(a, b, c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+function convexHull(points) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (list) => {
+    const chain = [];
+    for (const point of list) {
+      while (chain.length >= 2 && cross(chain[chain.length - 2], chain[chain.length - 1], point) <= 0) {
+        chain.pop();
+      }
+      chain.push(point);
+    }
+    chain.pop();
+    return chain;
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/hover.js
+function createHoverIntent(options) {
+  let openTimer;
+  let closeTimer;
+  let stopBridge;
+  function stopWatching() {
+    stopBridge?.();
+    stopBridge = undefined;
+  }
+  function clear() {
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+    stopWatching();
+  }
+  function scheduleClose(event) {
+    stopWatching();
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => options.close(event), options.closeDelay());
+  }
+  return {
+    clear,
+    enter(event, open, delay = 0) {
+      if (event.pointerType === "touch") {
+        return;
+      }
+      clearTimeout(closeTimer);
+      stopWatching();
+      if (!open) {
+        return;
+      }
+      clearTimeout(openTimer);
+      if (delay > 0) {
+        openTimer = setTimeout(open, delay);
+      } else {
+        open();
+      }
+    },
+    leave(event) {
+      if (event.pointerType === "touch") {
+        return;
+      }
+      clearTimeout(openTimer);
+      if (!options.closesOnLeave()) {
+        return;
+      }
+      const trigger = options.trigger();
+      const popup = options.popup();
+      if (!trigger || !popup) {
+        return scheduleClose(event);
+      }
+      const inside = bridgeBetween(trigger.getBoundingClientRect(), popup.getBoundingClientRect());
+      if (!inside(event.clientX, event.clientY)) {
+        return scheduleClose(event);
+      }
+      stopWatching();
+      stopBridge = on(popup.ownerDocument, "pointermove", (move) => {
+        if (!inside(move.clientX, move.clientY)) {
+          scheduleClose(move);
+        }
+      });
+    }
+  };
+}
+
 // node_modules/@ui-sdk/core/dist/foundation/popups/popup-features.js
 function contentAnchor(el, setting, fallback) {
   if (typeof setting !== "string") {
@@ -15768,6 +16557,217 @@ var placement = {
   prepare: () => whenKept(preparePosition),
   anchor: contentAnchor,
   options: placementOptions
+};
+var hoverOpened = /* @__PURE__ */ new Set;
+function closeOtherHovered(core, trigger, event) {
+  for (const other of hoverOpened) {
+    const popup = other.popup.element();
+    if (!other.store.get().open || other.popup.opener() !== "hover") {
+      hoverOpened.delete(other);
+    } else if (other !== core && !popup?.contains(trigger ?? null) && !popup?.contains(document.activeElement)) {
+      other.control.hide({ reason: "trigger-hover", event, focus: false });
+    }
+  }
+}
+function hoverOpening(core, group) {
+  const { store, options, preset } = core;
+  core.onDestroy(() => hoverOpened.delete(core));
+  const intent = createHoverIntent({
+    trigger: core.triggerElement,
+    popup: () => core.popup.element(),
+    closesOnLeave: () => store.get().open && core.popup.opener() === "hover",
+    closeDelay: () => options().closeDelay ?? preset.closeDelay ?? 0,
+    close(event) {
+      if (core.popup.element()?.contains(document.activeElement)) {
+        return;
+      }
+      core.control.hide({ reason: "trigger-hover", event, focus: false });
+    }
+  });
+  core.onDestroy(intent.clear);
+  const opens = () => (!preset.press || !!options().openOnHover) && !options().disabled;
+  const leave = (event) => opens() && intent.leave(event);
+  return {
+    clear: intent.clear,
+    enter(event, key, payload) {
+      if (!opens()) {
+        return;
+      }
+      if (key === undefined) {
+        return intent.enter(event);
+      }
+      const open = () => {
+        if (!opens() || core.triggerDisabled(key)) {
+          return;
+        }
+        if (!group) {
+          closeOtherHovered(core, core.element(core.triggerSlot, key), event);
+          hoverOpened.add(core);
+        }
+        core.control.show({
+          by: "hover",
+          event,
+          reason: "trigger-hover",
+          trigger: key,
+          payload
+        });
+      };
+      if (store.get().open) {
+        intent.enter(event);
+        if (store.get().trigger !== key) {
+          open();
+        }
+        return;
+      }
+      const delay = options().delay ?? preset.delay ?? 300;
+      intent.enter(event, open, group ? group.delay(delay) : delay);
+    },
+    leave,
+    leaveContent(event) {
+      const target = event.relatedTarget;
+      if (!target || !core.triggerElement()?.contains(target)) {
+        leave(event);
+      }
+    }
+  };
+}
+function focusOpening(core) {
+  const { store, options, preset } = core;
+  let timer;
+  const clear = () => clearTimeout(timer);
+  core.onDestroy(clear);
+  return {
+    clear,
+    enter(key, payload, event) {
+      if (options().disabled || !isFocusFromKeyboard()) {
+        return;
+      }
+      const open = () => {
+        if (!options().disabled && !core.triggerDisabled(key) && core.element(core.triggerSlot, key)?.contains(document.activeElement)) {
+          core.control.show({
+            by: "keyboard",
+            event,
+            reason: "trigger-focus",
+            trigger: key,
+            payload
+          });
+        }
+      };
+      const wait = preset.focusDelay ?? options().delay ?? preset.delay ?? 0;
+      clear();
+      if (store.get().open) {
+        open();
+        return;
+      }
+      if (wait > 0) {
+        timer = setTimeout(open, wait);
+      } else {
+        open();
+      }
+    },
+    leave(event) {
+      clear();
+      if (!store.get().open || core.popup.opener() === "hover") {
+        return;
+      }
+      const next = event.relatedTarget;
+      if (next && (core.popup.element()?.contains(next) || [...core.parts()].some((part) => part.slot === core.triggerSlot && part.el?.contains(next) && !core.triggerDisabled(part.key)))) {
+        return;
+      }
+      core.control.hide({ reason: "focus-out", event, focus: false });
+    },
+    keydown(event) {
+      const content = core.popup.element();
+      return event.key === "Tab" && !(content && composedTabbables(content).length);
+    },
+    triggerAttrs(state, id, key, props, role) {
+      const active = state.trigger === null || state.trigger === key;
+      return {
+        ...openAttrs(state.open && active),
+        "aria-describedby": role === "tooltip" && active ? `${id}-content` : undefined,
+        "data-disabled": props.disabled ? "" : undefined
+      };
+    }
+  };
+}
+var warmFor = 400;
+var warm = {
+  close: undefined,
+  closedAt: -Infinity
+};
+var isWarm = () => !!warm.close || performance.now() - warm.closedAt < warmFor;
+function takeoverReason(event) {
+  if (!event) {
+    return "imperative";
+  }
+  if (event.type.startsWith("focus")) {
+    return "focus-out";
+  }
+  if (event.type.startsWith("pointer")) {
+    return "trigger-hover";
+  }
+  return "outside-press";
+}
+function warmGroup(core) {
+  const closeForOther = (event) => core.control.hide({ reason: takeoverReason(event), event });
+  function closeOthers(event) {
+    if (warm.close !== closeForOther) {
+      warm.close?.(event);
+    }
+  }
+  let instant = false;
+  core.onDestroy(() => {
+    if (warm.close === closeForOther) {
+      warm.close = undefined;
+    }
+  });
+  return {
+    delay: (delay) => isWarm() ? 0 : delay,
+    opening: closeOthers,
+    change(open) {
+      if (open) {
+        instant = isWarm();
+        closeOthers();
+        warm.close = closeForOther;
+        return;
+      }
+      if (warm.close !== closeForOther) {
+        return;
+      }
+      warm.close = undefined;
+      warm.closedAt = performance.now();
+    },
+    instant: () => instant,
+    join() {
+      if (core.store.get().open && !warm.close) {
+        warm.close = closeForOther;
+      }
+    }
+  };
+}
+var resetSelectors = /* @__PURE__ */ new Map;
+function selectorsFor(name, contentSlot) {
+  const key = `${name}-${contentSlot}`;
+  let known = resetSelectors.get(key);
+  if (!known) {
+    known = [`[data-slot="${key}"]`, `[data-slot="${name}-backdrop"]`];
+    resetSelectors.set(key, known);
+  }
+  return known;
+}
+var styleReset = {
+  prepare(name, contentSlot) {
+    const known = selectorsFor(name, contentSlot);
+    whenKept(() => prepareReset(known));
+  },
+  prepareClient(name, contentSlot) {
+    prepareReset(selectorsFor(name, contentSlot));
+  },
+  bind(el) {
+    resetPopoverStyles(el.ownerDocument, [
+      `[data-slot="${el.getAttribute("data-slot")}"]`
+    ]);
+  }
 };
 
 // node_modules/@ui-sdk/core/dist/foundation/popups/popup-payload.js
@@ -16775,6 +17775,9 @@ init_events();
 init_part();
 
 // node_modules/@ui-sdk/core/dist/foundation/shortcuts/shortcut-slot.js
+function shortcutText(shortcut, apple) {
+  return shortcut ? formatShortcut(shortcut, apple) : "";
+}
 function adoptPlatform(store) {
   queueMicrotask(() => store.get().apple !== isApple() && store.set({ apple: isApple() }));
 }
@@ -16803,6 +17806,32 @@ function bindPartShortcut(keys, handler, options, onProps, store) {
     unwatch();
     off?.();
   };
+}
+function shortcutSlot(slot, inherited) {
+  return slot({
+    props: { shortcut: "string" },
+    state: (state, part) => ({
+      text: shortcutText(part.props.shortcut ?? inherited(state), state.apple)
+    }),
+    attrs: () => ({ "aria-hidden": "true", translate: "no" }),
+    asleep(el, part) {
+      const { store, props } = part;
+      adoptPlatform(store);
+      if (el.childNodes.length) {
+        return;
+      }
+      const write = () => {
+        const state = store.get();
+        el.textContent = shortcutText(props.shortcut ?? inherited(state, el, part), state.apple);
+      };
+      write();
+      const off = store.subscribe(write);
+      return () => {
+        off();
+        el.textContent = "";
+      };
+    }
+  });
 }
 
 // node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
@@ -18080,7 +19109,7 @@ function slotProps(user, own, attrs, state, render = false) {
     }
     return key in user || key === "children" || key === "render" ? user[key] : attrs()[key];
   };
-  const get = element ? (key) => key === "class" || key === "style" ? resolve2(read(key), state) : key === "children" ? resolveChildren(read(key), state) : key === "render" ? undefined : read(key) : read;
+  const get = element ? (key) => key === "class" || key === "style" ? resolve3(read(key), state) : key === "children" ? resolveChildren(read(key), state) : key === "render" ? undefined : read(key) : read;
   const proxy = new Proxy({}, {
     get: (_, key) => typeof key === "string" ? get(key) : key === $PROXY ? proxy : undefined,
     has: (_, key) => typeof key === "string" ? has(key) : key === $PROXY,
@@ -18109,7 +19138,7 @@ function slotProps(user, own, attrs, state, render = false) {
   });
   return proxy;
 }
-var resolve2 = (value, state) => typeof value === "function" ? value(state) : value;
+var resolve3 = (value, state) => typeof value === "function" ? value(state) : value;
 var resolveChildren = (value, state) => typeof value === "function" && value.length > 0 ? value(state) : value;
 var settling;
 function whenSettled(bind) {
@@ -18381,7 +19410,7 @@ function createElement2(tag, user, own, attrs, state) {
   const part = noId && noStyle ? attrs : () => {
     const current = attrs();
     const id = user.id;
-    const style = "style" in current ? resolve2(user.style, state) : undefined;
+    const style = "style" in current ? resolve3(user.style, state) : undefined;
     if (id == null && style == null) {
       return current;
     }
@@ -18747,6 +19776,9 @@ function usePopupContainer(own) {
 }
 function resolvePopupContainer(props, fromRoot) {
   return usePopupContainer(mayHaveProp(props, "container", true) ? () => props.container ?? fromRoot() : fromRoot);
+}
+function providesContainer(props, context) {
+  return mayHaveProp(props, "container", true) || useContext(context) !== noContainer;
 }
 function renderPopup(element, container, inline) {
   if (!isServer && !isHydrating() && container === noContainer && !inline && portalTarget(undefined) == null) {
@@ -19435,6 +20467,449 @@ function MeterValue(props) {
   } }));
 }
 
+// node_modules/@ui-sdk/solid/dist/preferences.js
+var _tmpl$2 = /* @__PURE__ */ template(`<div><!$><!/><!$><!/>`);
+var _tmpl$22 = /* @__PURE__ */ template(`<script>`);
+function Preferences(props) {
+  const rest = omit(props, "preferences", "nonce", "children");
+  let element;
+  const [mounted, setMounted] = createSignal2(false, { ownedWrite: true });
+  const server = () => {
+    const shown = {};
+    if (isServer) {
+      for (const preference of props.preferences) {
+        if (!preference.global) {
+          shown[preference.attribute] = preference.initialState.value;
+        }
+      }
+    }
+    return shown;
+  };
+  createEffect2(() => props.preferences, (list) => {
+    const write = () => {
+      for (const preference of list) {
+        (preference.global ? document.documentElement : element)?.setAttribute(preference.attribute, preference.get().value);
+      }
+    };
+    const stops = list.map((preference) => preference.subscribe(write));
+    write();
+    setMounted(true);
+    return () => stops.forEach((stop) => stop());
+  });
+  var _el$ = getNextElement(_tmpl$2);
+  var _el$2 = _el$.firstChild;
+  var [_el$3, _el$4] = getNextMarker(_el$2.nextSibling);
+  var _el$5 = _el$3.nextSibling;
+  var [_el$6, _el$7] = getNextMarker(_el$5.nextSibling);
+  spread(_el$, [
+    rest,
+    server,
+    {
+      "data-slot": "preferences",
+      style: { display: "contents" }
+    }
+  ], true);
+  ref(() => {
+    return (el) => element = el;
+  }, _el$);
+  insert(_el$, scope((() => {
+    var _c$ = memo(() => {
+      return !!mounted();
+    });
+    return () => {
+      return _c$() ? null : (() => {
+        var _el$8 = getNextElement(_tmpl$22);
+        effect2(() => {
+          return {
+            e: props.nonce,
+            t: preferencesScript(props.preferences)
+          };
+        }, ({ e, t }, _p$) => {
+          e !== _p$?.e && setAttribute(_el$8, "nonce", e);
+          t !== _p$?.t && setProperty(_el$8, "innerHTML", t);
+        });
+        return _el$8;
+      })();
+    };
+  })()), _el$3, _el$4);
+  insert(_el$, scope(() => {
+    return props.children;
+  }), _el$6, _el$7);
+  runHydrationEvents();
+  return _el$;
+}
+function usePreference(preference) {
+  const [state, setState] = createSignal2(preference.initialState, { ownedWrite: true });
+  createEffect2(() => preference, (current) => {
+    const stop = current.subscribe(() => setState(() => current.get()));
+    setState(() => current.get());
+    return stop;
+  });
+  return state;
+}
+
+// node_modules/@ui-sdk/core/dist/components/tooltip/tooltip.js
+init_dev_stub();
+init_announce();
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/popup-hover-presets.js
+var tooltipPreset = {
+  payload: createPopupPayload,
+  behavior: "tooltip",
+  role: "tooltip",
+  side: "top",
+  delay: 600,
+  closeDelay: 0,
+  focusDelay: 0,
+  placement,
+  hover: hoverOpening,
+  focus: focusOpening,
+  group: warmGroup,
+  resetStyles: styleReset
+};
+
+// node_modules/@ui-sdk/core/dist/components/tooltip/tooltip.js
+var labels = (state) => (state.type ?? (state.unnamed ? "label" : "description")) === "label";
+function hasOwnName(el, contentId) {
+  const labelledby = el.getAttribute("aria-labelledby");
+  return !!el.getAttribute("aria-label")?.trim() || !!labelledby && labelledby !== contentId || !!el.getAttribute("title")?.trim() || !!textOf(el).trim() || !!el.querySelector("img[alt]:not([alt=''])");
+}
+function readText(el, spoken) {
+  let text = "";
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.nodeValue;
+    } else if (node.nodeType === Node.ELEMENT_NODE && !(spoken && isHiddenPart(node))) {
+      const inner = readText(node, spoken);
+      text += inner.trim() && apart(node, inner) ? ` ${inner} ` : inner;
+    }
+  }
+  return text;
+}
+var isHiddenPart = (el) => el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true";
+var collapse = (text) => text.replace(/\s+/g, " ").trim();
+var spokenText = (content) => collapse(readText(content, true));
+function labelContent(el) {
+  let written = null;
+  const write = () => {
+    const current = el.getAttribute("aria-label");
+    if (current !== null && current !== written) {
+      return;
+    }
+    const spoken = spokenText(el);
+    const label = spoken === collapse(readText(el, false)) ? null : spoken;
+    if (label === written) {
+      return;
+    }
+    written = label;
+    if (label === null) {
+      el.removeAttribute("aria-label");
+    } else {
+      el.setAttribute("aria-label", label);
+    }
+  };
+  write();
+  const observer = new MutationObserver(write);
+  observer.observe(el, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributeFilter: ["aria-hidden", "hidden"]
+  });
+  return () => {
+    observer.disconnect();
+    if (written !== null && el.getAttribute("aria-label") === written) {
+      el.removeAttribute("aria-label");
+    }
+  };
+}
+function tooltipApiBody(context) {
+  const { store, options } = context;
+  const popup = createPopup(context, { preset: tooltipPreset });
+  const { control, hover, group } = popup.internal;
+  let pressed = false;
+  let announcing = false;
+  let wasOpen = store.get().open;
+  store.subscribe(() => {
+    const { open } = store.get();
+    if (open === wasOpen) {
+      return;
+    }
+    wasOpen = open;
+    if (open) {
+      store.set({ instant: !!group?.instant() });
+    }
+    if (open && announcing) {
+      queueMicrotask(() => {
+        const content = popup.internal.popup.element();
+        if (content) {
+          announce(spokenText(content), { doc: content.ownerDocument });
+        }
+      });
+    }
+    announcing = false;
+  });
+  function press(key, payload, event, el) {
+    const by = openerOf(event);
+    if (options().toggleable) {
+      if (store.get().open && popup.internal.popup.opener() !== "hover") {
+        return control.hide({ reason: "trigger-press", event });
+      }
+      if (options().disabled) {
+        return;
+      }
+      announcing = !store.get().open;
+      control.show({
+        event,
+        by,
+        reason: "trigger-press",
+        trigger: key,
+        payload
+      });
+      return;
+    }
+    if (options().closeOnPress === false || el?.getAttribute("aria-disabled") === "true") {
+      return;
+    }
+    hover?.clear();
+    pressed = !!event && by !== "keyboard";
+    control.hide({ reason: "trigger-press", event });
+  }
+  return {
+    ...popup,
+    internal: Object.assign(popup.internal, {
+      tooltipPress: press,
+      enter(event, key, payload) {
+        if (!pressed) {
+          hover?.enter(event, key, payload);
+        }
+      },
+      leave(event) {
+        pressed = false;
+        hover?.leave(event);
+      }
+    })
+  };
+}
+var tooltipApi = tooltipApiBody;
+var tooltipPrimitive = /* @__PURE__ */ definePrimitive({
+  name: "tooltip",
+  options: {
+    container: "value",
+    open: "boolean",
+    defaultOpen: "boolean",
+    onOpenChange: "callback",
+    onOpenChangeComplete: "callback",
+    onPayloadChange: "callback",
+    delay: "number",
+    closeDelay: "number",
+    disabled: "boolean",
+    toggleable: "boolean",
+    closeOnPress: "boolean",
+    type: "string",
+    shortcut: "string",
+    controller: "value"
+  },
+  state: (options) => ({
+    ...popupState(options),
+    instant: false,
+    unnamed: false,
+    type: options.type,
+    shortcut: options.shortcut,
+    apple: initialApple()
+  }),
+  asleep: (options) => options.open === undefined && !options.defaultOpen && !options.controller,
+  sync: (options) => ({
+    ...options.open !== undefined && { open: options.open },
+    type: options.type,
+    shortcut: options.shortcut
+  }),
+  api: tooltipApi,
+  slots: (slot) => {
+    const trigger = popupTrigger(slot);
+    const content = popupContent(slot);
+    return {
+      trigger: slot({
+        ...trigger,
+        props: { id: "id", payload: "value" },
+        state: (state, { key }) => ({
+          open: state.open && (state.trigger === null || state.trigger === key)
+        }),
+        attrs: (state, { id, key }) => {
+          const active = state.trigger === null || state.trigger === key;
+          const label = labels(state);
+          return {
+            type: "button",
+            "aria-labelledby": label ? `${id}-content` : undefined,
+            "aria-describedby": !label && active ? `${id}-content` : undefined,
+            "aria-keyshortcuts": state.shortcut ? ariaKeyshortcuts(state.shortcut, state.apple) : undefined
+          };
+        },
+        on: {
+          ...trigger.on,
+          pointerenter: (event, { api, key, props }) => api.internal.enter(event, key, props.payload),
+          pointerleave: (event, { api }) => api.internal.leave(event)
+        },
+        press: ({ api, key, props, el }, event) => api.internal.tooltipPress(key, props.payload, event, el),
+        bind: undefined,
+        asleep(el, { key, store, id }) {
+          if (dev) {
+            checkName(el, "The trigger", { component: "tooltip", id });
+          }
+          const unbind = bindTrigger(store, key);
+          trackInput();
+          let bound = true;
+          let unwatch;
+          queueMicrotask(() => {
+            const state = store.get();
+            const change = {};
+            if (state.trigger === key) {
+              change.unnamed = !hasOwnName(el, `${id}-content`);
+            }
+            if (state.apple !== isApple()) {
+              if (state.shortcut) {
+                change.apple = isApple();
+              } else if (bound) {
+                unwatch = store.subscribe(() => {
+                  if (store.get().shortcut) {
+                    unwatch();
+                    adoptPlatform(store);
+                  }
+                });
+              }
+            }
+            if (change.unnamed !== undefined || change.apple !== undefined) {
+              store.set(change);
+            }
+          });
+          const unname = dev ? nameFrom(el, () => labels(store.get())) : undefined;
+          if (el.matches(":disabled")) {
+            warn("The trigger is a disabled button, which keyboard users can't reach, so they never see its tooltip. Use aria-disabled and ignore its presses instead, as the Tooltip docs show under Disabled buttons.", { component: "tooltip", id });
+          }
+          return () => {
+            bound = false;
+            unwatch?.();
+            unname?.();
+            unbind();
+          };
+        }
+      }),
+      content: slot({
+        ...content,
+        props: {
+          side: "string",
+          align: "string",
+          sideOffset: "number",
+          alignOffset: "number",
+          collisionPadding: "number",
+          container: "value",
+          arrowPadding: "number",
+          anchor: "string"
+        },
+        state: (state) => ({
+          open: state.open,
+          instant: state.instant,
+          payload: state.payload
+        }),
+        role: "tooltip",
+        present: () => true,
+        attrs: (state, { id }) => ({
+          ...popupContentAttrs(state, id),
+          tabindex: undefined,
+          "data-instant": state.instant ? "" : undefined
+        }),
+        asleep: (el) => labelContent(el),
+        bind(el, part) {
+          part.api.internal.group?.join();
+          return content.bind(el, part);
+        }
+      }),
+      arrow: popupArrow(slot),
+      shortcut: shortcutSlot(slot, (state) => state.shortcut)
+    };
+  },
+  agent: { actions: ["setOpen"] }
+});
+var tooltip = tooltipPrimitive;
+
+// node_modules/@ui-sdk/solid/dist/tooltip.js
+var parts3 = createParts(tooltip, { arrow: "div" });
+var TooltipContext = createContext2(null);
+var ContainerContext = createContext2(noContainer);
+var TriggerContext = createContext2(null);
+function useTooltip() {
+  const context = useContext(TooltipContext);
+  if (!context) {
+    throw new Error("Tooltip parts must be used inside <Tooltip>.");
+  }
+  return context;
+}
+var Tooltip = /* @__PURE__ */ rootScope(function Tooltip2(props) {
+  const options = omit(props, "children", "container");
+  const tooltip2 = usePrimitive(tooltip, () => options);
+  if (mayHaveProp(props, "controller")) {
+    useControllerEntry(() => props.controller, tooltip2);
+  }
+  const hasContainer = providesContainer(props, ContainerContext);
+  return providePrimitive(tooltip2, () => createComponent(TooltipContext, {
+    value: tooltip2,
+    get children() {
+      return hasContainer ? createComponent(ContainerContext, {
+        value: () => props.container,
+        get children() {
+          return props.children;
+        }
+      }) : props.children;
+    }
+  }));
+});
+function TooltipTrigger(props) {
+  const nearest = useContext(TooltipContext);
+  const rest = omit(props, "payload", "controller");
+  const triggerProps = (id) => () => ({
+    id,
+    payload: props.payload
+  });
+  if (nearest && !mayHaveProp(props, "controller")) {
+    return usePart(nearest, "trigger", triggerProps(createUniqueId()), rest, "button");
+  }
+  const tooltip = useControllerTarget(() => props.controller, nearest);
+  return createComponent(TriggerContext, {
+    value: { tooltip },
+    get children() {
+      return createComponent(Show, {
+        get when() {
+          return tooltip();
+        },
+        keyed: true,
+        get fallback() {
+          return renderStatic("button", () => ({
+            attrs: {},
+            state: { open: false }
+          }), merge3(rest, { type: "button" }));
+        },
+        children: (tooltip2) => usePart(tooltip2, "trigger", triggerProps(createUniqueId()), rest, "button")
+      });
+    }
+  });
+}
+function TooltipContent(props) {
+  const tooltip = useTooltip();
+  const target = resolvePopupContainer(props, useContext(ContainerContext));
+  const content = () => ({
+    side: props.side,
+    align: props.align,
+    sideOffset: props.sideOffset,
+    alignOffset: props.alignOffset,
+    collisionPadding: props.collisionPadding,
+    arrowPadding: props.arrowPadding,
+    anchor: props.anchor
+  });
+  const rest = omit(props, "side", "align", "sideOffset", "alignOffset", "collisionPadding", "arrowPadding", "anchor", "container");
+  return renderPopup(() => usePart(tooltip, "content", content, rest, "div"), target);
+}
+var TooltipArrow = parts3.Arrow;
+
 // figma/src/ui/api/plugin.ts
 var PLUGIN_ID = "utsushi";
 var FIGMA = "https://www.figma.com";
@@ -19537,6 +21012,185 @@ async function* events(key, version, file) {
   }
 }
 
+// node_modules/@solid-primitives/i18n/dist/index.js
+var hasOwn3 = Object.prototype.hasOwnProperty;
+var isDict = (value) => value != null && (value = Object.getPrototypeOf(value), value === Array.prototype || value === Object.prototype);
+function visitDict(flatDict, dict, path) {
+  for (const [key, value] of Object.entries(dict)) {
+    const keyPath = `${path}.${key}`;
+    flatDict[keyPath] = value;
+    isDict(value) && visitDict(flatDict, value, keyPath);
+  }
+}
+function flatten2(dict) {
+  const flatDict = { ...dict };
+  for (const [key, value] of Object.entries(dict))
+    isDict(value) && visitDict(flatDict, value, key);
+  return flatDict;
+}
+var identityResolveTemplate = (v) => v;
+function translator(dict, resolveTemplate = identityResolveTemplate, onMissingKey) {
+  return (path, ...args) => {
+    if (path[0] === ".")
+      path = path.slice(1);
+    const currentDict = dict();
+    const value = currentDict != null && hasOwn3.call(currentDict, path) ? currentDict[path] : undefined;
+    switch (typeof value) {
+      case "function":
+        return value(...args);
+      case "string":
+        return resolveTemplate(value, args[0]);
+      case "undefined":
+        return currentDict !== undefined && onMissingKey ? onMissingKey(path, ...args) : value;
+      default:
+        return value;
+    }
+  };
+}
+
+// figma/src/ui/i18n/en.ts
+var en = {
+  header: {
+    system: "System",
+    light: "Light",
+    dark: "Dark",
+    scheme: (inUse, next) => `Scheme: ${inUse} (click for ${next})`,
+    language: (inUse, next) => `Language: ${inUse} (click for ${next})`,
+    languageCode: "EN"
+  },
+  context: {
+    unknown: "Context not yet known",
+    used: "Context used",
+    said: (tokens, percent, isFull) => `${tokens} tokens, ${percent}% of the context window${isFull ? ", time to compact" : ""}`,
+    hint: (said) => `Context used: ${said}`,
+    menu: "Context used, compact or clear conversation",
+    compact: "Compact conversation",
+    compactDoes: "Summarizes the conversation so far to free up context.",
+    compactWaits: "Compacts once Claude Code is idle",
+    compacting: "Compacting",
+    clear: "Clear conversation",
+    clearDoes: "Starts a new conversation. The talk in this plugin stays.",
+    clearWaits: "Clears once Claude Code is idle",
+    clearing: "Clearing"
+  },
+  status: {
+    connecting: "Connecting to Claude Code…",
+    refused: "Utsushi's server refused the key that the plugin kept. ",
+    askKey: "Paste the key that /utsushi:up gave in Claude Code.",
+    wrongVersion: (said) => `${said}. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.`,
+    lost: (said) => `Utsushi's server stopped answering: ${said}. Run /utsushi:up in Claude Code in your project, then open this plugin again.`,
+    ended: "the server ended the connection"
+  },
+  key: {
+    label: "Key",
+    placeholder: "Paste the key",
+    button: "Connect"
+  },
+  message: {
+    label: "Message to Claude Code",
+    placeholder: "Message",
+    button: "Send",
+    or: " or ",
+    toSend: "to send",
+    forNewLine: "for a new line",
+    unread: (why) => `Claude Code's keys can't be read, so the button sends: ${why}`
+  },
+  actions: {
+    label: "Ask Claude Code",
+    refactor: "Refactor",
+    implement: "Implement",
+    which: (action) => `Which layers to ${action.toLowerCase()}? Pick one, or select them in Figma.`,
+    cancel: "Cancel"
+  },
+  grip: "Drag to resize"
+};
+var en_default = en;
+
+// figma/src/ui/i18n/ja.ts
+var ja = {
+  header: {
+    system: "システム",
+    light: "ライト",
+    dark: "ダーク",
+    scheme: (inUse, next) => `配色: ${inUse}（クリックで${next}に切り替え）`,
+    language: (inUse, next) => `言語: ${inUse}（クリックで ${next} に切り替え）`,
+    languageCode: "JP"
+  },
+  context: {
+    unknown: "コンテキスト使用量はまだ不明",
+    used: "コンテキスト使用量",
+    said: (tokens, percent, isFull) => `${tokens} トークン コンテキストウィンドウの ${percent}%${isFull ? "。そろそろ圧縮してください" : ""}`,
+    hint: (said) => `コンテキスト使用量: ${said}`,
+    menu: "コンテキスト使用量 会話の圧縮・クリア",
+    compact: "会話を圧縮",
+    compactDoes: "ここまでの会話を要約して コンテキストを空けます。",
+    compactWaits: "Claude Code が空いたら圧縮します",
+    compacting: "圧縮中",
+    clear: "会話をクリア",
+    clearDoes: "新しい会話を始めます。このプラグインのトークは残ります。",
+    clearWaits: "Claude Code が空いたらクリアします",
+    clearing: "クリア中"
+  },
+  status: {
+    connecting: "Claude Code に接続中…",
+    refused: "Utsushi のサーバーが プラグインの覚えていたキーを拒否しました。",
+    askKey: "Claude Code で /utsushi:up が出したキーを貼り付けてください。",
+    wrongVersion: (said) => `${said}。Figma デスクトップアプリで /utsushi:up が示したマニフェストからプラグインを取り込み直し 開き直してください。`,
+    lost: (said) => `Utsushi のサーバーが応答しなくなりました: ${said}。プロジェクトの Claude Code で /utsushi:up を実行し このプラグインを開き直してください。`,
+    ended: "サーバーが接続を切りました"
+  },
+  key: {
+    label: "キー",
+    placeholder: "キーを貼り付け",
+    button: "接続"
+  },
+  message: {
+    label: "Claude Code へのメッセージ",
+    placeholder: "メッセージ",
+    button: "送信",
+    or: " または ",
+    toSend: "で送信",
+    forNewLine: "で改行",
+    unread: (why) => `Claude Code のキーを読めないため ボタンで送信します: ${why}`
+  },
+  actions: {
+    label: "Claude Code に頼む",
+    refactor: "リファクタ",
+    implement: "実装",
+    which: (action) => `どのレイヤーを${action}しますか？ 1つ選ぶか Figma で選択してください。`,
+    cancel: "キャンセル"
+  },
+  grip: "ドラッグしてサイズを変更"
+};
+var ja_default = ja;
+
+// figma/src/ui/i18n/language.ts
+var LANGUAGES = ["en", "ja"];
+var LANGUAGE_NAMES = {
+  en: "English",
+  ja: "日本語"
+};
+var DICTIONARIES = { en: flatten2(en_default), ja: flatten2(ja_default) };
+function browsersLanguage() {
+  return /^ja(-|$)/i.test(navigator.language) ? "ja" : "en";
+}
+var [picked, setPicked] = createSignal2(undefined);
+function language() {
+  return picked() ?? browsersLanguage();
+}
+function nameDocument(name) {
+  document.documentElement.lang = name;
+}
+nameDocument(browsersLanguage());
+function setLanguage(name) {
+  setPicked(name);
+  nameDocument(name ?? browsersLanguage());
+}
+function nextLanguage(name) {
+  return LANGUAGES[(LANGUAGES.indexOf(name) + 1) % LANGUAGES.length];
+}
+var t = translator(() => DICTIONARIES[language()]);
+
 // figma/src/ui/state/keys.ts
 var [keys, setKeys] = createSignal2({ submit: [], newline: [] });
 function takeKeys(told) {
@@ -19567,6 +21221,46 @@ function keysUnread() {
   return "unread" in told ? told.unread : undefined;
 }
 
+// figma/src/ui/state/preferences.ts
+var SCHEMES = ["system", "light", "dark"];
+var current = {};
+var scheme = createColorScheme({ global: true });
+function prefer(change) {
+  current = { ...current, ...change };
+  ask("keep-preferences", { preferences: current });
+}
+function restorePreferences(kept) {
+  current = kept;
+  if (kept.scheme !== undefined)
+    scheme.set(kept.scheme, { reason: "restore" });
+  setLanguage(kept.language);
+}
+function nextScheme(name) {
+  return SCHEMES[(SCHEMES.indexOf(name) + 1) % SCHEMES.length];
+}
+function useScheme() {
+  const state = usePreference(scheme);
+  const inUse = () => state().value;
+  return [
+    inUse,
+    () => {
+      const next = nextScheme(inUse());
+      scheme.set(next);
+      prefer({ scheme: next });
+    }
+  ];
+}
+function useLanguage() {
+  return [
+    language,
+    () => {
+      const next = nextLanguage(language());
+      setLanguage(next);
+      prefer({ language: next });
+    }
+  ];
+}
+
 // figma/src/ui/state/conversation.ts
 var [entries, setEntries] = createSignal2([]);
 var [status, setStatus] = createSignal2({ is: "connecting" });
@@ -19574,17 +21268,15 @@ var [session2, setSession] = createSignal2({ isBusy: false });
 var key = "";
 function noticeOf(status) {
   if (status.is === "connecting")
-    return "Connecting to Claude Code…";
+    return t("status.connecting");
   if (status.is === "asking-key") {
-    const refused = status.isRefused ? "Utsushi's server refused the key that the plugin kept. " : "";
-    return `${refused}Paste the key that /utsushi:up gave in Claude Code.`;
+    const refused = status.isRefused ? t("status.refused") : "";
+    return `${refused}${t("status.askKey")}`;
   }
-  if (status.is === "wrong-version") {
-    return `${status.said}. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.`;
-  }
-  if (status.is === "lost") {
-    return `Utsushi's server stopped answering: ${status.said}. Run /utsushi:up in Claude Code in your project, then open this plugin again.`;
-  }
+  if (status.is === "wrong-version")
+    return t("status.wrongVersion", status.said);
+  if (status.is === "lost")
+    return t("status.lost", status.said);
   return;
 }
 function statusOf(error) {
@@ -19628,6 +21320,7 @@ async function connect2() {
   setStatus({ is: "connecting" });
   setEntries([]);
   const hello = await ask("hello", {});
+  restorePreferences(hello.preferences ?? {});
   if (hello.key === null) {
     setStatus({ is: "asking-key", isRefused: false });
     return;
@@ -19636,7 +21329,7 @@ async function connect2() {
   try {
     for await (const event of events(key, hello.version, hello.file))
       hear(event);
-    setStatus({ is: "lost", said: "the server ended the connection" });
+    setStatus({ is: "lost", said: t("status.ended") });
   } catch (error) {
     setStatus(statusOf(error));
   }
@@ -19660,6 +21353,64 @@ async function command(command) {
     setStatus(statusOf(error));
   }
 }
+
+// node_modules/lucide/dist/esm/icons/globe.mjs
+var Globe = [
+  ["circle", { cx: "12", cy: "12", r: "10" }],
+  ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" }],
+  ["path", { d: "M2 12h20" }]
+];
+
+// node_modules/lucide/dist/esm/icons/monitor.mjs
+var Monitor = [
+  ["rect", { width: "20", height: "14", x: "2", y: "3", rx: "2" }],
+  ["line", { x1: "8", x2: "16", y1: "21", y2: "21" }],
+  ["line", { x1: "12", x2: "12", y1: "17", y2: "21" }]
+];
+
+// node_modules/lucide/dist/esm/icons/moon.mjs
+var Moon = [
+  [
+    "path",
+    {
+      d: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+    }
+  ]
+];
+
+// node_modules/lucide/dist/esm/icons/sun.mjs
+var Sun = [
+  ["circle", { cx: "12", cy: "12", r: "4" }],
+  ["path", { d: "M12 2v2" }],
+  ["path", { d: "M12 20v2" }],
+  ["path", { d: "m4.93 4.93 1.41 1.41" }],
+  ["path", { d: "m17.66 17.66 1.41 1.41" }],
+  ["path", { d: "M2 12h2" }],
+  ["path", { d: "M20 12h2" }],
+  ["path", { d: "m6.34 17.66-1.41 1.41" }],
+  ["path", { d: "m19.07 4.93-1.41 1.41" }]
+];
+// figma/src/ui/Icons.tsx
+var _tmpl$3 = /* @__PURE__ */ template(`<svg class=icon viewBox="0 0 24 24"fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true>`);
+function Icon(props) {
+  var _el$ = _tmpl$3();
+  insert(_el$, createComponent(For, {
+    get each() {
+      return props.drawing;
+    },
+    children: (shape) => {
+      const Shape = dynamic(() => shape[0]);
+      return createComponent(Shape, merge3(() => {
+        return shape[1];
+      }));
+    }
+  }));
+  return _el$;
+}
+var Sun2 = () => createComponent(Icon, { drawing: Sun });
+var Moon2 = () => createComponent(Icon, { drawing: Moon });
+var Screen = () => createComponent(Icon, { drawing: Monitor });
+var Globe2 = () => createComponent(Icon, { drawing: Globe });
 
 // node_modules/@ungap/structured-clone/esm/types.js
 var VOID = -1;
@@ -29900,25 +31651,26 @@ function htmlOf(text) {
 }
 
 // figma/src/ui/App.tsx
-var _tmpl$2 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code</span><div>`);
-var _tmpl$22 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
-var _tmpl$3 = /* @__PURE__ */ template(`<kbd>`);
-var _tmpl$4 = /* @__PURE__ */ template(`<p class=keys>`);
+var _tmpl$4 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code</span><div>`);
+var _tmpl$23 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
+var _tmpl$32 = /* @__PURE__ */ template(`<kbd>`);
+var _tmpl$42 = /* @__PURE__ */ template(`<p class=keys>`);
 var _tmpl$5 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
 var _tmpl$6 = /* @__PURE__ */ template(`<button type=submit>`);
 var _tmpl$7 = /* @__PURE__ */ template(`<div class=under><!><!>`);
-var _tmpl$8 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code">`);
+var _tmpl$8 = /* @__PURE__ */ template(`<nav class=actions>`);
 var _tmpl$9 = /* @__PURE__ */ template(`<button type=button>`);
-var _tmpl$10 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>Cancel`);
-var _tmpl$11 = /* @__PURE__ */ template(`<span class=unknown>Context not yet known`);
-var _tmpl$12 = /* @__PURE__ */ template(`<header class=session><!><!><!>`);
-var _tmpl$13 = /* @__PURE__ */ template(`<span class=item-name>`);
-var _tmpl$14 = /* @__PURE__ */ template(`<span class=item-does>`);
-var _tmpl$15 = /* @__PURE__ */ template(`<span class=runs role=status>`);
-var _tmpl$16 = /* @__PURE__ */ template(`<span class=failed role=alert>`);
-var _tmpl$17 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
-var _tmpl$18 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
-var _tmpl$19 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$10 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<span class=unknown>`);
+var _tmpl$12 = /* @__PURE__ */ template(`<span class=runs role=status>`);
+var _tmpl$13 = /* @__PURE__ */ template(`<span class=failed role=alert>`);
+var _tmpl$14 = /* @__PURE__ */ template(`<span class=item-name>`);
+var _tmpl$15 = /* @__PURE__ */ template(`<span class=item-does>`);
+var _tmpl$16 = /* @__PURE__ */ template(`<span>`);
+var _tmpl$17 = /* @__PURE__ */ template(`<header class=session><div class=looks><!><!>`);
+var _tmpl$18 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
+var _tmpl$19 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
+var _tmpl$20 = /* @__PURE__ */ template(`<p role=status>`);
 function Reply(props) {
   const said = () => props.entry.reply ?? props.entry.interim;
   return createComponent(Show, {
@@ -29926,7 +31678,7 @@ function Reply(props) {
       return said();
     },
     children: (text) => (() => {
-      var _el$ = _tmpl$2();
+      var _el$ = _tmpl$4();
       var _el$2 = _el$.firstChild;
       var _el$3 = _el$2.nextSibling;
       effect2(() => {
@@ -29943,7 +31695,7 @@ function Reply(props) {
   });
 }
 function Exchange(props) {
-  var _el$4 = _tmpl$22();
+  var _el$4 = _tmpl$23();
   var _el$5 = _el$4.firstChild;
   var _el$6 = _el$5.firstChild;
   ref(() => {
@@ -29970,12 +31722,15 @@ function KeyList(props) {
     get each() {
       return props.keys;
     },
-    children: (key, index) => [memo(() => {
-      return memo(() => {
+    children: (key, index) => [createComponent(Show, {
+      get when() {
         return index() > 0;
-      })() ? " or " : undefined;
+      },
+      get children() {
+        return t("message.or");
+      }
     }), (() => {
-      var _el$7 = _tmpl$3();
+      var _el$7 = _tmpl$32();
       insert(_el$7, key);
       return _el$7;
     })()]
@@ -29986,10 +31741,10 @@ function KeysHint() {
     const keys = keysShown();
     return [{
       keys: keys.send,
-      does: "to send"
+      does: t("message.toSend")
     }, {
       keys: keys.newline,
-      does: "for a new line"
+      does: t("message.forNewLine")
     }].filter((phrase) => phrase.keys.length > 0);
   };
   return createComponent(Show, {
@@ -30002,7 +31757,7 @@ function KeysHint() {
           return phrases().length > 0;
         },
         get children() {
-          var _el$8 = _tmpl$4();
+          var _el$8 = _tmpl$42();
           insert(_el$8, createComponent(For, {
             get each() {
               return phrases();
@@ -30027,9 +31782,9 @@ function KeysHint() {
       });
     },
     children: (unread) => (() => {
-      var _el$9 = _tmpl$4();
+      var _el$9 = _tmpl$42();
       insert(_el$9, () => {
-        return `Claude Code's keys can't be read, so the button sends: ${unread()}`;
+        return t("message.unread", unread());
       });
       return _el$9;
     })()
@@ -30113,10 +31868,10 @@ function Form(props) {
   return _el$10;
 }
 var ACTIONS = [{
-  label: "Refactor",
+  label: "refactor",
   words: "Check whether the selected layers use this file's variables, styles, and components, and suggest a fix for each place that doesn't."
 }, {
-  label: "Implement",
+  label: "implement",
   words: "Write the selected layers as HTML and CSS."
 }];
 var [asking, setAsking] = createSignal2();
@@ -30144,11 +31899,14 @@ function Actions() {
       var _el$19 = _tmpl$9();
       _el$19._$$click = () => void act(action);
       insert(_el$19, () => {
-        return action.label;
+        return t(`actions.${action.label}`);
       });
       return _el$19;
     })()
   }));
+  effect2(() => t("actions.label"), (_v$) => {
+    setAttribute(_el$18, "aria-label", _v$);
+  });
   return _el$18;
 }
 function Asking() {
@@ -30165,7 +31923,7 @@ function Asking() {
         return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
       }, _el$20);
       insert(_el$22, () => {
-        return `Which layers to ${asking().action.label.toLowerCase()}? Pick one, or select them in Figma.`;
+        return t("actions.which", t(`actions.${asking().action.label}`));
       });
       insert(_el$23, createComponent(For, {
         get each() {
@@ -30181,6 +31939,9 @@ function Asking() {
         })()
       }), _el$24);
       _el$24._$$click = () => setAsking(undefined);
+      insert(_el$24, () => {
+        return t("actions.cancel");
+      });
       return _el$20;
     })() : undefined;
   });
@@ -30191,16 +31952,16 @@ function short(tokens) {
 var COMPACT_PAST = 85;
 var COMMAND_WORDS = {
   compact: {
-    name: "Compact conversation",
-    does: "Summarizes the conversation so far to free up context.",
-    waits: "Compacts once Claude Code is idle",
-    runs: "Compacting"
+    name: "context.compact",
+    does: "context.compactDoes",
+    waits: "context.compactWaits",
+    runs: "context.compacting"
   },
   clear: {
-    name: "Clear conversation",
-    does: "Starts a new conversation. The talk in this plugin stays.",
-    waits: "Clears once Claude Code is idle",
-    runs: "Clearing"
+    name: "context.clear",
+    does: "context.clearDoes",
+    waits: "context.clearWaits",
+    runs: "context.clearing"
   }
 };
 function UsedGauge() {
@@ -30209,16 +31970,22 @@ function UsedGauge() {
       return session2().context;
     },
     get fallback() {
-      return _tmpl$11();
+      var _el$26 = _tmpl$11();
+      insert(_el$26, () => {
+        return t("context.unknown");
+      });
+      return _el$26;
     },
     children: (used) => {
       const isFull = () => used().percent > COMPACT_PAST;
       const text = () => `${short(used().tokens)} / ${short(used().window)}`;
-      const said = () => `${text()} tokens, ${used().percent}% of the context window${isFull() ? ", time to compact" : ""}`;
+      const said = () => t("context.said", text(), used().percent, isFull());
       return createComponent(Meter, {
-        "aria-label": "Context used",
+        get "aria-label"() {
+          return t("context.used");
+        },
         get title() {
-          return `Context used: ${said()}`;
+          return t("context.hint", said());
         },
         get value() {
           return used().tokens;
@@ -30244,84 +32011,184 @@ function UsedGauge() {
   });
 }
 function Session() {
-  var _el$27 = _tmpl$12();
-  var _el$28 = _el$27.firstChild;
-  var _el$29 = _el$28.nextSibling;
-  var _el$30 = _el$29.nextSibling;
-  insert(_el$27, createComponent(Menu, {
-    onAction: (value) => void command(value),
-    get children() {
-      return [createComponent(MenuTrigger, {
-        "aria-label": "Context used, compact or clear conversation",
-        class: "opener",
-        get children() {
-          return createComponent(UsedGauge, {});
-        }
-      }), createComponent(MenuContent, {
-        class: "menu",
-        get children() {
-          return createComponent(For, {
-            get each() {
-              return Object.keys(COMMAND_WORDS);
-            },
-            children: (each) => createComponent(MenuItem, {
-              value: each,
-              get label() {
-                return COMMAND_WORDS[each].name;
-              },
-              get disabled() {
-                return session2().running !== undefined;
-              },
-              class: "item",
-              get children() {
-                return [(() => {
-                  var _el$31 = _tmpl$13();
-                  insert(_el$31, () => {
-                    return COMMAND_WORDS[each].name;
-                  });
-                  return _el$31;
-                })(), (() => {
-                  var _el$32 = _tmpl$14();
-                  insert(_el$32, () => {
-                    return COMMAND_WORDS[each].does;
-                  });
-                  return _el$32;
-                })()];
-              }
-            })
+  return [
+    createComponent(Show, {
+      get when() {
+        return session2().running;
+      },
+      children: (running) => (() => {
+        var _el$27 = _tmpl$12();
+        insert(_el$27, (() => {
+          var _c$3 = memo(() => {
+            return !!session2().isBusy;
           });
+          return () => {
+            return _c$3() ? t(COMMAND_WORDS[running()].waits) : `${t(COMMAND_WORDS[running()].runs)}…`;
+          };
+        })());
+        return _el$27;
+      })()
+    }),
+    createComponent(Show, {
+      get when() {
+        return session2().failed;
+      },
+      children: (failed) => (() => {
+        var _el$28 = _tmpl$13();
+        insert(_el$28, failed);
+        return _el$28;
+      })()
+    }),
+    createComponent(Menu, {
+      onAction: (value) => void command(value),
+      get children() {
+        return [createComponent(MenuTrigger, {
+          get "aria-label"() {
+            return t("context.menu");
+          },
+          class: "opener",
+          get children() {
+            return createComponent(UsedGauge, {});
+          }
+        }), createComponent(MenuContent, {
+          class: "menu",
+          get children() {
+            return createComponent(For, {
+              get each() {
+                return Object.keys(COMMAND_WORDS);
+              },
+              children: (each) => createComponent(MenuItem, {
+                value: each,
+                get label() {
+                  return t(COMMAND_WORDS[each].name);
+                },
+                get disabled() {
+                  return session2().running !== undefined;
+                },
+                class: "item",
+                get children() {
+                  return [(() => {
+                    var _el$29 = _tmpl$14();
+                    insert(_el$29, () => {
+                      return t(COMMAND_WORDS[each].name);
+                    });
+                    return _el$29;
+                  })(), (() => {
+                    var _el$30 = _tmpl$15();
+                    insert(_el$30, () => {
+                      return t(COMMAND_WORDS[each].does);
+                    });
+                    return _el$30;
+                  })()];
+                }
+              })
+            });
+          }
+        })];
+      }
+    })
+  ];
+}
+function IconButton(props) {
+  return createComponent(Tooltip, {
+    type: "label",
+    get children() {
+      return [createComponent(TooltipTrigger, {
+        get "aria-label"() {
+          return props.label;
+        },
+        class: "icon-button",
+        get onClick() {
+          return props.onClick;
+        },
+        get children() {
+          return [memo(() => {
+            return props.children;
+          }), createComponent(Show, {
+            get when() {
+              return props.code;
+            },
+            children: (code) => (() => {
+              var _el$31 = _tmpl$16();
+              insert(_el$31, code);
+              return _el$31;
+            })()
+          })];
+        }
+      }), createComponent(TooltipContent, {
+        class: "tooltip",
+        get children() {
+          return props.label;
         }
       })];
     }
-  }), _el$28);
-  insert(_el$27, createComponent(Show, {
-    get when() {
-      return session2().running;
+  });
+}
+function Header() {
+  const [inUse, turnScheme] = useScheme();
+  const [language, turnLanguage] = useLanguage();
+  const nameOfScheme = (name) => t(`header.${name}`);
+  var _el$32 = _tmpl$17();
+  var _el$33 = _el$32.firstChild;
+  var _el$34 = _el$33.firstChild;
+  var _el$35 = _el$34.nextSibling;
+  insert(_el$32, (() => {
+    var _c$4 = memo(() => {
+      return status().is === "connected";
+    });
+    return () => {
+      return _c$4() ? createComponent(Session, {}) : undefined;
+    };
+  })(), _el$33);
+  insert(_el$33, createComponent(IconButton, {
+    get label() {
+      return t("header.language", LANGUAGE_NAMES[language()], LANGUAGE_NAMES[nextLanguage(language())]);
     },
-    children: (running) => (() => {
-      var _el$33 = _tmpl$15();
-      insert(_el$33, (() => {
-        var _c$3 = memo(() => {
-          return !!session2().isBusy;
-        });
-        return () => {
-          return _c$3() ? COMMAND_WORDS[running()].waits : `${COMMAND_WORDS[running()].runs}…`;
-        };
-      })());
-      return _el$33;
-    })()
-  }), _el$29);
-  insert(_el$27, createComponent(Show, {
-    get when() {
-      return session2().failed;
+    get code() {
+      return t("header.languageCode");
     },
-    children: (failed) => (() => {
-      var _el$34 = _tmpl$16();
-      insert(_el$34, failed);
-      return _el$34;
-    })()
-  }), _el$30);
-  return _el$27;
+    onClick: turnLanguage,
+    get children() {
+      return createComponent(Globe2, {});
+    }
+  }), _el$34);
+  insert(_el$33, createComponent(IconButton, {
+    get label() {
+      return t("header.scheme", nameOfScheme(inUse()), nameOfScheme(nextScheme(inUse())));
+    },
+    onClick: turnScheme,
+    get children() {
+      return createComponent(Switch, { get children() {
+        return [
+          createComponent(Match, {
+            get when() {
+              return inUse() === "system";
+            },
+            get children() {
+              return createComponent(Screen, {});
+            }
+          }),
+          createComponent(Match, {
+            get when() {
+              return inUse() === "light";
+            },
+            get children() {
+              return createComponent(Sun2, {});
+            }
+          }),
+          createComponent(Match, {
+            get when() {
+              return inUse() === "dark";
+            },
+            get children() {
+              return createComponent(Moon2, {});
+            }
+          })
+        ];
+      } });
+    }
+  }), _el$35);
+  return _el$32;
 }
 function Grip() {
   const start = (event) => {
@@ -30344,75 +32211,88 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$35 = _tmpl$17();
-  _el$35._$$pointerdown = start;
-  return _el$35;
+  var _el$36 = _tmpl$18();
+  _el$36._$$pointerdown = start;
+  effect2(() => t("grip"), (_v$) => {
+    setAttribute(_el$36, "title", _v$);
+  });
+  return _el$36;
 }
 function App() {
-  var _el$36 = _tmpl$18();
-  var _el$37 = _el$36.firstChild;
-  var _el$38 = _el$37.firstChild;
-  var _el$39 = _el$38.nextSibling;
-  var _el$40 = _el$39.nextSibling;
-  var _el$41 = _el$37.nextSibling;
-  var _el$42 = _el$41.nextSibling;
-  insert(_el$36, (() => {
-    var _c$4 = memo(() => {
-      return status().is === "connected";
-    });
-    return () => {
-      return _c$4() ? createComponent(Session, {}) : undefined;
-    };
-  })(), _el$37);
-  insert(_el$37, createComponent(Show, {
-    get when() {
-      return noticeOf(status());
-    },
-    children: (notice) => (() => {
-      var _el$43 = _tmpl$19();
-      insert(_el$43, notice);
-      return _el$43;
-    })()
-  }), _el$38);
-  insert(_el$37, (() => {
-    var _c$5 = memo(() => {
-      return status().is === "asking-key";
-    });
-    return () => {
-      return _c$5() ? createComponent(Form, {
-        label: "Key",
-        placeholder: "Paste the key",
-        button: "Connect",
-        act: giveKey
-      }) : undefined;
-    };
-  })(), _el$39);
-  insert(_el$39, createComponent(For, {
-    get each() {
-      return entries();
-    },
-    children: (entry) => createComponent(Exchange, { entry })
-  }));
-  insert(_el$37, createComponent(Asking, {}), _el$40);
-  insert(_el$36, (() => {
-    var _c$6 = memo(() => {
-      return status().is === "connected";
-    });
-    return () => {
-      return _c$6() ? createComponent(Form, {
-        label: "Message to Claude Code",
-        placeholder: "Message",
-        button: "Send",
-        byKeys: true,
-        get under() {
-          return createComponent(Actions, {});
+  return createComponent(Preferences, {
+    preferences: [scheme],
+    get children() {
+      var _el$37 = _tmpl$19();
+      var _el$38 = _el$37.firstChild;
+      var _el$39 = _el$38.firstChild;
+      var _el$40 = _el$39.nextSibling;
+      var _el$41 = _el$40.nextSibling;
+      var _el$42 = _el$38.nextSibling;
+      var _el$43 = _el$42.nextSibling;
+      insert(_el$37, createComponent(Header, {}), _el$38);
+      insert(_el$38, createComponent(Show, {
+        get when() {
+          return noticeOf(status());
         },
-        act: send
-      }) : undefined;
-    };
-  })(), _el$41);
-  insert(_el$36, createComponent(Grip, {}), _el$42);
-  return _el$36;
+        children: (notice) => (() => {
+          var _el$44 = _tmpl$20();
+          insert(_el$44, notice);
+          return _el$44;
+        })()
+      }), _el$39);
+      insert(_el$38, (() => {
+        var _c$5 = memo(() => {
+          return status().is === "asking-key";
+        });
+        return () => {
+          return _c$5() ? createComponent(Form, {
+            get label() {
+              return t("key.label");
+            },
+            get placeholder() {
+              return t("key.placeholder");
+            },
+            get button() {
+              return t("key.button");
+            },
+            act: giveKey
+          }) : undefined;
+        };
+      })(), _el$40);
+      insert(_el$40, createComponent(For, {
+        get each() {
+          return entries();
+        },
+        children: (entry) => createComponent(Exchange, { entry })
+      }));
+      insert(_el$38, createComponent(Asking, {}), _el$41);
+      insert(_el$37, (() => {
+        var _c$6 = memo(() => {
+          return status().is === "connected";
+        });
+        return () => {
+          return _c$6() ? createComponent(Form, {
+            get label() {
+              return t("message.label");
+            },
+            get placeholder() {
+              return t("message.placeholder");
+            },
+            get button() {
+              return t("message.button");
+            },
+            byKeys: true,
+            get under() {
+              return createComponent(Actions, {});
+            },
+            act: send
+          }) : undefined;
+        };
+      })(), _el$42);
+      insert(_el$37, createComponent(Grip, {}), _el$43);
+      return _el$37;
+    }
+  });
 }
 delegateEvents([
   "input",
