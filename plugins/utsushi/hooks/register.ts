@@ -3,8 +3,8 @@
 // Sandbox (sbx), and gives what /utsushi:up tells the designer; the tool with which
 // Claude Code reads layers of a Figma file, and how much of the read one tool result takes; the
 // order in which the designer's messages reach the session, one turn at a time; what Claude Code
-// says at once of each; and which reply
-// goes back to each. The server runs as a process that the session spawned, which Claude Code ends
+// says at once of each; which reply goes back to each; how much of the context the session uses;
+// and the designer's commands to compact or clear the conversation. The server runs as a process that the session spawned, which Claude Code ends
 // as the session's process ends, before the session's end reaches the mod, as the record in
 // tests/contract/claude-code/ shows.
 import type {
@@ -14,7 +14,7 @@ import type {
   Timer,
   TurnCompleteInput,
 } from "claude-code";
-import { PORT, type Message } from "../protocol";
+import { PORT, type Command, type Message, type SessionNews } from "../protocol";
 import { PROBE_PATH, proofOf } from "../server/probe";
 import { interimAsk, interimText } from "./interim";
 import { idOfPrompt, promptOf } from "./prompt";
@@ -173,6 +173,28 @@ async function submitNext($: EngineInterface, state: State): Promise<void> {
   );
 }
 
+/**
+ * Posts to the server how much of the context the session uses, as Claude Code counts it, and the
+ * command `ended`, where one did.
+ */
+async function postSession($: EngineInterface, state: State, ended?: Command): Promise<void> {
+  const { tokens, window, percent } = (await $.session.usage()).context;
+  const news: SessionNews = {
+    ...(tokens !== undefined && percent !== undefined && { context: { tokens, window, percent } }),
+    ...(ended !== undefined && { ended }),
+  };
+  await postToServer($, state, "/session", news);
+}
+
+/**
+ * Runs the designer's command as its slash command, which Claude Code holds until the session is
+ * idle, and posts the session once it ends, whether it ran or Claude Code refused it.
+ */
+async function runCommand($: EngineInterface, state: State, command: Command): Promise<void> {
+  await $.command.run({ command }).catch(() => undefined);
+  await postSession($, state, command);
+}
+
 async function pull($: EngineInterface, state: State, socket: string): Promise<void> {
   if (state.isPulling) return;
   state.isPulling = true;
@@ -182,6 +204,10 @@ async function pull($: EngineInterface, state: State, socket: string): Promise<v
     for (const message of messages) void postInterim($, state, message);
     state.waiting.push(...messages);
     await submitNext($, state);
+    const ordered = await $.http.fetch(`${SOCKET_URL}/commands`, { socketPath: socket });
+    for (const command of JSON.parse(ordered.text) as Command[]) {
+      void runCommand($, state, command);
+    }
   } finally {
     state.isPulling = false;
   }
@@ -315,6 +341,7 @@ async function startServer($: EngineInterface, state: State): Promise<Running | 
   }
   const pulling = $.clock.every(PULL_MS, () => void pull($, state, socket));
   state.running = { key, manifest, sandbox: judged.sandbox, socket, pull: pulling };
+  void postSession($, state);
   return state.running;
 }
 
@@ -374,7 +401,9 @@ function replyOfTurn(e: TurnCompleteInput): string {
  * the server runs, submits the designer's messages one at a time, each as a prompt that
  * prompt.ts writes, and posts to the server, under each message's id, what a fork of the session
  * says at once of it, as interim.ts asks, and the reply that ends the turn
- * that the message started, or the session's refusal of its prompt.
+ * that the message started, or the session's refusal of its prompt; posts how much of the context
+ * the session uses, once the server starts and at the end of each turn of the main loop; and runs
+ * each command of the designer, as its slash command.
  */
 export const register: Register = (on) => {
   const state: State = { isPulling: false, waiting: [], turns: new Map() };
@@ -407,7 +436,9 @@ export const register: Register = (on) => {
   });
 
   // Only the turn of the message in the session is kept, so the next message goes once it ends.
+  // Each turn of the main loop fills the context.
   on("turn.complete", async ($, e, next) => {
+    if (e.agentId === undefined) void postSession($, state);
     const id = state.turns.get(e.turnId);
     if (id === undefined) return next(e);
     state.turns.delete(e.turnId);

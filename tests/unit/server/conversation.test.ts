@@ -40,7 +40,7 @@ test("Given a message and its reply, when a plugin UI follows the stream, then t
   const text = await sent(conversation.stream(new AbortController().signal, KEYS), 1);
 
   expect(text).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, reply: "Yes" }], keys: KEYS })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, reply: "Yes" }], keys: KEYS, session: {} })}\n\n`,
   );
 });
 
@@ -79,7 +79,7 @@ test("Given a plugin UI that follows the stream, when the mod gives a message Cl
     `event: interim\ndata: ${JSON.stringify({ id: message.id, interim: "On it" })}\n\n`,
   );
   expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, interim: "On it" }], keys: KEYS })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, interim: "On it" }], keys: KEYS, session: {} })}\n\n`,
   );
 });
 
@@ -93,4 +93,72 @@ test("Given a plugin UI that stopped following the stream, when the conversation
   conversation.post(DRAFT);
 
   expect(await stream.getReader().read()).toEqual({ done: true, value: undefined });
+});
+
+const CONTEXT = { tokens: 44515, window: 1000000, percent: 4 };
+
+test("Given a plugin UI that follows the stream, when the designer gives a command, then the mod takes it once and the stream tells the session with it running", async () => {
+  const conversation = new Conversation();
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.command("compact");
+
+  expect(conversation.takeCommands()).toEqual(["compact"]);
+  expect(conversation.takeCommands()).toEqual([]);
+  expect(await sent(stream, 1)).toBe(
+    `event: session\ndata: ${JSON.stringify({ running: "compact" })}\n\n`,
+  );
+});
+
+test("Given a command running, when the designer gives another, then the mod holds only the first", () => {
+  const conversation = new Conversation();
+  conversation.command("compact");
+
+  conversation.command("clear");
+
+  expect(conversation.takeCommands()).toEqual(["compact"]);
+});
+
+test("Given a command running, when the mod tells the context used and no command ended, then the session keeps it running with the context", async () => {
+  const conversation = new Conversation();
+  conversation.command("compact");
+
+  conversation.news({ context: CONTEXT });
+
+  const text = await sent(conversation.stream(new AbortController().signal, KEYS), 1);
+  expect(text).toBe(
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS, session: { context: CONTEXT, running: "compact" } })}\n\n`,
+  );
+});
+
+test("Given a compaction running, when the mod tells that it ended, then the stream tells the session with none running, and the messages stay", async () => {
+  const conversation = new Conversation();
+  const message = conversation.post(DRAFT);
+  conversation.command("compact");
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.news({ context: CONTEXT, ended: "compact" });
+
+  expect(await sent(stream, 1)).toBe(
+    `event: session\ndata: ${JSON.stringify({ context: CONTEXT })}\n\n`,
+  );
+  expect(conversation.take()).toEqual([message]);
+});
+
+test("Given a message held and the clearing running, when the mod tells that it ended, then the stream tells that the conversation was cleared, and no message is left", async () => {
+  const conversation = new Conversation();
+  conversation.post(DRAFT);
+  conversation.command("clear");
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.news({ ended: "clear" });
+
+  expect(await sent(stream, 2)).toBe(`event: cleared\ndata: {}\n\nevent: session\ndata: {}\n\n`);
+  expect(conversation.take()).toEqual([]);
+  expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS, session: {} })}\n\n`,
+  );
 });

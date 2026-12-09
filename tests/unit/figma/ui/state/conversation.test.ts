@@ -4,6 +4,7 @@ import "../browser";
 import { expect, test } from "bun:test";
 import { flush } from "solid-js";
 import {
+  command,
   connect,
   entries,
   giveKey,
@@ -114,7 +115,7 @@ test("Given no server, when the plugin UI connects, then it stands lost, with wh
 test("Given a server that ends the stream, when the plugin UI has connected, then it stands lost, as the server ended the connection", async () => {
   window.fetch = (async () =>
     new Response(
-      `event: ready\ndata: {"entries":[],"keys":{"submit":[],"newline":[]}}\n\n`,
+      `event: ready\ndata: {"entries":[],"keys":{"submit":[],"newline":[]},"session":{}}\n\n`,
     )) as unknown as typeof fetch;
   openIn({ ...FILE, key: KEY });
 
@@ -341,6 +342,18 @@ test("Given the plugin UI connected, when a server of another key takes the answ
 
   void read(server, ["1:1"]);
   await settle();
+  flush();
+
+  expect(status()).toEqual({ is: "asking-key", isRefused: true });
+});
+
+test("Given the plugin UI connected, when a server of another key takes the designer's command, then it asks the designer for the key", async () => {
+  startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+  startServer("BBBBBBBBBBBBBBBBBBBBBB");
+
+  await command("compact");
   flush();
 
   expect(status()).toEqual({ is: "asking-key", isRefused: true });

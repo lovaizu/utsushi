@@ -5,6 +5,8 @@ import { join, normalize, sep } from "node:path";
 import {
   ANSWERS_PATH,
   answerOf,
+  COMMANDS_PATH,
+  commandOf,
   draftOf,
   EVENTS_PATH,
   FILE_HEADER,
@@ -14,6 +16,7 @@ import {
   replyOf,
   WrongMessage,
   type ReadAsk,
+  type SessionNews,
 } from "../protocol";
 import { Conversation } from "./conversation";
 import { refusalOf } from "./guard";
@@ -125,6 +128,12 @@ function servePlugin(
           Response.json({ id: conversation.post(draft).id }, { status: 202 }),
         );
       }
+      if (pathname === COMMANDS_PATH && request.method === "POST") {
+        return answerMessage(request, commandOf, (command) => {
+          conversation.command(command);
+          return new Response(null, { status: 202 });
+        });
+      }
       if (pathname.startsWith("/api/") || request.method !== "GET") {
         return noSuchRequest();
       }
@@ -161,6 +170,13 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
       if (pathname === "/messages" && request.method === "GET") {
         return Response.json(conversation.take());
       }
+      if (pathname === "/commands" && request.method === "GET") {
+        return Response.json(conversation.takeCommands());
+      }
+      if (pathname === "/session" && request.method === "POST") {
+        conversation.news((await request.json()) as SessionNews);
+        return new Response(null, { status: 204 });
+      }
       if (pathname === "/interims" && request.method === "POST") {
         return answerMessage(request, interimOf, (interim) => {
           conversation.interim(interim);
@@ -192,10 +208,14 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * that the header X-Utsushi-File names, or 400 where it names none; at POST /api/messages, takes a
  * draft of the protocol's form, giving 202 with `{ "id": <the message's id> }`, or 400 naming what
  * it takes; and, at POST /api/answers, takes the plugin's answer to an ask, giving 204, 404 where no
- * ask waits under its id, or 400 naming what it takes. Any other path under /api/ or method gets
+ * ask waits under its id, or 400 naming what it takes; and, at POST /api/commands, takes a command
+ * of the designer of the protocol's form, giving 202, which runs where none does, or 400 naming
+ * what it takes. Any other path under /api/ or method gets
  * 404, as does a path that names no file of the page or doesn't decode.
  *
- * The mod's side gives, at GET /messages, the messages held as JSON, and holds none after; takes,
+ * The mod's side gives, at GET /messages, the messages held as JSON, and at GET /commands, the
+ * commands held, holding none after either; takes, at POST /session, what the mod tells of the
+ * session, as SessionNews, giving 204; takes,
  * at POST /interims, what Claude Code said at once of a message, and at POST /replies, a reply,
  * each of the protocol's form, giving 204, or 400 naming what it takes; and, at POST /reads, reads
  * the layers of a read of the protocol's form as read.ts's readLayers() does, giving `{ "path":

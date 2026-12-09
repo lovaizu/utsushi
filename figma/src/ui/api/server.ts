@@ -3,11 +3,13 @@
 // one stream, which opens under the key, the plugin main's version of the protocol, and the file.
 import {
   ANSWERS_PATH,
+  COMMANDS_PATH,
   EVENTS_PATH,
   FILE_HEADER,
   KEY_HEADER,
   MESSAGES_PATH,
   VERSION_HEADER,
+  type Command,
   type Draft,
   type ServerEvents,
 } from "../../../../plugins/utsushi/protocol";
@@ -61,6 +63,21 @@ export async function answer(key: string, id: string, answer: unknown): Promise<
       method: "POST",
       headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
       body: JSON.stringify({ id, answer }),
+    }),
+  );
+}
+
+/**
+ * Sends the designer's `command` for Claude Code's session to the server under `key`. Throws
+ * Refused where the server refuses the key, Error, naming the status and the server's answer, where
+ * it refuses the command for another reason, and TypeError where the server can't be reached.
+ */
+export async function order(key: string, command: Command): Promise<void> {
+  await checked(
+    await fetch(COMMANDS_PATH, {
+      method: "POST",
+      headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ command }),
     }),
   );
 }

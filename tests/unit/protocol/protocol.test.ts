@@ -8,6 +8,7 @@ import {
   draftOf,
   readAskOf,
   interimOf,
+  commandOf,
   replyOf,
   WrongMessage,
 } from "../../../plugins/utsushi/protocol";
@@ -164,5 +165,15 @@ test("Given a read without a file, when the server reads it, then it refuses, na
 test("Given a read whose layers hold a number, when the server reads it, then it refuses, naming the layers", () => {
   expect(() => readAskOf(JSON.stringify({ file: "Landing page", layers: [1] }))).toThrow(
     new WrongMessage('a read\'s "layers" must be a list of the ids of layers'),
+  );
+});
+
+test("Given the designer's command to compact, when the server reads it, then it gives the command", () => {
+  expect(commandOf(JSON.stringify({ command: "compact" }))).toBe("compact");
+});
+
+test("Given a command that Claude Code isn't given from the plugin, when the server reads it, then it refuses, naming the commands", () => {
+  expect(() => commandOf(JSON.stringify({ command: "resume" }))).toThrow(
+    new WrongMessage('a command\'s "command" must be one of compact, clear'),
   );
 });

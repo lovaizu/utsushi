@@ -1,6 +1,17 @@
 // The conversation of this run: each message of the designer, held until the mod takes it, each
-// reply, and what the plugin UIs that follow the stream of events are told of them.
-import type { Draft, Entry, Interim, Message, Reply, ServerEvents } from "../protocol";
+// reply, Claude Code's session, each command of the designer, held until the mod takes it, and what
+// the plugin UIs that follow the stream of events are told of them.
+import type {
+  Command,
+  Draft,
+  Entry,
+  Interim,
+  Message,
+  Reply,
+  ServerEvents,
+  Session,
+  SessionNews,
+} from "../protocol";
 
 // One server-sent event, as the plugin UI's server.ts reads it.
 function eventText<E extends keyof ServerEvents>(event: E, data: ServerEvents[E]): string {
@@ -11,6 +22,8 @@ function eventText<E extends keyof ServerEvents>(event: E, data: ServerEvents[E]
 export class Conversation {
   #entries: Entry[] = [];
   #held: Message[] = [];
+  #session: Session = {};
+  #commands: Command[] = [];
   #pages = new Set<ReadableStreamDefaultController<string>>();
 
   /**
@@ -49,12 +62,51 @@ export class Conversation {
   }
 
   /**
+   * Holds the designer's command for the mod, where none runs, and tells each plugin UI the session
+   * with it running, as the event `session`.
+   */
+  command(command: Command): void {
+    if (this.#session.running !== undefined) return;
+    this.#commands.push(command);
+    this.#tell("session", (this.#session = { ...this.#session, running: command }));
+  }
+
+  /** Gives each command held, and holds none after. */
+  takeCommands(): Command[] {
+    return this.#commands.splice(0);
+  }
+
+  /**
+   * Keeps what the mod tells of the session: the context used, and, where a command ended, that
+   * none runs, with no messages left where it was `clear`, telling each plugin UI the event
+   * `cleared`; then tells each plugin UI the session, as the event `session`.
+   */
+  news({ context, ended }: SessionNews): void {
+    const { running } = this.#session;
+    this.#session = {
+      ...(context !== undefined && { context }),
+      ...(ended === undefined && running !== undefined && { running }),
+    };
+    if (ended === "clear") {
+      this.#entries = [];
+      this.#held = [];
+      this.#tell("cleared", {});
+    }
+    this.#tell("session", this.#session);
+  }
+
+  /**
    * Gives a plugin UI's stream of server-sent events, which starts with the event `ready`, holding
-   * every message of this run with its reply, and `keys`, and ends when `signal` aborts.
+   * every message of this run with its reply, `keys`, and the session, and ends when `signal`
+   * aborts.
    */
   stream(signal: AbortSignal, keys: ServerEvents["ready"]["keys"]): ReadableStream<string> {
     const pages = this.#pages;
-    const ready = eventText("ready", { entries: structuredClone(this.#entries), keys });
+    const ready = eventText("ready", {
+      entries: structuredClone(this.#entries),
+      keys,
+      session: this.#session,
+    });
     return new ReadableStream<string>({
       start(page) {
         pages.add(page);

@@ -442,3 +442,58 @@ test("Given the plugin UI open, when the designer drags the grip at the bottom r
 
   expect(figma.sizes).toEqual([[from.width + 50, from.height + 30]]);
 });
+
+// The header of Claude Code's session: the context used, then each button, or what runs.
+function header(root: HTMLElement): string[] {
+  return [...root.querySelectorAll(".session > *")].map((each) => each.textContent ?? "");
+}
+
+test("Given the plugin UI connected before any turn, when it shows, then the header says no context is used yet, with Compact and Clear", async () => {
+  const root = shown();
+
+  await connectedWith(KEY);
+
+  expect(header(root)).toEqual(["Context: none used yet", "Compact", "Clear"]);
+});
+
+test("Given the plugin UI connected, when the designer presses Compact, then the mod gets the command and the header says it's compacting in place of the buttons", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+
+  [...root.querySelectorAll<HTMLButtonElement>(".session button")][0]!.click();
+  await settled();
+
+  expect(await (await server.tell("/commands")).json()).toEqual(["compact"]);
+  expect(header(root)).toEqual(["Context: none used yet", "Compacting…"]);
+});
+
+test("Given the compaction running, when the mod tells that it ended with the context used, then the header shows the context used, with the buttons", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  [...root.querySelectorAll<HTMLButtonElement>(".session button")][0]!.click();
+  await settled();
+
+  await server.tell("/session", {
+    method: "POST",
+    body: JSON.stringify({
+      context: { tokens: 44515, window: 1000000, percent: 4 },
+      ended: "compact",
+    }),
+  });
+  await settled();
+
+  expect(header(root)).toEqual(["Context: 4% · 45K / 1M", "Compact", "Clear"]);
+});
+
+test("Given a message in the talk, when the designer presses Clear and the mod tells that it ended, then the talk shows no message", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await send(root, "Hello");
+  [...root.querySelectorAll<HTMLButtonElement>(".session button")][1]!.click();
+  await settled();
+
+  await server.tell("/session", { method: "POST", body: JSON.stringify({ ended: "clear" }) });
+  await settled();
+
+  expect(seen(root)).toEqual(["field Message to Claude Code: "]);
+});

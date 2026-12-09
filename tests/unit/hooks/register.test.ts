@@ -458,7 +458,7 @@ test("Given a message in the session, when a subagent's turn names it, then the 
   expect(postedTo(engine, "/replies")).toEqual([]);
 });
 
-test("Given the server's process ended, when the pull's time comes, then the mod asks the server nothing", async () => {
+test("Given the server's process ended, when the pull's time comes, then the mod asks the server nothing more than the session it posted as the server started", async () => {
   const engine = await started();
   await up(engine);
   engine.stopProcesses();
@@ -467,7 +467,7 @@ test("Given the server's process ended, when the pull's time comes, then the mod
   engine.tick();
   await settle();
 
-  expect(engine.argsOf("http.fetch")).toEqual([]);
+  expect(engine.argsOf("http.fetch").map(([url]) => url)).toEqual(["http://utsushi/session"]);
 });
 
 test("Given a message in the session and the server's process ended, when the message's turn ends, then the mod posts no reply", async () => {
@@ -616,4 +616,63 @@ test("Given a session that runs no server, when Claude Code reads a layer, then 
     deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
   });
   expect(engine.argsOf("http.fetch")).toEqual([]);
+});
+
+test("Given the session before any turn, when /utsushi:up starts the server, then the mod posts the session with no context used, as Claude Code has counted none", async () => {
+  const engine = await started();
+
+  await up(engine);
+
+  expect(postedTo(engine, "/session")).toEqual([{}]);
+});
+
+test("Given the server running, when a turn of the main loop ends, then the mod posts how much of the context it uses", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("session.usage", "session.usage, after a turn");
+
+  await engine.raise("turn.complete", eventOf("turn.complete, the user's prompt"));
+  await settle();
+
+  expect(postedTo(engine, "/session")).toEqual([
+    {},
+    { context: { tokens: 44515, window: 1000000, percent: 4 } },
+  ]);
+});
+
+test("Given the server running, when a subagent's turn ends, then the mod posts no session", async () => {
+  const engine = await started();
+  await up(engine);
+
+  await engine.raise("turn.complete", eventOf("turn.complete, the user's prompt", { agentId: "a1" }));
+  await settle();
+
+  expect(postedTo(engine, "/session")).toEqual([{}]);
+});
+
+test("Given the designer's command to compact, when the mod pulls it, then the mod runs /compact and posts the session with the command ended", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /commands", "http.fetch, the commands, compact");
+  engine.answer("command.run", "command.run, /compact");
+  engine.answer("session.usage", "session.usage, after a turn");
+
+  await pull(engine, "http.fetch, the messages, none");
+
+  expect(engine.argsOf("command.run")).toEqual([[{ command: "compact" }]]);
+  expect(postedTo(engine, "/session")).toEqual([
+    {},
+    { context: { tokens: 44515, window: 1000000, percent: 4 }, ended: "compact" },
+  ]);
+});
+
+test("Given the designer's command to compact, when Claude Code refuses it, then the mod posts the session with the command ended all the same", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /commands", "http.fetch, the commands, compact");
+  engine.answer("command.run", "command.run, refused after an interrupt");
+
+  await pull(engine, "http.fetch, the messages, none");
+
+  expect(postedTo(engine, "/session")).toEqual([{}, { ended: "compact" }]);
 });

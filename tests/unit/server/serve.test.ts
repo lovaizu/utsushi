@@ -262,7 +262,7 @@ test("Given a message of the run and no keybindings file, when the plugin UI con
   const reader = await follow(served);
 
   expect(await read(reader, 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ id, ...DRAFT }], keys: { submit: ["enter"], newline: ["shift+enter", "ctrl+j"] } })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ id, ...DRAFT }], keys: { submit: ["enter"], newline: ["shift+enter", "ctrl+j"] }, session: {} })}\n\n`,
   );
 });
 
@@ -277,7 +277,7 @@ test("Given a keybindings file changed after the server started, when the plugin
   const reader = await follow(served);
 
   expect(await read(reader, 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: { submit: ["enter", "ctrl+enter"], newline: ["shift+enter", "ctrl+j"] } })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: { submit: ["enter", "ctrl+enter"], newline: ["shift+enter", "ctrl+j"] }, session: {} })}\n\n`,
   );
 });
 
@@ -329,6 +329,49 @@ test("Given a plugin UI that follows the stream, when the mod posts Claude Code'
   expect(await read(reader, 1)).toBe(
     `event: interim\ndata: ${JSON.stringify({ id, interim: "On it" })}\n\n`,
   );
+});
+
+test("Given a plugin UI that follows the stream, when it posts the designer's command, then the server answers 202, the mod takes the command, and the stream tells it running", async () => {
+  const served = started();
+  const reader = await follow(served);
+  await read(reader, 1);
+
+  const response = await served.askWithKey("/api/commands", {
+    method: "POST",
+    body: JSON.stringify({ command: "clear" }),
+  });
+
+  expect(response.status).toBe(202);
+  expect(await (await served.tell("/commands")).json()).toEqual(["clear"]);
+  expect(await read(reader, 1)).toBe(
+    `event: session\ndata: ${JSON.stringify({ running: "clear" })}\n\n`,
+  );
+});
+
+test("Given the server, when the plugin UI posts what isn't a command, then it answers 400, naming the commands", async () => {
+  const served = started();
+
+  const response = await served.askWithKey("/api/commands", { method: "POST", body: "{}" });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: a command\'s "command" must be one of compact, clear',
+  });
+});
+
+test("Given a plugin UI that follows the stream, when the mod posts the session, then the server answers 204 and the stream tells it", async () => {
+  const served = started();
+  const reader = await follow(served);
+  await read(reader, 1);
+  const context = { tokens: 44515, window: 1000000, percent: 4 };
+
+  const response = await served.tell("/session", {
+    method: "POST",
+    body: JSON.stringify({ context }),
+  });
+
+  expect(response.status).toBe(204);
+  expect(await read(reader, 1)).toBe(`event: session\ndata: ${JSON.stringify({ context })}\n\n`);
 });
 
 test("Given the server, when the mod posts what isn't a reply, then it answers 400, naming what a reply takes", async () => {

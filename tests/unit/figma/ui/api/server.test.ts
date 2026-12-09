@@ -60,6 +60,7 @@ test("Given a message of the run and its reply, when the plugin UI follows the s
       data: {
         entries: [{ id, ...DRAFT }],
         keys: { submit: ["enter"], newline: ["shift+enter", "ctrl+j"] },
+        session: {},
       },
     },
     { event: "reply", data: { id, reply: "Yes" } },
@@ -87,14 +88,14 @@ test("Given the server, when the plugin UI follows the stream for a plugin main 
 test("Given a server that ends the stream after its ready event, when the plugin UI follows it, then the events end after the ready event", async () => {
   window.fetch = (async () =>
     new Response(
-      `event: ready\ndata: {"entries":[],"keys":{"submit":[],"newline":[]}}\n\n`,
+      `event: ready\ndata: {"entries":[],"keys":{"submit":[],"newline":[]},"session":{}}\n\n`,
     )) as unknown as typeof fetch;
 
   const given = [];
   for await (const event of events(KEY, 4, "Landing page")) given.push(event);
 
   expect(given).toEqual([
-    { event: "ready", data: { entries: [], keys: { submit: [], newline: [] } } },
+    { event: "ready", data: { entries: [], keys: { submit: [], newline: [] }, session: {} } },
   ]);
 });
 

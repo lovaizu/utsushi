@@ -1,10 +1,23 @@
-// The conversation as the plugin UI shows it: the messages of this run with their replies, and where
-// the plugin stands with the server, with what the designer does next where it can't connect; and
+// The conversation as the plugin UI shows it: the messages of this run with their replies, Claude
+// Code's session, and where the plugin stands with the server, with what the designer does next where it can't connect; and
 // each ask of the server, carried to the plugin main and its answer back.
 import { createSignal } from "solid-js";
-import type { Entry, ServerAsk } from "../../../../plugins/utsushi/protocol";
+import type {
+  Command,
+  Entry,
+  ServerAsk,
+  Session,
+} from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
-import { answer, events, post, Refused, WrongVersion, type ServerEvent } from "../api/server";
+import {
+  answer,
+  events,
+  order,
+  post,
+  Refused,
+  WrongVersion,
+  type ServerEvent,
+} from "../api/server";
 import { takeKeys } from "./keys";
 
 /**
@@ -21,12 +34,16 @@ export type Status =
 
 const [entries, setEntries] = createSignal<Entry[]>([]);
 const [status, setStatus] = createSignal<Status>({ is: "connecting" });
+const [session, setSession] = createSignal<Session>({});
 
 /** The messages of this run, in the order sent, each with its reply once its turn has ended. */
 export { entries };
 
 /** Where the plugin stands with the server now. */
 export { status };
+
+/** Claude Code's session as the server last told it. */
+export { session };
 
 // The key that the plugin keeps, once the plugin main has told it.
 let key = "";
@@ -77,6 +94,7 @@ function hear(event: ServerEvent): void {
   if (event.event === "ready") {
     setEntries(event.data.entries);
     takeKeys(event.data.keys);
+    setSession(event.data.session);
     setStatus({ is: "connected" });
   } else if (event.event === "message") {
     const message = event.data;
@@ -87,6 +105,10 @@ function hear(event: ServerEvent): void {
   } else if (event.event === "reply") {
     const { id, reply } = event.data;
     setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, reply } : entry)));
+  } else if (event.event === "session") {
+    setSession(event.data);
+  } else if (event.event === "cleared") {
+    setEntries([]);
   } else void carry(event.data);
 }
 
@@ -135,6 +157,19 @@ export async function send(text: string): Promise<void> {
   const { file, layers } = await ask("selection", {});
   try {
     await post(key, { text, file, layers });
+  } catch (error) {
+    setStatus(statusOf(error));
+  }
+}
+
+/**
+ * Has Claude Code run the designer's `command` on its conversation, once its session is idle; the
+ * session shows it running once the server tells it on the stream. Where the server refuses the key
+ * or can't be reached, the status says so, as Status says.
+ */
+export async function command(command: Command): Promise<void> {
+  try {
+    await order(key, command);
   } catch (error) {
     setStatus(statusOf(error));
   }

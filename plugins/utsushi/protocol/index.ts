@@ -42,6 +42,9 @@ export const MESSAGES_PATH = "/api/messages";
 /** The path at which the plugin UI posts the plugin main's answer to an ask of the server. */
 export const ANSWERS_PATH = "/api/answers";
 
+/** The path at which the plugin UI posts a command of the designer to Claude Code's session. */
+export const COMMANDS_PATH = "/api/commands";
+
 /** A layer of the Figma file, by Figma's id of the node and the name that the designer gave it. */
 export type Layer = { id: string; name: string };
 
@@ -65,6 +68,34 @@ export type Interim = { id: string; interim: string };
  * turn has ended.
  */
 export type Entry = Message & { interim?: string; reply?: string };
+
+/**
+ * What the designer can have Claude Code do to its conversation: `compact`, as /compact does, and
+ * `clear`, as /clear does.
+ */
+export type Command = "compact" | "clear";
+
+/** The commands, as the designer can have Claude Code run them. */
+export const COMMANDS: readonly Command[] = ["compact", "clear"];
+
+/**
+ * How much of the context window Claude Code's conversation uses: the `tokens` of its last answer,
+ * the model's `window`, and the `percent` of the window that they fill, as Claude Code counts them.
+ */
+export type Context = { tokens: number; window: number; percent: number };
+
+/**
+ * Claude Code's session as the plugin UI shows it: how much of its context is used, where Claude
+ * Code has counted it since its conversation started, was cleared, or was compacted; and the
+ * command that runs, from when the designer gave it until it ends.
+ */
+export type Session = { context?: Context; running?: Command };
+
+/**
+ * What the mod tells the server of the session: how much of its context is used, where Claude Code
+ * has counted it, and the command that ended, where one did.
+ */
+export type SessionNews = { context?: Context; ended?: Command };
 
 /**
  * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
@@ -91,16 +122,18 @@ export type Keys = { submit: string[]; newline: string[] };
 
 /**
  * What the server sends the plugin UI on its stream of events, by the event's name: as the
- * connection opens, the messages of this run so far, and the keys of the designer's Claude Code, or
- * why they can't be read; each message that the server takes; what Claude Code says at once of each;
- * each reply; and each ask of the
- * server to the plugin open in the plugin UI's file.
+ * connection opens, the messages of this run so far, the keys of the designer's Claude Code, or why
+ * they can't be read, and the session; each message that the server takes; what Claude Code says
+ * at once of each; each reply; the session, each time it changes; that the conversation was
+ * cleared, with its messages; and each ask of the server to the plugin open in the plugin UI's file.
  */
 export type ServerEvents = {
-  ready: { entries: Entry[]; keys: Keys | { unread: string } };
+  ready: { entries: Entry[]; keys: Keys | { unread: string }; session: Session };
   message: Message;
   interim: Interim;
   reply: Reply;
+  session: Session;
+  cleared: Record<never, never>;
   ask: ServerAsk;
 };
 
@@ -317,4 +350,16 @@ export function replyOf(text: string): Reply {
   if (typeof id !== "string") throw new WrongMessage("a reply's \"id\" must be a message's id");
   if (typeof reply !== "string") throw new WrongMessage('a reply\'s "reply" must be its text');
   return { id, reply };
+}
+
+/**
+ * Gives the command of the plugin UI's JSON, `{ "command": "compact" | "clear" }`. Throws
+ * WrongMessage, naming what it takes, where it names no command of COMMANDS.
+ */
+export function commandOf(text: string): Command {
+  const { command } = objectOf(text, "a command");
+  if (!COMMANDS.includes(command as Command)) {
+    throw new WrongMessage(`a command's "command" must be one of ${COMMANDS.join(", ")}`);
+  }
+  return command as Command;
 }

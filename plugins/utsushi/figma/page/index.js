@@ -3681,6 +3681,7 @@ var FILE_HEADER = "X-Utsushi-File";
 var EVENTS_PATH = "/api/events";
 var MESSAGES_PATH = "/api/messages";
 var ANSWERS_PATH = "/api/answers";
+var COMMANDS_PATH = "/api/commands";
 
 // figma/src/ui/api/server.ts
 class Refused extends Error {
@@ -3712,6 +3713,13 @@ async function answer(key, id, answer) {
     method: "POST",
     headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
     body: JSON.stringify({ id, answer })
+  }));
+}
+async function order(key, command) {
+  await checked(await fetch(COMMANDS_PATH, {
+    method: "POST",
+    headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ command })
   }));
 }
 function eventOf(block) {
@@ -3904,6 +3912,7 @@ function keysUnread() {
 // figma/src/ui/state/conversation.ts
 var [entries, setEntries] = createSignal2([]);
 var [status, setStatus] = createSignal2({ is: "connecting" });
+var [session, setSession] = createSignal2({});
 var key = "";
 function noticeOf(status) {
   if (status.is === "connecting")
@@ -3941,6 +3950,7 @@ function hear(event) {
   if (event.event === "ready") {
     setEntries(event.data.entries);
     takeKeys(event.data.keys);
+    setSession(event.data.session);
     setStatus({ is: "connected" });
   } else if (event.event === "message") {
     const message = event.data;
@@ -3951,6 +3961,10 @@ function hear(event) {
   } else if (event.event === "reply") {
     const { id, reply } = event.data;
     setEntries((all) => all.map((entry) => entry.id === id ? { ...entry, reply } : entry));
+  } else if (event.event === "session") {
+    setSession(event.data);
+  } else if (event.event === "cleared") {
+    setEntries([]);
   } else
     carry(event.data);
 }
@@ -3979,6 +3993,13 @@ async function send(text) {
   const { file, layers } = await ask("selection", {});
   try {
     await post(key, { text, file, layers });
+  } catch (error) {
+    setStatus(statusOf(error));
+  }
+}
+async function command(command) {
+  try {
+    await order(key, command);
   } catch (error) {
     setStatus(statusOf(error));
   }
@@ -14233,9 +14254,11 @@ var _tmpl$7 = /* @__PURE__ */ template(`<div class=under><!><!>`);
 var _tmpl$8 = /* @__PURE__ */ template(`<nav class=actions aria-label="Ask Claude Code">`);
 var _tmpl$9 = /* @__PURE__ */ template(`<button type=button>`);
 var _tmpl$10 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>Cancel`);
-var _tmpl$11 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
-var _tmpl$12 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
-var _tmpl$13 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<header class=session><span class=used>`);
+var _tmpl$12 = /* @__PURE__ */ template(`<span class=runs>`);
+var _tmpl$13 = /* @__PURE__ */ template(`<div class=grip title="Drag to resize"aria-hidden=true>`);
+var _tmpl$14 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
+var _tmpl$15 = /* @__PURE__ */ template(`<p role=status>`);
 function Reply(props) {
   const said = () => props.entry.reply ?? props.entry.interim;
   return createComponent(Show, {
@@ -14502,6 +14525,56 @@ function Asking() {
     })() : undefined;
   });
 }
+function short(tokens) {
+  return new Intl.NumberFormat("en", { notation: "compact" }).format(tokens);
+}
+var COMMAND_WORDS = {
+  compact: {
+    name: "Compact",
+    runs: "Compacting…"
+  },
+  clear: {
+    name: "Clear",
+    runs: "Clearing…"
+  }
+};
+function Session() {
+  const used = () => {
+    const context = session().context;
+    return context === undefined ? "Context: none used yet" : `Context: ${context.percent}% · ${short(context.tokens)} / ${short(context.window)}`;
+  };
+  var _el$26 = _tmpl$11();
+  var _el$27 = _el$26.firstChild;
+  insert(_el$27, used);
+  insert(_el$26, createComponent(Show, {
+    get when() {
+      return session().running;
+    },
+    get fallback() {
+      return createComponent(For, {
+        get each() {
+          return Object.keys(COMMAND_WORDS);
+        },
+        children: (each) => (() => {
+          var _el$28 = _tmpl$9();
+          _el$28._$$click = () => void command(each);
+          insert(_el$28, () => {
+            return COMMAND_WORDS[each].name;
+          });
+          return _el$28;
+        })()
+      });
+    },
+    children: (running) => (() => {
+      var _el$29 = _tmpl$12();
+      insert(_el$29, () => {
+        return COMMAND_WORDS[running()].runs;
+      });
+      return _el$29;
+    })()
+  }), null);
+  return _el$26;
+}
 function Grip() {
   const start = (event) => {
     const grip = event.currentTarget;
@@ -14523,54 +14596,62 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$26 = _tmpl$11();
-  _el$26._$$pointerdown = start;
-  return _el$26;
+  var _el$30 = _tmpl$13();
+  _el$30._$$pointerdown = start;
+  return _el$30;
 }
 function App() {
-  var _el$27 = _tmpl$12();
-  var _el$28 = _el$27.firstChild;
-  var _el$29 = _el$28.firstChild;
-  var _el$30 = _el$29.nextSibling;
-  var _el$31 = _el$30.nextSibling;
-  var _el$32 = _el$28.nextSibling;
-  var _el$33 = _el$32.nextSibling;
-  insert(_el$28, createComponent(Show, {
+  var _el$31 = _tmpl$14();
+  var _el$32 = _el$31.firstChild;
+  var _el$33 = _el$32.firstChild;
+  var _el$34 = _el$33.nextSibling;
+  var _el$35 = _el$34.nextSibling;
+  var _el$36 = _el$32.nextSibling;
+  var _el$37 = _el$36.nextSibling;
+  insert(_el$31, (() => {
+    var _c$3 = memo(() => {
+      return status().is === "connected";
+    });
+    return () => {
+      return _c$3() ? createComponent(Session, {}) : undefined;
+    };
+  })(), _el$32);
+  insert(_el$32, createComponent(Show, {
     get when() {
       return noticeOf(status());
     },
     children: (notice) => (() => {
-      var _el$34 = _tmpl$13();
-      insert(_el$34, notice);
-      return _el$34;
+      var _el$38 = _tmpl$15();
+      insert(_el$38, notice);
+      return _el$38;
     })()
-  }), _el$29);
-  insert(_el$28, (() => {
-    var _c$3 = memo(() => {
+  }), _el$33);
+  insert(_el$32, (() => {
+    var _c$4 = memo(() => {
       return status().is === "asking-key";
     });
     return () => {
-      return _c$3() ? createComponent(Form, {
+      return _c$4() ? createComponent(Form, {
         label: "Key",
         placeholder: "Paste the key",
         button: "Connect",
         act: giveKey
       }) : undefined;
     };
-  })(), _el$30);
-  insert(_el$30, createComponent(For, {
+  })(), _el$34);
+  insert(_el$34, createComponent(For, {
     get each() {
       return entries();
     },
     children: (entry) => createComponent(Exchange, { entry })
   }));
-  insert(_el$28, createComponent(Asking, {}), _el$31);
-  insert(_el$27, (() => {
-    var _c$4 = memo(() => {
+  insert(_el$32, createComponent(Asking, {}), _el$35);
+  insert(_el$31, (() => {
+    var _c$5 = memo(() => {
       return status().is === "connected";
     });
     return () => {
-      return _c$4() ? createComponent(Form, {
+      return _c$5() ? createComponent(Form, {
         label: "Message to Claude Code",
         placeholder: "Message",
         button: "Send",
@@ -14581,9 +14662,9 @@ function App() {
         act: send
       }) : undefined;
     };
-  })(), _el$32);
-  insert(_el$27, createComponent(Grip, {}), _el$33);
-  return _el$27;
+  })(), _el$36);
+  insert(_el$31, createComponent(Grip, {}), _el$37);
+  return _el$31;
 }
 delegateEvents([
   "input",

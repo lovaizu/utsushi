@@ -152,6 +152,8 @@ export function engineFor(register: Register): Engine {
     env: { get: (name: unknown) => respond("env.get", name) },
     prompt: { submit: (request: unknown) => respond("prompt.submit", request) },
     model: { fork: (request: unknown) => respond("model.fork", request) },
+    session: { usage: () => respond("session.usage") },
+    command: { run: (request: unknown) => respond("command.run", request) },
     clock: {
       every: (ms: unknown, run: () => void) => {
         calls.push({ call: "clock.every", args: [ms] });

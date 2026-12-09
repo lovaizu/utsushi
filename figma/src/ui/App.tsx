@@ -2,9 +2,17 @@
 // for a message.
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
-import type { Entry, Layer } from "../../../plugins/utsushi/protocol";
+import type { Command, Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
-import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
+import {
+  command,
+  entries,
+  giveKey,
+  noticeOf,
+  send,
+  session,
+  status,
+} from "./state/conversation";
 import { htmlOf } from "./markdown";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
 
@@ -230,6 +238,47 @@ function Asking() {
   );
 }
 
+// Tokens in short, such as 44K or 1M, as Claude Code counts its context so.
+function short(tokens: number): string {
+  return new Intl.NumberFormat("en", { notation: "compact" }).format(tokens);
+}
+
+// What each command is called on its button, and what shows in its place while it runs.
+const COMMAND_WORDS: Record<Command, { name: string; runs: string }> = {
+  compact: { name: "Compact", runs: "Compacting…" },
+  clear: { name: "Clear", runs: "Clearing…" },
+};
+
+// Claude Code's session at the top: how much of its context is used, and the buttons that compact
+// and clear its conversation, as /compact and /clear do, or what runs, until it ends.
+function Session() {
+  const used = () => {
+    const context = session().context;
+    return context === undefined
+      ? "Context: none used yet"
+      : `Context: ${context.percent}% · ${short(context.tokens)} / ${short(context.window)}`;
+  };
+  return (
+    <header class="session">
+      <span class="used">{used()}</span>
+      <Show
+        when={session().running}
+        fallback={
+          <For each={Object.keys(COMMAND_WORDS) as Command[]}>
+            {(each) => (
+              <button type="button" onClick={() => void command(each)}>
+                {COMMAND_WORDS[each].name}
+              </button>
+            )}
+          </For>
+        }
+      >
+        {(running) => <span class="runs">{COMMAND_WORDS[running()].runs}</span>}
+      </Show>
+    </header>
+  );
+}
+
 // A grip at the window's bottom right corner, which the designer drags to make the window larger or
 // smaller, as Figma's window has no edge of its own to drag.
 function Grip() {
@@ -253,7 +302,8 @@ function Grip() {
 }
 
 /**
- * The plugin UI, as a talk: what to do next where the plugin isn't connected, the field for the key
+ * The plugin UI, as a talk: once connected, Claude Code's session at the top; what to do next where
+ * the plugin isn't connected, the field for the key
  * while the plugin asks for it, and each message of this run with its reply; and, once connected,
  * the field in which the designer writes to Claude Code, at the bottom, with the buttons that ask Claude Code what the plugin does under it; and the grip that resizes
  * the window.
@@ -261,6 +311,9 @@ function Grip() {
 export default function App() {
   return (
     <main>
+      <Show when={status().is === "connected"}>
+        <Session />
+      </Show>
       <section class="talk">
         <Show when={noticeOf(status())}>{(notice) => <p role="status">{notice()}</p>}</Show>
         <Show when={status().is === "asking-key"}>

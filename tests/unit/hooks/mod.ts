@@ -19,7 +19,8 @@ export function postedTo(engine: Engine, path: string): unknown[] {
 
 /**
  * Gives the engine with the mod, as a session has started outside a Docker Sandbox (sbx), each
- * reply reaching the server, and with no turn yet that a fork of the session may share.
+ * reply and each news of the session reaching the server, with no command of the designer held,
+ * and with no turn yet that a fork of the session may share or that filled the context.
  */
 export async function started(): Promise<Engine> {
   const engine = engineFor(register);
@@ -27,6 +28,9 @@ export async function started(): Promise<Engine> {
   engine.always("env.get", "env.get, SANDBOX_NAME unset");
   engine.always("http.fetch /replies", "http.fetch, a post to the server");
   engine.always("model.fork", "model.fork, nothing to fork");
+  engine.always("http.fetch /session", "http.fetch, a post to the server");
+  engine.always("http.fetch /commands", "http.fetch, the commands, none");
+  engine.always("session.usage", "session.usage, before any turn");
   await engine.raise("session.start", eventOf("session.start"));
   return engine;
 }
