@@ -96,6 +96,44 @@
         border-radius: 2px 10px 10px 10px;
         background: var(--sheet);
       }
+      /* Claude Code's words, as Markdown shows them, with the room of the talk's lines. */
+      .reply > :first-child {
+        margin-top: 0;
+      }
+      .reply > :last-child {
+        margin-bottom: 0;
+      }
+      .reply :is(p, ul, ol, pre, table, blockquote) {
+        margin: 0 0 8px;
+      }
+      .reply :is(ul, ol) {
+        padding-left: 1.4em;
+      }
+      .reply :is(h1, h2, h3, h4) {
+        margin: 10px 0 4px;
+        font-size: 13px;
+      }
+      .reply code {
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 12px;
+        background: var(--paper);
+      }
+      .reply pre {
+        padding: 8px;
+        overflow-x: auto;
+        background: var(--paper);
+      }
+      .reply pre code {
+        padding: 0;
+      }
+      .reply table {
+        border-collapse: collapse;
+      }
+      .reply :is(th, td) {
+        padding: 2px 6px;
+        border: 1px solid var(--rule);
+      }
       .interim {
         color: var(--ink-soft);
       }

@@ -5,10 +5,11 @@ import { createSignal, For, Show } from "solid-js";
 import type { Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
 import { entries, giveKey, noticeOf, send, status } from "./state/conversation";
+import { htmlOf } from "./markdown";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
 
 // Claude Code's reply, or, until it comes, what Claude Code said at once of the message, or nothing
-// before that.
+// before that, each shown as the Markdown that Claude Code writes.
 function Reply(props: { entry: Entry }) {
   const said = () => props.entry.reply ?? props.entry.interim;
   return (
@@ -16,7 +17,10 @@ function Reply(props: { entry: Entry }) {
       {(text) => (
         <div class="theirs">
           <span class="name">Claude Code</span>
-          <p class={props.entry.reply === undefined ? "reply interim" : "reply"}>{text()}</p>
+          <div
+            class={props.entry.reply === undefined ? "reply interim" : "reply"}
+            innerHTML={htmlOf(text())}
+          />
         </div>
       )}
     </Show>

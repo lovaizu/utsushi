@@ -63,7 +63,7 @@ async function send(root: HTMLElement, words: string): Promise<void> {
 
 // What the plugin UI shows, line by line: the notice, each field by its name, and each exchange.
 function seen(root: HTMLElement): string[] {
-  return [...root.querySelectorAll("[role=status], textarea, li p")].map((each) =>
+  return [...root.querySelectorAll("[role=status], textarea, li .message, li .reply")].map((each) =>
     each.tagName === "TEXTAREA"
       ? `field ${each.getAttribute("aria-label")}: ${(each as HTMLTextAreaElement).value}`
       : `${each.getAttribute("class") ?? "notice"}: ${each.textContent}`,
@@ -143,6 +143,21 @@ test("Given words sent, when Claude Code's reply comes, then the reply shows und
   await settled();
 
   expect(seen(root)).toEqual(["message: Hello", "reply: Hi", "field Message to Claude Code: "]);
+});
+
+test("Given words sent, when Claude Code's reply comes in Markdown, then the reply shows it as Markdown reads", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await send(root, "Hello");
+  const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+
+  await server.tell("/replies", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, reply: "**Variables**" }),
+  });
+  await settled();
+
+  expect(root.querySelector(".reply")!.innerHTML).toBe("<p><strong>Variables</strong></p>");
 });
 
 test("Given words sent, when Claude Code's first word comes, then it shows until the reply comes in its place", async () => {
