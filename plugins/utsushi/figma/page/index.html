@@ -96,6 +96,44 @@
         border-radius: 2px 10px 10px 10px;
         background: var(--sheet);
       }
+      /* Claude Code's words, as Markdown shows them, with the room of the talk's lines. */
+      .reply > :first-child {
+        margin-top: 0;
+      }
+      .reply > :last-child {
+        margin-bottom: 0;
+      }
+      .reply :is(p, ul, ol, pre, table, blockquote) {
+        margin: 0 0 8px;
+      }
+      .reply :is(ul, ol) {
+        padding-left: 1.4em;
+      }
+      .reply :is(h1, h2, h3, h4) {
+        margin: 10px 0 4px;
+        font-size: 13px;
+      }
+      .reply code {
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 12px;
+        background: var(--paper);
+      }
+      .reply pre {
+        padding: 8px;
+        overflow-x: auto;
+        background: var(--paper);
+      }
+      .reply pre code {
+        padding: 0;
+      }
+      .reply table {
+        border-collapse: collapse;
+      }
+      .reply :is(th, td) {
+        padding: 2px 6px;
+        border: 1px solid var(--rule);
+      }
       .interim {
         color: var(--ink-soft);
       }
@@ -150,22 +188,28 @@
         background: var(--seal);
         cursor: pointer;
       }
-      .keys {
+      /* Under the field: the buttons that ask Claude Code what the plugin does at the left, and the
+         keys that send and break a line at the right. */
+      .under {
+        display: flex;
         flex-basis: 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .keys {
+        margin-left: auto;
         font-size: 11px;
         color: var(--ink-soft);
       }
       kbd {
         font: inherit;
       }
-      /* The buttons that ask Claude Code what the plugin does, above the field for a message. */
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        padding: 8px 12px 0;
-        border-top: 1px solid var(--rule);
-        background: var(--sheet);
+        gap: 4px;
       }
       .asking {
         margin-top: 18px;
@@ -191,12 +235,14 @@
         border-color: var(--seal);
         color: var(--seal);
       }
+      .actions button {
+        height: 24px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
       .choices .cancel {
         border-style: dashed;
         color: var(--ink-soft);
-      }
-      .actions + form {
-        border-top: none;
       }
       /* The grip that resizes the window, drawn as three short strokes in the bottom right corner. */
       .grip {
