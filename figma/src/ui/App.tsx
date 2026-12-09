@@ -146,13 +146,9 @@ function Form(props: {
 // the layers selected, so that what the plugin does shows without the designer having to ask.
 const ACTIONS = [
   {
-    label: "Check",
-    words:
-      "Check whether the selected layers follow this file's rules, and list each that doesn't.",
-  },
-  {
     label: "Refactor",
-    words: "Suggest how to tidy the variables, styles, and components of the selected layers.",
+    words:
+      "Check whether the selected layers use this file's variables, styles, and components, and suggest a fix for each place that doesn't.",
   },
   { label: "Implement", words: "Write the selected layers as HTML and CSS." },
 ];

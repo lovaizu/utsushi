@@ -183,7 +183,7 @@ test("Given no layer selected, when the designer sends words, then the words go 
   expect(await layersSent(server)).toEqual([[]]);
 });
 
-test("Given the plugin UI connected, when the designer presses Check above the field, then its words go to Claude Code with the layers selected, and the field keeps what it holds", async () => {
+test("Given the plugin UI connected, when the designer presses Refactor above the field, then its words go to Claude Code with the layers selected, and the field keeps what it holds", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
   typed(root, "Message to Claude Code", "Draft");
@@ -192,9 +192,9 @@ test("Given the plugin UI connected, when the designer presses Check above the f
   buttons[0]!.click();
   await settled();
 
-  expect(buttons.map((button) => button.textContent)).toEqual(["Check", "Refactor", "Implement"]);
+  expect(buttons.map((button) => button.textContent)).toEqual(["Refactor", "Implement"]);
   expect(seen(root)).toEqual([
-    "message: Check whether the selected layers follow this file's rules, and list each that doesn't.",
+    "message: Check whether the selected layers use this file's variables, styles, and components, and suggest a fix for each place that doesn't.",
     "field Message to Claude Code: Draft",
   ]);
   expect(await layersSent(server)).toEqual([["Hero"]]);
@@ -223,7 +223,7 @@ test("Given no layer selected, when the designer presses Implement, then nothing
   void connect();
   await settled();
 
-  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][2]!.click();
+  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][1]!.click();
   await settled();
 
   expect(await (await server.tell("/messages")).json()).toEqual([]);
@@ -243,7 +243,7 @@ test("Given the plugin UI asking which layers to implement, when the designer pr
   openIn({ ...UNSELECTED, key: KEY });
   void connect();
   await settled();
-  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][2]!.click();
+  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][1]!.click();
   await settled();
 
   root.querySelector<HTMLButtonElement>(".asking .cancel")!.click();
@@ -259,7 +259,7 @@ test("Given the plugin UI asking which layers to implement, when the designer pi
   const figma = openIn({ ...UNSELECTED, key: KEY });
   void connect();
   await settled();
-  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][2]!.click();
+  [...root.querySelectorAll<HTMLButtonElement>("nav > button")][1]!.click();
   await settled();
 
   [...root.querySelectorAll<HTMLButtonElement>(".asking button")][1]!.click();
