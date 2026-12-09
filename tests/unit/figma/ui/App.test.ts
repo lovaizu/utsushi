@@ -308,7 +308,7 @@ test("Given the plugin UI connected with Claude Code's default keys, when it sho
   await connectedWith(KEY);
 
   expect(hint(root)).toBe("Enter to send · Shift+Enter or Ctrl+J for a new line");
-  expect(root.querySelector("form button")).toBeNull();
+  expect(root.querySelector("form > button")).toBeNull();
 });
 
 test("Given words in the field for a message, when the designer presses Shift+Enter, then the line breaks where the caret is and nothing goes to the server", async () => {

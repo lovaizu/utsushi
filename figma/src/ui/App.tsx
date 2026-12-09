@@ -1,5 +1,6 @@
 // What the designer sees and does in the plugin's window, laid out as a talk: the conversation, what to do where the plugin can't connect, the field for the key, and the field
 // for a message.
+import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
 import type { Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
@@ -95,12 +96,14 @@ function KeysHint() {
 // A field that sends its words with `act`, where they hold more than spaces, and then empties. Where
 // `byKeys` is set, a key with which Claude Code submits a prompt sends, one with which it inserts a
 // newline breaks the line, and a quiet line under the field names them; the button sends where no
-// key does, as where the server can't read the keys.
+// key does, as where the server can't read the keys. Where `byKeys` is set, any `under` shows under
+// the field at the left, with the keys' line at the right.
 function Form(props: {
   label: string;
   placeholder: string;
   button: string;
   byKeys?: boolean;
+  under?: JSX.Element;
   act: (words: string) => Promise<void>;
 }) {
   const [words, setWords] = createSignal("");
@@ -136,7 +139,10 @@ function Form(props: {
         <button type="submit">{props.button}</button>
       </Show>
       <Show when={props.byKeys}>
-        <KeysHint />
+        <div class="under">
+          {props.under}
+          <KeysHint />
+        </div>
       </Show>
     </form>
   );
@@ -175,7 +181,7 @@ async function pick(action: Action, frame: Layer): Promise<void> {
   await act(action);
 }
 
-// A row of buttons above the field for a message, one for each of ACTIONS.
+// A row of buttons under the field for a message, one for each of ACTIONS.
 function Actions() {
   return (
     <nav class="actions" aria-label="Ask Claude Code">
@@ -245,7 +251,7 @@ function Grip() {
 /**
  * The plugin UI, as a talk: what to do next where the plugin isn't connected, the field for the key
  * while the plugin asks for it, and each message of this run with its reply; and, once connected,
- * the buttons that ask Claude Code what the plugin does, and the field in which the designer writes to Claude Code, at the bottom; and the grip that resizes
+ * the field in which the designer writes to Claude Code, at the bottom, with the buttons that ask Claude Code what the plugin does under it; and the grip that resizes
  * the window.
  */
 export default function App() {
@@ -262,12 +268,12 @@ export default function App() {
         <Asking />
       </section>
       <Show when={status().is === "connected"}>
-        <Actions />
         <Form
           label="Message to Claude Code"
           placeholder="Message"
           button="Send"
           byKeys
+          under={<Actions />}
           act={send}
         />
       </Show>
