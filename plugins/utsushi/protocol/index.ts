@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 4;
+export const VERSION = 5;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -148,11 +148,24 @@ export type ServerEvents = {
   ask: ServerAsk;
 };
 
+/** A scheme of the plugin UI's colors: the system's, light, or dark. */
+export type Scheme = "system" | "light" | "dark";
+
+/** A language of the plugin UI's words: English or Japanese. */
+export type Language = "en" | "ja";
+
+/**
+ * What the designer picked of the plugin UI's look, which the plugin keeps in Figma: its scheme and
+ * its language, each missing until the designer picks one.
+ */
+export type Preferences = { scheme?: Scheme; language?: Language };
+
 /**
  * The fields of each kind of ask of the plugin UI to the plugin main, by its name: `hello`, for the
  * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
  * for the file, the layers selected now, and the layers at the top of the page shown; `select`, to
- * select the layers `layers` at the top of the page shown in Figma; `keep-key`, to keep `key` as the plugin's key; `resize`,
+ * select the layers `layers` at the top of the page shown in Figma; `keep-key`, to keep `key` as the plugin's key;
+ * `keep-preferences`, to keep `preferences` as the designer's preferences; `resize`,
  * to make the plugin's window `width` by `height`;
  * and each ask of the server, which the plugin UI carries, as ServerAsks gives it.
  */
@@ -161,6 +174,7 @@ export type Asks = {
   selection: Record<never, never>;
   select: { layers: string[] };
   "keep-key": { key: string };
+  "keep-preferences": { preferences: Preferences };
   resize: { width: number; height: number };
 } & ServerAsks;
 
@@ -246,10 +260,12 @@ export type Failed = { failed: string };
 
 /** What the plugin main answers to each kind of ask, by its name. */
 export type Answers = {
-  hello: { version: number; key: string | null; file: string };
+  /** `preferences` is missing where the plugin main is of a version before 5. */
+  hello: { version: number; key: string | null; file: string; preferences?: Preferences };
   selection: { file: string; layers: Layer[]; frames: Layer[] };
   select: Record<string, never>;
   "keep-key": Record<string, never>;
+  "keep-preferences": Record<string, never>;
   resize: Record<string, never>;
   /**
    * The capture; or the ids of the layers asked that the file no longer holds; or what Figma said

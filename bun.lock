@@ -5,11 +5,13 @@
     "": {
       "name": "utsushi-dev",
       "dependencies": {
+        "@solid-primitives/i18n": "3.0.1",
         "@solidjs/web": "2.0.4",
         "@ui-sdk/core": "0.1.0-beta.20",
         "@ui-sdk/solid": "0.1.0-beta.20",
         "hast-util-sanitize": "5.0.2",
         "hast-util-to-html": "9.0.7",
+        "lucide": "1.74.0",
         "mdast-util-from-markdown": "2.1.0",
         "mdast-util-gfm": "3.1.0",
         "mdast-util-to-hast": "13.2.2",
@@ -220,6 +222,8 @@
     "@oxlint/binding-win32-ia32-msvc": ["@oxlint/binding-win32-ia32-msvc@1.95.0", "", { "os": "win32", "cpu": "ia32" }, "sha512-54MeQvLRXkJqF1nEFs7wb73SrnurZJQy9fVK4NdEwumNKVwyUUxpGHhvfDMIY2NqJZS7kz0pY9uVty5664Gt1Q=="],
 
     "@oxlint/binding-win32-x64-msvc": ["@oxlint/binding-win32-x64-msvc@1.95.0", "", { "os": "win32", "cpu": "x64" }, "sha512-I/Fn+Fed1qzb1k2uRjMe2VRtRN1+ZObyU+E76B6v/Ul3Z6JdeAW5zBHSe0n5d8a0ZyU4iorzVy0Rw9LYgo3MSQ=="],
+
+    "@solid-primitives/i18n": ["@solid-primitives/i18n@3.0.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-fUn9eL6ysI01nKKtWm+xuJDyMl2zWX9sRyfEq7uJAYB9/JbBgibVRyXefP1lifir8A5zujQdhHXOiHnsC8QlTw=="],
 
     "@solidjs/compiler": ["@solidjs/compiler@2.0.4", "", { "optionalDependencies": { "@solidjs/compiler-darwin-arm64": "2.0.4", "@solidjs/compiler-darwin-x64": "2.0.4", "@solidjs/compiler-linux-arm64-gnu": "2.0.4", "@solidjs/compiler-linux-x64-gnu": "2.0.4", "@solidjs/compiler-wasm32-wasi": "2.0.4", "@solidjs/compiler-win32-x64-msvc": "2.0.4" } }, "sha512-RKpjb0DietZiM0vAixqJZxkGNhu0zjBzitrk5yGqKW81wLckpNJpEi4c07bZ+Z62MWLAWrh95V1zvLTG+V4eMw=="],
 
@@ -446,6 +450,8 @@
     "longest-streak": ["longest-streak@3.1.0", "", {}, "sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g=="],
 
     "lru-cache": ["lru-cache@5.1.1", "", { "dependencies": { "yallist": "^3.0.2" } }, "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="],
+
+    "lucide": ["lucide@1.74.0", "", {}, "sha512-jFklpbqbUN+lZtOVHojkJ+AL5AHF9F6ShtedFIcmEsdDATVzdxlHYnTRZu4aexmJ8DrrneXaDJpaRTxlrclMJQ=="],
 
     "make-dir": ["make-dir@4.0.0", "", { "dependencies": { "semver": "^7.5.3" } }, "sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw=="],
 

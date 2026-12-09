@@ -1,4 +1,4 @@
-// What the plugin main answers to each ask of the plugin UI: the key it keeps, the file it's open in,
+// What the plugin main answers to each ask of the plugin UI: the key and the preferences it keeps, the file it's open in,
 // the layers selected, its version of the protocol, and the captures and drawings that capture.ts
 // and draw.ts make, or what Figma said where it failed at one; and which asks it takes at all.
 import {
@@ -7,12 +7,16 @@ import {
   type Answer,
   type Answers,
   type Ask,
+  type Preferences,
 } from "../../../plugins/utsushi/protocol";
 import { captureOf, type CaptureFigma } from "./capture";
 import { drawnOf, type DrawFigma } from "./draw";
 
 // Where the plugin keeps the key in Figma's storage for the plugin, on the designer's computer.
 const KEY_STORAGE = "key";
+
+// Where the plugin keeps the designer's preferences in Figma's storage for the plugin.
+const PREFERENCES_STORAGE = "preferences";
 
 /** The size of the plugin's window as it opens: wide enough for a talk. */
 export const WINDOW = { width: 420, height: 640 };
@@ -44,11 +48,13 @@ function madeOf(
 
 /**
  * Answers the ask: to `hello`, this plugin main's version of the protocol, the key kept in the
- * plugin's storage, or null where none is, and the file's name; to `selection`, the file's name,
+ * plugin's storage, or null where none is, the file's name, and the preferences kept, or none where
+ * none are; to `selection`, the file's name,
  * each layer selected on the page shown, and each layer at the top of that page, each by its id and
  * name, in the order Figma gives them; to `select`, an empty answer, once Figma selects the layers
  * at the top of the page shown that the ask names; to
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
+ * `keep-preferences`, the same of the preferences; to
  * `resize`, an empty answer, once the window is the size asked; to
  * `capture`, what capture.ts's captureOf() gives; and to `images`, what draw.ts's drawnOf() gives.
  * Where Figma throws while it captures or draws, answers what it said, as protocol's Failed gives
@@ -67,7 +73,9 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
   if (ask.ask === "hello") {
     const kept: unknown = await figma.clientStorage.getAsync(KEY_STORAGE);
     const key = typeof kept === "string" ? kept : null;
-    return { id: ask.id, answer: { version: VERSION, key, file: figma.root.name } };
+    const preferences = ((await figma.clientStorage.getAsync(PREFERENCES_STORAGE)) ??
+      {}) as Preferences;
+    return { id: ask.id, answer: { version: VERSION, key, file: figma.root.name, preferences } };
   }
   if (ask.ask === "selection") {
     const layerOf = ({ id, name }: BaseNode) => ({ id, name });
@@ -82,6 +90,10 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
   }
   if (ask.ask === "resize") {
     figma.ui.resize(ask.width, ask.height);
+    return { id: ask.id, answer: {} };
+  }
+  if (ask.ask === "keep-preferences") {
+    await figma.clientStorage.setAsync(PREFERENCES_STORAGE, ask.preferences);
     return { id: ask.id, answer: {} };
   }
   await figma.clientStorage.setAsync(KEY_STORAGE, ask.key);

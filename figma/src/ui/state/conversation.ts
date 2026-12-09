@@ -2,12 +2,7 @@
 // Code's session, and where the plugin stands with the server, with what the designer does next where it can't connect; and
 // each ask of the server, carried to the plugin main and its answer back.
 import { createSignal } from "solid-js";
-import type {
-  Command,
-  Entry,
-  ServerAsk,
-  Session,
-} from "../../../../plugins/utsushi/protocol";
+import type { Command, Entry, ServerAsk, Session } from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
 import {
   answer,
@@ -18,7 +13,9 @@ import {
   WrongVersion,
   type ServerEvent,
 } from "../api/server";
+import { t } from "../i18n/language";
 import { takeKeys } from "./keys";
+import { restorePreferences } from "./preferences";
 
 /**
  * Where the plugin stands with the server: connecting; connected; asking the designer for the key,
@@ -53,19 +50,13 @@ let key = "";
  * once connected.
  */
 export function noticeOf(status: Status): string | undefined {
-  if (status.is === "connecting") return "Connecting to Claude Code…";
+  if (status.is === "connecting") return t("status.connecting");
   if (status.is === "asking-key") {
-    const refused = status.isRefused
-      ? "Utsushi's server refused the key that the plugin kept. "
-      : "";
-    return `${refused}Paste the key that /utsushi:up gave in Claude Code.`;
+    const refused = status.isRefused ? t("status.refused") : "";
+    return `${refused}${t("status.askKey")}`;
   }
-  if (status.is === "wrong-version") {
-    return `${status.said}. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.`;
-  }
-  if (status.is === "lost") {
-    return `Utsushi's server stopped answering: ${status.said}. Run /utsushi:up in Claude Code in your project, then open this plugin again.`;
-  }
+  if (status.is === "wrong-version") return t("status.wrongVersion", status.said);
+  if (status.is === "lost") return t("status.lost", status.said);
   return undefined;
 }
 
@@ -111,8 +102,8 @@ function hear(event: ServerEvent): void {
 }
 
 /**
- * Asks the plugin main for the key it keeps, its version of the protocol, and the file it's open in,
- * and connects to the server with them, following the server's events until the stream ends,
+ * Asks the plugin main for the key it keeps, its version of the protocol, the file it's open in, and
+ * the preferences it keeps, shows the plugin UI as those prefer, and connects to the server with them, following the server's events until the stream ends,
  * carrying each ask of the server to the plugin main and its answer back; or asks the designer for
  * the key, where the plugin keeps none. Ends with the status that the server's refusal, or the end
  * of the stream, gives, as Status says. The messages shown go until the server tells its own, as
@@ -122,6 +113,7 @@ export async function connect(): Promise<void> {
   setStatus({ is: "connecting" });
   setEntries([]);
   const hello = await ask("hello", {});
+  restorePreferences(hello.preferences ?? {});
   if (hello.key === null) {
     setStatus({ is: "asking-key", isRefused: false });
     return;
@@ -129,7 +121,7 @@ export async function connect(): Promise<void> {
   key = hello.key;
   try {
     for await (const event of events(key, hello.version, hello.file)) hear(event);
-    setStatus({ is: "lost", said: "the server ended the connection" });
+    setStatus({ is: "lost", said: t("status.ended") });
   } catch (error) {
     setStatus(statusOf(error));
   }

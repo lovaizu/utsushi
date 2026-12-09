@@ -10,15 +10,29 @@
     <style>
       /* Utsushi's own look, after its name, a craft copy: ink on washi paper, with vermilion, the
          color of a seal, for what the designer acts on. Who said what shows by side: the designer's
-         words at the right on a tint, Claude Code's at the left on paper. */
+         words at the right on a tint, Claude Code's at the left on paper. In the dark, the paper is
+         sumi ink and the ink is washi's white, with the seal lit up to read on it. */
       :root {
-        --paper: #f6f3ec;
-        --sheet: #fffdf8;
-        --ink: #262421;
-        --ink-soft: #6f6a61;
-        --rule: #e2dccf;
-        --tint: #ebe4d6;
-        --seal: #c8442e;
+        --paper: light-dark(#f6f3ec, #1f1d1a);
+        --sheet: light-dark(#fffdf8, #282622);
+        --field: light-dark(#ffffff, #2f2c28);
+        --ink: light-dark(#262421, #ece7dd);
+        --ink-soft: light-dark(#6f6a61, #a8a196);
+        --rule: light-dark(#e2dccf, #3d3933);
+        --tint: light-dark(#ebe4d6, #3a352e);
+        --seal: light-dark(#c8442e, #e2684f);
+        --on-seal: light-dark(#ffffff, #1f1d1a);
+      }
+      /* The scheme shown: the system's until the designer picks one in the header. */
+      :root,
+      [data-color-scheme="system"] {
+        color-scheme: light dark;
+      }
+      [data-color-scheme="light"] {
+        color-scheme: light;
+      }
+      [data-color-scheme="dark"] {
+        color-scheme: dark;
       }
       * {
         box-sizing: border-box;
@@ -40,12 +54,13 @@
         height: 100%;
         background: var(--paper);
       }
-      /* Claude Code's session, as spot's header shows it: the bar of the context used, which opens
-         the menu of its commands, and what runs beside it. */
+      /* The header, at the right as spot's is: what runs, the bar of the context used, which opens
+         the menu of its commands, and the buttons of the language and the scheme. */
       .session {
         display: flex;
         flex: none;
         align-items: center;
+        justify-content: flex-end;
         gap: 8px;
         padding: 2px 8px;
         border-bottom: 1px solid var(--rule);
@@ -125,6 +140,42 @@
       }
       .session .failed {
         color: var(--seal);
+      }
+      .looks {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .session .icon-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 28px;
+        height: 28px;
+        padding: 0 6px;
+        border: none;
+        font-size: 11px;
+        font-weight: 500;
+        color: inherit;
+        background: transparent;
+      }
+      .session .icon-button:hover {
+        color: var(--ink);
+        background: var(--paper);
+      }
+      .icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+      }
+      .tooltip {
+        margin: 0;
+        padding: 3px 6px;
+        border: none;
+        border-radius: 4px;
+        font-size: 11px;
+        color: var(--paper);
+        background: var(--ink);
       }
       .talk {
         flex: 1;
@@ -254,7 +305,7 @@
         border-radius: 6px;
         font: inherit;
         color: var(--ink);
-        background: #ffffff;
+        background: var(--field);
         resize: none;
         field-sizing: content;
       }
@@ -270,7 +321,7 @@
         border-radius: 6px;
         font: inherit;
         font-weight: 600;
-        color: #ffffff;
+        color: var(--on-seal);
         background: var(--seal);
         cursor: pointer;
       }
@@ -314,7 +365,7 @@
         border-radius: 14px;
         font-weight: 500;
         color: var(--ink);
-        background: #ffffff;
+        background: var(--field);
       }
       .actions button:hover,
       .choices button:hover {

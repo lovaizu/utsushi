@@ -24,7 +24,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 4, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page" },
+    answer: { version: 5, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
   });
 });
 
@@ -33,7 +33,7 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 4, key: null, file: "Landing page" },
+    answer: { version: 5, key: null, file: "Landing page", preferences: {} },
   });
 });
 
@@ -108,6 +108,28 @@ test("Given a plugin that keeps a key, when the plugin UI asks it to keep anothe
 
   expect(answer).toEqual({ id: 3, answer: {} });
   expect(figma.storage.get("key")).toBe("BBBBBBBBBBBBBBBBBBBBBB");
+});
+
+test("Given a plugin that keeps preferences, when the plugin UI asks hello, then the plugin main answers them", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+  figma.storage.set("preferences", { scheme: "dark", language: "ja" });
+
+  const { answer } = await answerOf(figma, { id: 1, ask: "hello" });
+
+  expect(answer).toMatchObject({ preferences: { scheme: "dark", language: "ja" } });
+});
+
+test("Given a plugin, when the plugin UI asks it to keep preferences, then the plugin main keeps them and answers", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+
+  const answer = await answerOf(figma, {
+    id: 4,
+    ask: "keep-preferences",
+    preferences: { scheme: "light" },
+  });
+
+  expect(answer).toEqual({ id: 4, answer: {} });
+  expect(figma.storage.get("preferences")).toEqual({ scheme: "light" });
 });
 
 test("Given a frame of the file, when the plugin UI asks a capture of it, then the plugin main answers the capture under the ask's id", async () => {

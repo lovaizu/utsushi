@@ -687,8 +687,7 @@ test("Given the designer's command to compact, when Claude Code refuses it, then
     {
       isBusy: false,
       ended: "compact",
-      failed:
-        "utsushi: $.command.run: the session was stopped and nobody has sent input since",
+      failed: "utsushi: $.command.run: the session was stopped and nobody has sent input since",
     },
   ]);
 });

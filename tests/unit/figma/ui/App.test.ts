@@ -9,6 +9,7 @@ import { flush } from "solid-js";
 import type { Entry } from "../../../../plugins/utsushi/protocol";
 import App from "../../../../figma/src/ui/App";
 import { connect } from "../../../../figma/src/ui/state/conversation";
+import { restorePreferences, scheme } from "../../../../figma/src/ui/state/preferences";
 import { newFolder } from "../../folders";
 import { openIn, settle, startServer, type Server } from "./browser";
 
@@ -307,7 +308,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 4. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 5. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
 
@@ -509,7 +510,7 @@ test("Given Claude Code idle, when the designer chooses Compact conversation in 
   await choose(root, "Compact conversation");
 
   expect(await (await server.tell("/commands")).json()).toEqual(["compact"]);
-  expect(header(root)).toEqual(["Context not yet known", "Compacting…"]);
+  expect(header(root)).toEqual(["Compacting…", "Context not yet known"]);
 });
 
 test("Given a turn running, when the designer chooses Clear conversation, then the header says it clears once Claude Code is idle", async () => {
@@ -519,7 +520,7 @@ test("Given a turn running, when the designer chooses Clear conversation, then t
 
   await choose(root, "Clear conversation");
 
-  expect(header(root)).toEqual(["Context not yet known", "Clears once Claude Code is idle"]);
+  expect(header(root)).toEqual(["Clears once Claude Code is idle", "Context not yet known"]);
 });
 
 test("Given a message in the talk and the clearing running, when the mod tells that it ended, then the message stays in the talk and nothing runs", async () => {
@@ -539,7 +540,90 @@ test("Given the compaction running, when Claude Code refused it, then the header
   const server = await connectedWith(KEY);
   await choose(root, "Compact conversation");
 
-  await told(server, { isBusy: false, ended: "compact", failed: "utsushi: the session was stopped" });
+  await told(server, {
+    isBusy: false,
+    ended: "compact",
+    failed: "utsushi: the session was stopped",
+  });
 
-  expect(header(root)).toEqual(["Context not yet known", "utsushi: the session was stopped"]);
+  expect(header(root)).toEqual(["utsushi: the session was stopped", "Context not yet known"]);
+});
+
+// Presses the header's button whose name starts with `name`, such as "Language".
+async function pressLook(root: HTMLElement, name: string): Promise<void> {
+  [...root.querySelectorAll<HTMLButtonElement>(".looks button")]
+    .find((button) => button.getAttribute("aria-label")!.startsWith(name))!
+    .click();
+  await settled();
+}
+
+// Shows the plugin UI as before the designer picked anything, for the next test.
+function forgetLooks(): void {
+  restorePreferences({ language: undefined });
+  scheme.set("system");
+  flush();
+}
+
+test("Given the plugin UI in English, when the designer presses the language's button, then its words turn to Japanese, and the plugin keeps the pick", async () => {
+  const root = shown();
+  startServer();
+  const figma = openIn({ ...FILE, key: KEY });
+  void connect();
+  await settled();
+
+  await pressLook(root, "Language: English (click for 日本語)");
+
+  expect(seen(root)).toEqual(["field Claude Code へのメッセージ: "]);
+  expect(root.querySelector(".looks button")!.textContent).toBe("JP");
+  expect(document.documentElement.lang).toBe("ja");
+  expect(figma.storage.get("preferences")).toEqual({ language: "ja" });
+  forgetLooks();
+});
+
+test("Given the plugin UI in the system's scheme, when the designer presses the scheme's button three times, then it turns to Light, Dark, and System, and the plugin keeps each", async () => {
+  const root = shown();
+  const figma = openIn({ ...FILE });
+  void connect();
+  await settled();
+  const turns: unknown[] = [];
+
+  for (let press = 0; press < 3; press++) {
+    await pressLook(root, "Scheme");
+    turns.push([document.documentElement.dataset.colorScheme, figma.storage.get("preferences")]);
+  }
+
+  expect(turns).toEqual([
+    ["light", { scheme: "light" }],
+    ["dark", { scheme: "dark" }],
+    ["system", { scheme: "system" }],
+  ]);
+  forgetLooks();
+});
+
+test("Given a plugin that keeps Dark and Japanese, when the plugin UI opens, then it shows them", async () => {
+  const root = shown();
+  const figma = openIn({ ...FILE });
+  figma.storage.set("preferences", { scheme: "dark", language: "ja" });
+
+  void connect();
+  await settled();
+
+  expect(document.documentElement.dataset.colorScheme).toBe("dark");
+  expect(seen(root)).toEqual([
+    "notice: Claude Code で /utsushi:up が出したキーを貼り付けてください。",
+    "field キー: ",
+  ]);
+  forgetLooks();
+});
+
+test("Given a plugin main of version 4, which keeps no preferences, when the plugin UI opens, then it shows the system's scheme and the browser's language", async () => {
+  const root = shown();
+  startServer();
+  openIn({ ...FILE, key: KEY }, { version: 4, preferences: undefined });
+
+  void connect();
+  await settled();
+
+  expect(document.documentElement.dataset.colorScheme).toBe("system");
+  expect(seen(root)[0]).toStartWith("notice: utsushi: the plugin speaks version 4");
 });
