@@ -112,3 +112,7 @@ dist
 
 # TernJS port file
 .tern-port
+
+# Claude Code lays this file in a plugin's folder as it loads the plugin from there, and its extends
+# points into the folder's own ignored types.
+plugins/*/tsconfig.json
