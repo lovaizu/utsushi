@@ -22,7 +22,7 @@ function eventText<E extends keyof ServerEvents>(event: E, data: ServerEvents[E]
 export class Conversation {
   #entries: Entry[] = [];
   #held: Message[] = [];
-  #session: Session = {};
+  #session: Session = { isBusy: false };
   #commands: Command[] = [];
   #pages = new Set<ReadableStreamDefaultController<string>>();
 
@@ -68,7 +68,8 @@ export class Conversation {
   command(command: Command): void {
     if (this.#session.running !== undefined) return;
     this.#commands.push(command);
-    this.#tell("session", (this.#session = { ...this.#session, running: command }));
+    this.#session = { ...this.#session, running: command, failed: undefined };
+    this.#tell("session", this.#session);
   }
 
   /** Gives each command held, and holds none after. */
@@ -77,21 +78,18 @@ export class Conversation {
   }
 
   /**
-   * Keeps what the mod tells of the session: the context used, and, where a command ended, that
-   * none runs, with no messages left where it was `clear`, telling each plugin UI the event
-   * `cleared`; then tells each plugin UI the session, as the event `session`.
+   * Keeps what the mod tells of the session, the command that runs staying until the news names it
+   * ended, and why the last one failed staying until the next one; and tells each plugin UI the
+   * session, as the event `session`.
    */
-  news({ context, ended }: SessionNews): void {
-    const { running } = this.#session;
+  news({ context, isBusy, ended, failed }: SessionNews): void {
+    const { running, failed: before } = this.#session;
+    // A field left undefined goes unsaid on the stream, as JSON drops it.
     this.#session = {
-      ...(context !== undefined && { context }),
-      ...(ended === undefined && running !== undefined && { running }),
+      context,
+      isBusy,
+      ...(ended === undefined ? { running, failed: before } : { failed }),
     };
-    if (ended === "clear") {
-      this.#entries = [];
-      this.#held = [];
-      this.#tell("cleared", {});
-    }
     this.#tell("session", this.#session);
   }
 

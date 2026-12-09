@@ -40,33 +40,90 @@
         height: 100%;
         background: var(--paper);
       }
-      /* Claude Code's session: the context used at the left, and its commands at the right. */
+      /* Claude Code's session, as spot's header shows it: the bar of the context used, which opens
+         the menu of its commands, and what runs beside it. */
       .session {
         display: flex;
         flex: none;
         align-items: center;
-        gap: 4px;
-        padding: 6px 12px;
+        gap: 8px;
+        padding: 2px 8px;
         border-bottom: 1px solid var(--rule);
         font-size: 11px;
         color: var(--ink-soft);
         background: var(--sheet);
       }
-      .session .used {
-        margin-right: auto;
+      .session .opener {
+        height: 28px;
+        padding: 0 6px;
+        border: none;
+        font-weight: 400;
+        color: inherit;
+        background: transparent;
       }
-      .session button {
-        height: 22px;
-        padding: 0 8px;
+      .session .opener:hover {
+        background: var(--paper);
+      }
+      .gauge {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .gauge .track {
+        width: 96px;
+        height: 4px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: var(--rule);
+      }
+      .gauge .fill {
+        height: 100%;
+        border-radius: 2px;
+        background: var(--ink-soft);
+      }
+      .gauge .figure {
+        font-variant-numeric: tabular-nums;
+      }
+      .gauge.full .fill {
+        background: var(--seal);
+      }
+      .gauge.full .figure {
+        font-weight: 600;
+        color: var(--seal);
+      }
+      .menu {
+        width: 260px;
+        margin: 0;
+        padding: 4px;
         border: 1px solid var(--rule);
-        border-radius: 11px;
-        font-size: 11px;
-        font-weight: 500;
+        border-radius: 8px;
         color: var(--ink);
-        background: #ffffff;
+        background: var(--sheet);
+        box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
       }
-      .session button:hover {
-        border-color: var(--seal);
+      .menu .item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .menu .item[data-highlighted] {
+        background: var(--paper);
+      }
+      .menu .item[data-disabled] {
+        cursor: default;
+        opacity: 0.5;
+      }
+      .item-name {
+        font-weight: 500;
+      }
+      .item-does {
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+      .session .failed {
         color: var(--seal);
       }
       .talk {

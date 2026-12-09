@@ -7,6 +7,7 @@
       "dependencies": {
         "@solidjs/web": "2.0.4",
         "@ui-sdk/core": "0.1.0-beta.20",
+        "@ui-sdk/solid": "0.1.0-beta.20",
         "hast-util-sanitize": "5.0.2",
         "hast-util-to-html": "9.0.7",
         "mdast-util-from-markdown": "2.1.0",
@@ -279,6 +280,8 @@
     "@types/ws": ["@types/ws@8.18.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w=="],
 
     "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.20", "", {}, "sha512-LuC5Ks+chWV5vEpjZFPWsYVnngIkZQFUC3HHGNVdRQyLVKfSZv/Hd7zotzRa0pnoN2BWcNk33ipe2G7dZYzZxg=="],
+
+    "@ui-sdk/solid": ["@ui-sdk/solid@0.1.0-beta.20", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "@ui-sdk/core": "^0.1.0-beta.20", "solid-js": "^2.0.0" } }, "sha512-HkABmRYA4VG9xx+8c4kE7mH+jyMXe7jFs8VwQAkQZ4AcwhXT1rIrJ6rNwwpcG5+oZGXLjpN4PnabTBF9o4vd7A=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 

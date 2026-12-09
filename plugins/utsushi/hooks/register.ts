@@ -74,11 +74,13 @@ type Running = {
 /**
  * The server that this session runs, where /utsushi:up started one; whether a pull is under way;
  * the designer's messages waiting to go to the session; the id of the one in the session whose turn
- * hasn't ended; and the id of the message that each turn under way started, by the turn's id.
+ * hasn't ended; the id of the message that each turn under way started, by the turn's id; and
+ * whether a turn of the main conversation runs.
  */
 type State = {
   running?: Running;
   isPulling: boolean;
+  isBusy: boolean;
   waiting: Message[];
   inSession?: string;
   turns: Map<string, string>;
@@ -174,25 +176,34 @@ async function submitNext($: EngineInterface, state: State): Promise<void> {
 }
 
 /**
- * Posts to the server how much of the context the session uses, as Claude Code counts it, and the
- * command `ended`, where one did.
+ * Posts to the server how much of the context the session uses, as Claude Code counts it, whether
+ * a turn of the main conversation runs, and the command that ended, with why it failed, where one
+ * did.
  */
-async function postSession($: EngineInterface, state: State, ended?: Command): Promise<void> {
+async function postSession(
+  $: EngineInterface,
+  state: State,
+  ended?: Pick<SessionNews, "ended" | "failed">,
+): Promise<void> {
   const { tokens, window, percent } = (await $.session.usage()).context;
   const news: SessionNews = {
     ...(tokens !== undefined && percent !== undefined && { context: { tokens, window, percent } }),
-    ...(ended !== undefined && { ended }),
+    isBusy: state.isBusy,
+    ...ended,
   };
   await postToServer($, state, "/session", news);
 }
 
 /**
  * Runs the designer's command as its slash command, which Claude Code holds until the session is
- * idle, and posts the session once it ends, whether it ran or Claude Code refused it.
+ * idle, and posts the session once it ends, with why Claude Code refused it, where it did.
  */
 async function runCommand($: EngineInterface, state: State, command: Command): Promise<void> {
-  await $.command.run({ command }).catch(() => undefined);
-  await postSession($, state, command);
+  const failed = await $.command.run({ command }).then(
+    () => undefined,
+    (error: Error) => error.message,
+  );
+  await postSession($, state, { ended: command, ...(failed !== undefined && { failed }) });
 }
 
 async function pull($: EngineInterface, state: State, socket: string): Promise<void> {
@@ -402,11 +413,12 @@ function replyOfTurn(e: TurnCompleteInput): string {
  * prompt.ts writes, and posts to the server, under each message's id, what a fork of the session
  * says at once of it, as interim.ts asks, and the reply that ends the turn
  * that the message started, or the session's refusal of its prompt; posts how much of the context
- * the session uses, once the server starts and at the end of each turn of the main loop; and runs
+ * the session uses and whether a turn runs, once the server starts and as each turn of the main
+ * loop starts and ends; and runs
  * each command of the designer, as its slash command.
  */
 export const register: Register = (on) => {
-  const state: State = { isPulling: false, waiting: [], turns: new Map() };
+  const state: State = { isPulling: false, isBusy: false, waiting: [], turns: new Map() };
 
   on("session.start", async ($, e, next) => {
     await $.tool.register({
@@ -428,17 +440,23 @@ export const register: Register = (on) => {
 
   on("tool.run", { tool: "mcp__utsushi__read" }, ($, e) => runRead($, state, e));
 
-  // A turn of the main loop that a message started names the message's id in its prompt.
+  // A turn of the main loop that a message started names the message's id in its prompt. Each turn
+  // of the main loop keeps the session busy until it ends, and fills the context.
   on("turn.start", ($, e, next) => {
-    const id = e.agentId === undefined ? idOfPrompt(e.text) : undefined;
+    if (e.agentId !== undefined) return next(e);
+    state.isBusy = true;
+    void postSession($, state);
+    const id = idOfPrompt(e.text);
     if (id !== undefined && id === state.inSession) state.turns.set(e.turnId, id);
     return next(e);
   });
 
   // Only the turn of the message in the session is kept, so the next message goes once it ends.
-  // Each turn of the main loop fills the context.
   on("turn.complete", async ($, e, next) => {
-    if (e.agentId === undefined) void postSession($, state);
+    if (e.agentId === undefined) {
+      state.isBusy = false;
+      void postSession($, state);
+    }
     const id = state.turns.get(e.turnId);
     if (id === undefined) return next(e);
     state.turns.delete(e.turnId);

@@ -618,36 +618,44 @@ test("Given a session that runs no server, when Claude Code reads a layer, then 
   expect(engine.argsOf("http.fetch")).toEqual([]);
 });
 
-test("Given the session before any turn, when /utsushi:up starts the server, then the mod posts the session with no context used, as Claude Code has counted none", async () => {
+const USED = { tokens: 44515, window: 1000000, percent: 4 };
+
+test("Given the session before any turn, when /utsushi:up starts the server, then the mod posts the session idle, with no context used, as Claude Code has counted none", async () => {
   const engine = await started();
 
   await up(engine);
 
-  expect(postedTo(engine, "/session")).toEqual([{}]);
+  expect(postedTo(engine, "/session")).toEqual([{ isBusy: false }]);
 });
 
-test("Given the server running, when a turn of the main loop ends, then the mod posts how much of the context it uses", async () => {
+test("Given the server running, when a turn of the main loop starts and ends, then the mod posts the session busy, then idle with the context it uses", async () => {
   const engine = await started();
   await up(engine);
-  engine.answer("session.usage", "session.usage, after a turn");
+  engine.answer("session.usage", "session.usage, before any turn", "session.usage, after a turn");
 
+  await engine.raise("turn.start", eventOf("turn.start, the user's prompt"));
   await engine.raise("turn.complete", eventOf("turn.complete, the user's prompt"));
   await settle();
 
   expect(postedTo(engine, "/session")).toEqual([
-    {},
-    { context: { tokens: 44515, window: 1000000, percent: 4 } },
+    { isBusy: false },
+    { isBusy: true },
+    { context: USED, isBusy: false },
   ]);
 });
 
-test("Given the server running, when a subagent's turn ends, then the mod posts no session", async () => {
+test("Given the server running, when a subagent's turn starts and ends, then the mod posts no session", async () => {
   const engine = await started();
   await up(engine);
 
-  await engine.raise("turn.complete", eventOf("turn.complete, the user's prompt", { agentId: "a1" }));
+  await engine.raise("turn.start", eventOf("turn.start, the user's prompt", { agentId: "a1" }));
+  await engine.raise(
+    "turn.complete",
+    eventOf("turn.complete, the user's prompt", { agentId: "a1" }),
+  );
   await settle();
 
-  expect(postedTo(engine, "/session")).toEqual([{}]);
+  expect(postedTo(engine, "/session")).toEqual([{ isBusy: false }]);
 });
 
 test("Given the designer's command to compact, when the mod pulls it, then the mod runs /compact and posts the session with the command ended", async () => {
@@ -661,12 +669,12 @@ test("Given the designer's command to compact, when the mod pulls it, then the m
 
   expect(engine.argsOf("command.run")).toEqual([[{ command: "compact" }]]);
   expect(postedTo(engine, "/session")).toEqual([
-    {},
-    { context: { tokens: 44515, window: 1000000, percent: 4 }, ended: "compact" },
+    { isBusy: false },
+    { context: USED, isBusy: false, ended: "compact" },
   ]);
 });
 
-test("Given the designer's command to compact, when Claude Code refuses it, then the mod posts the session with the command ended all the same", async () => {
+test("Given the designer's command to compact, when Claude Code refuses it, then the mod posts the session with the command ended, and why it failed", async () => {
   const engine = await started();
   await up(engine);
   engine.answer("http.fetch /commands", "http.fetch, the commands, compact");
@@ -674,5 +682,13 @@ test("Given the designer's command to compact, when Claude Code refuses it, then
 
   await pull(engine, "http.fetch, the messages, none");
 
-  expect(postedTo(engine, "/session")).toEqual([{}, { ended: "compact" }]);
+  expect(postedTo(engine, "/session")).toEqual([
+    { isBusy: false },
+    {
+      isBusy: false,
+      ended: "compact",
+      failed:
+        "utsushi: $.command.run: the session was stopped and nobody has sent input since",
+    },
+  ]);
 });

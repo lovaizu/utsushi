@@ -34,7 +34,7 @@ export type Status =
 
 const [entries, setEntries] = createSignal<Entry[]>([]);
 const [status, setStatus] = createSignal<Status>({ is: "connecting" });
-const [session, setSession] = createSignal<Session>({});
+const [session, setSession] = createSignal<Session>({ isBusy: false });
 
 /** The messages of this run, in the order sent, each with its reply once its turn has ended. */
 export { entries };
@@ -107,8 +107,6 @@ function hear(event: ServerEvent): void {
     setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, reply } : entry)));
   } else if (event.event === "session") {
     setSession(event.data);
-  } else if (event.event === "cleared") {
-    setEntries([]);
   } else void carry(event.data);
 }
 

@@ -40,7 +40,7 @@ test("Given a message and its reply, when a plugin UI follows the stream, then t
   const text = await sent(conversation.stream(new AbortController().signal, KEYS), 1);
 
   expect(text).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, reply: "Yes" }], keys: KEYS, session: {} })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, reply: "Yes" }], keys: KEYS, session: { isBusy: false } })}\n\n`,
   );
 });
 
@@ -79,7 +79,7 @@ test("Given a plugin UI that follows the stream, when the mod gives a message Cl
     `event: interim\ndata: ${JSON.stringify({ id: message.id, interim: "On it" })}\n\n`,
   );
   expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, interim: "On it" }], keys: KEYS, session: {} })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, interim: "On it" }], keys: KEYS, session: { isBusy: false } })}\n\n`,
   );
 });
 
@@ -107,7 +107,7 @@ test("Given a plugin UI that follows the stream, when the designer gives a comma
   expect(conversation.takeCommands()).toEqual(["compact"]);
   expect(conversation.takeCommands()).toEqual([]);
   expect(await sent(stream, 1)).toBe(
-    `event: session\ndata: ${JSON.stringify({ running: "compact" })}\n\n`,
+    `event: session\ndata: ${JSON.stringify({ isBusy: false, running: "compact" })}\n\n`,
   );
 });
 
@@ -120,45 +120,45 @@ test("Given a command running, when the designer gives another, then the mod hol
   expect(conversation.takeCommands()).toEqual(["compact"]);
 });
 
-test("Given a command running, when the mod tells the context used and no command ended, then the session keeps it running with the context", async () => {
+test("Given a command running, when the mod tells a turn running and no command ended, then the session keeps the command running, with the context", async () => {
   const conversation = new Conversation();
   conversation.command("compact");
 
-  conversation.news({ context: CONTEXT });
+  conversation.news({ context: CONTEXT, isBusy: true });
 
   const text = await sent(conversation.stream(new AbortController().signal, KEYS), 1);
   expect(text).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS, session: { context: CONTEXT, running: "compact" } })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS, session: { context: CONTEXT, isBusy: true, running: "compact" } })}\n\n`,
   );
 });
 
-test("Given a compaction running, when the mod tells that it ended, then the stream tells the session with none running, and the messages stay", async () => {
+test("Given a message and the clearing running, when the mod tells that it ended, then the stream tells the session with none running, and the message stays", async () => {
   const conversation = new Conversation();
   const message = conversation.post(DRAFT);
-  conversation.command("compact");
-  const stream = conversation.stream(new AbortController().signal, KEYS);
-  await sent(stream, 1);
-
-  conversation.news({ context: CONTEXT, ended: "compact" });
-
-  expect(await sent(stream, 1)).toBe(
-    `event: session\ndata: ${JSON.stringify({ context: CONTEXT })}\n\n`,
-  );
-  expect(conversation.take()).toEqual([message]);
-});
-
-test("Given a message held and the clearing running, when the mod tells that it ended, then the stream tells that the conversation was cleared, and no message is left", async () => {
-  const conversation = new Conversation();
-  conversation.post(DRAFT);
   conversation.command("clear");
   const stream = conversation.stream(new AbortController().signal, KEYS);
   await sent(stream, 1);
 
-  conversation.news({ ended: "clear" });
+  conversation.news({ isBusy: false, ended: "clear" });
 
-  expect(await sent(stream, 2)).toBe(`event: cleared\ndata: {}\n\nevent: session\ndata: {}\n\n`);
-  expect(conversation.take()).toEqual([]);
-  expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS, session: {} })}\n\n`,
+  expect(await sent(stream, 1)).toBe(
+    `event: session\ndata: ${JSON.stringify({ isBusy: false })}\n\n`,
+  );
+  expect(conversation.take()).toEqual([message]);
+});
+
+test("Given a command that Claude Code refused, when the mod tells a turn after it, then the session keeps why it failed until the next command", async () => {
+  const conversation = new Conversation();
+  conversation.command("compact");
+  conversation.news({ isBusy: false, ended: "compact", failed: "the session was stopped" });
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.news({ isBusy: true });
+  conversation.command("clear");
+
+  expect(await sent(stream, 2)).toBe(
+    `event: session\ndata: ${JSON.stringify({ isBusy: true, failed: "the session was stopped" })}\n\n` +
+      `event: session\ndata: ${JSON.stringify({ isBusy: true, running: "clear" })}\n\n`,
   );
 });

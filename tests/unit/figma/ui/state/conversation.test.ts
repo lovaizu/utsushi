@@ -115,7 +115,7 @@ test("Given no server, when the plugin UI connects, then it stands lost, with wh
 test("Given a server that ends the stream, when the plugin UI has connected, then it stands lost, as the server ended the connection", async () => {
   window.fetch = (async () =>
     new Response(
-      `event: ready\ndata: {"entries":[],"keys":{"submit":[],"newline":[]},"session":{}}\n\n`,
+      `event: ready\ndata: {"entries":[],"keys":{"submit":[],"newline":[]},"session":{"isBusy":false}}\n\n`,
     )) as unknown as typeof fetch;
   openIn({ ...FILE, key: KEY });
 

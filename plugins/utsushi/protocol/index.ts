@@ -85,17 +85,29 @@ export const COMMANDS: readonly Command[] = ["compact", "clear"];
 export type Context = { tokens: number; window: number; percent: number };
 
 /**
- * Claude Code's session as the plugin UI shows it: how much of its context is used, where Claude
- * Code has counted it since its conversation started, was cleared, or was compacted; and the
- * command that runs, from when the designer gave it until it ends.
+ * What the mod tells the server of Claude Code's session: how much of its context is used, where
+ * Claude Code has counted it since its conversation started, was cleared, or was compacted; whether
+ * a turn of the main conversation runs; and, where a command ended, which, with why it failed,
+ * where Claude Code refused it.
  */
-export type Session = { context?: Context; running?: Command };
+export type SessionNews = {
+  context?: Context;
+  isBusy: boolean;
+  ended?: Command;
+  failed?: string;
+};
 
 /**
- * What the mod tells the server of the session: how much of its context is used, where Claude Code
- * has counted it, and the command that ended, where one did.
+ * Claude Code's session as the plugin UI shows it: how much of its context is used, and whether a
+ * turn runs, as SessionNews says; the command that runs, from when the designer gave it until it
+ * ends; and why the last command failed, where it did, until the next one.
  */
-export type SessionNews = { context?: Context; ended?: Command };
+export type Session = {
+  context?: Context;
+  isBusy: boolean;
+  running?: Command;
+  failed?: string;
+};
 
 /**
  * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
@@ -124,8 +136,8 @@ export type Keys = { submit: string[]; newline: string[] };
  * What the server sends the plugin UI on its stream of events, by the event's name: as the
  * connection opens, the messages of this run so far, the keys of the designer's Claude Code, or why
  * they can't be read, and the session; each message that the server takes; what Claude Code says
- * at once of each; each reply; the session, each time it changes; that the conversation was
- * cleared, with its messages; and each ask of the server to the plugin open in the plugin UI's file.
+ * at once of each; each reply; the session, each time it changes; and each ask of the server to the
+ * plugin open in the plugin UI's file.
  */
 export type ServerEvents = {
   ready: { entries: Entry[]; keys: Keys | { unread: string }; session: Session };
@@ -133,7 +145,6 @@ export type ServerEvents = {
   interim: Interim;
   reply: Reply;
   session: Session;
-  cleared: Record<never, never>;
   ask: ServerAsk;
 };
 

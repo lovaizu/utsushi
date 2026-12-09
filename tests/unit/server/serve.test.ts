@@ -262,7 +262,7 @@ test("Given a message of the run and no keybindings file, when the plugin UI con
   const reader = await follow(served);
 
   expect(await read(reader, 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [{ id, ...DRAFT }], keys: { submit: ["enter"], newline: ["shift+enter", "ctrl+j"] }, session: {} })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ id, ...DRAFT }], keys: { submit: ["enter"], newline: ["shift+enter", "ctrl+j"] }, session: { isBusy: false } })}\n\n`,
   );
 });
 
@@ -277,7 +277,7 @@ test("Given a keybindings file changed after the server started, when the plugin
   const reader = await follow(served);
 
   expect(await read(reader, 1)).toBe(
-    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: { submit: ["enter", "ctrl+enter"], newline: ["shift+enter", "ctrl+j"] }, session: {} })}\n\n`,
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: { submit: ["enter", "ctrl+enter"], newline: ["shift+enter", "ctrl+j"] }, session: { isBusy: false } })}\n\n`,
   );
 });
 
@@ -344,7 +344,7 @@ test("Given a plugin UI that follows the stream, when it posts the designer's co
   expect(response.status).toBe(202);
   expect(await (await served.tell("/commands")).json()).toEqual(["clear"]);
   expect(await read(reader, 1)).toBe(
-    `event: session\ndata: ${JSON.stringify({ running: "clear" })}\n\n`,
+    `event: session\ndata: ${JSON.stringify({ isBusy: false, running: "clear" })}\n\n`,
   );
 });
 
@@ -367,11 +367,13 @@ test("Given a plugin UI that follows the stream, when the mod posts the session,
 
   const response = await served.tell("/session", {
     method: "POST",
-    body: JSON.stringify({ context }),
+    body: JSON.stringify({ context, isBusy: true }),
   });
 
   expect(response.status).toBe(204);
-  expect(await read(reader, 1)).toBe(`event: session\ndata: ${JSON.stringify({ context })}\n\n`);
+  expect(await read(reader, 1)).toBe(
+    `event: session\ndata: ${JSON.stringify({ context, isBusy: true })}\n\n`,
+  );
 });
 
 test("Given the server, when the mod posts what isn't a reply, then it answers 400, naming what a reply takes", async () => {

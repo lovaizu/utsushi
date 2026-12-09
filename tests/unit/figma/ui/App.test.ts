@@ -443,57 +443,103 @@ test("Given the plugin UI open, when the designer drags the grip at the bottom r
   expect(figma.sizes).toEqual([[from.width + 50, from.height + 30]]);
 });
 
-// The header of Claude Code's session: the context used, then each button, or what runs.
+// The header of Claude Code's session as it reads: the bar's figure, or that the context isn't
+// known, then what runs or failed.
 function header(root: HTMLElement): string[] {
-  return [...root.querySelectorAll(".session > *")].map((each) => each.textContent ?? "");
+  return [...root.querySelectorAll(".session .figure, .session .unknown, .session > span")].map(
+    (each) => each.textContent ?? "",
+  );
 }
 
-test("Given the plugin UI connected before any turn, when it shows, then the header says no context is used yet, with Compact and Clear", async () => {
+// Opens the menu of the bar of the context used, and chooses the action `name`.
+async function choose(root: HTMLElement, name: string): Promise<void> {
+  root.querySelector<HTMLButtonElement>(".session .opener")!.click();
+  await settled();
+  const item = [...document.querySelectorAll<HTMLElement>(".menu .item")].find(
+    (each) => each.querySelector(".item-name")!.textContent === name,
+  );
+  item!.click();
+  await settled();
+}
+
+// Has the mod post the session `news` to the server, as it does once a turn or a command ends.
+async function told(server: Server, news: object): Promise<void> {
+  await server.tell("/session", { method: "POST", body: JSON.stringify(news) });
+  await settled();
+}
+
+const USED = { tokens: 44515, window: 1000000, percent: 4 };
+
+test("Given the plugin UI connected before any turn, when it shows, then the header says the context isn't known yet", async () => {
   const root = shown();
 
   await connectedWith(KEY);
 
-  expect(header(root)).toEqual(["Context: none used yet", "Compact", "Clear"]);
+  expect(header(root)).toEqual(["Context not yet known"]);
 });
 
-test("Given the plugin UI connected, when the designer presses Compact, then the mod gets the command and the header says it's compacting in place of the buttons", async () => {
+test("Given a turn that ended, when the mod tells the context used, then the header shows it as a bar with its tokens, named for screen readers", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
 
-  [...root.querySelectorAll<HTMLButtonElement>(".session button")][0]!.click();
-  await settled();
+  await told(server, { context: USED, isBusy: false });
+
+  expect(header(root)).toEqual(["45K / 1M"]);
+  expect(root.querySelector(".gauge")!.getAttribute("aria-valuetext")).toBe(
+    "45K / 1M tokens, 4% of the context window",
+  );
+});
+
+test("Given the context past 85% used, when the header shows it, then the bar warns that it's time to compact", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+
+  await told(server, { context: { tokens: 900000, window: 1000000, percent: 90 }, isBusy: false });
+
+  expect(root.querySelector(".gauge")!.classList.contains("full")).toBe(true);
+  expect(root.querySelector(".gauge")!.getAttribute("aria-valuetext")).toBe(
+    "900K / 1M tokens, 90% of the context window, time to compact",
+  );
+});
+
+test("Given Claude Code idle, when the designer chooses Compact conversation in the bar's menu, then the mod gets the command and the header says it's compacting", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+
+  await choose(root, "Compact conversation");
 
   expect(await (await server.tell("/commands")).json()).toEqual(["compact"]);
-  expect(header(root)).toEqual(["Context: none used yet", "Compacting…"]);
+  expect(header(root)).toEqual(["Context not yet known", "Compacting…"]);
 });
 
-test("Given the compaction running, when the mod tells that it ended with the context used, then the header shows the context used, with the buttons", async () => {
+test("Given a turn running, when the designer chooses Clear conversation, then the header says it clears once Claude Code is idle", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
-  [...root.querySelectorAll<HTMLButtonElement>(".session button")][0]!.click();
-  await settled();
+  await told(server, { isBusy: true });
 
-  await server.tell("/session", {
-    method: "POST",
-    body: JSON.stringify({
-      context: { tokens: 44515, window: 1000000, percent: 4 },
-      ended: "compact",
-    }),
-  });
-  await settled();
+  await choose(root, "Clear conversation");
 
-  expect(header(root)).toEqual(["Context: 4% · 45K / 1M", "Compact", "Clear"]);
+  expect(header(root)).toEqual(["Context not yet known", "Clears once Claude Code is idle"]);
 });
 
-test("Given a message in the talk, when the designer presses Clear and the mod tells that it ended, then the talk shows no message", async () => {
+test("Given a message in the talk and the clearing running, when the mod tells that it ended, then the message stays in the talk and nothing runs", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
   await send(root, "Hello");
-  [...root.querySelectorAll<HTMLButtonElement>(".session button")][1]!.click();
-  await settled();
+  await choose(root, "Clear conversation");
 
-  await server.tell("/session", { method: "POST", body: JSON.stringify({ ended: "clear" }) });
-  await settled();
+  await told(server, { isBusy: false, ended: "clear" });
 
-  expect(seen(root)).toEqual(["field Message to Claude Code: "]);
+  expect(seen(root)).toEqual(["message: Hello", "field Message to Claude Code: "]);
+  expect(header(root)).toEqual(["Context not yet known"]);
+});
+
+test("Given the compaction running, when Claude Code refused it, then the header says why", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await choose(root, "Compact conversation");
+
+  await told(server, { isBusy: false, ended: "compact", failed: "utsushi: the session was stopped" });
+
+  expect(header(root)).toEqual(["Context not yet known", "utsushi: the session was stopped"]);
 });

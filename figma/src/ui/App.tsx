@@ -1,6 +1,8 @@
 // What the designer sees and does in the plugin's window, laid out as a talk: the conversation, what to do where the plugin can't connect, the field for the key, and the field
 // for a message.
 import type { JSX } from "@solidjs/web";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
+import { Meter, MeterIndicator, MeterTrack, MeterValue } from "@ui-sdk/solid/meter";
 import { createSignal, For, Show } from "solid-js";
 import type { Command, Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
@@ -243,37 +245,99 @@ function short(tokens: number): string {
   return new Intl.NumberFormat("en", { notation: "compact" }).format(tokens);
 }
 
-// What each command is called on its button, and what shows in its place while it runs.
-const COMMAND_WORDS: Record<Command, { name: string; runs: string }> = {
-  compact: { name: "Compact", runs: "Compacting…" },
-  clear: { name: "Clear", runs: "Clearing…" },
-};
+// Past this percentage of the context used, the header warns, as Claude Code compacts on its own
+// once the context runs full; as spot's header does.
+const COMPACT_PAST = 85;
 
-// Claude Code's session at the top: how much of its context is used, and the buttons that compact
-// and clear its conversation, as /compact and /clear do, or what runs, until it ends.
-function Session() {
-  const used = () => {
-    const context = session().context;
-    return context === undefined
-      ? "Context: none used yet"
-      : `Context: ${context.percent}% · ${short(context.tokens)} / ${short(context.window)}`;
+// What each command is called in the menu, what it does, and what shows beside the bar while it
+// waits for Claude Code to be idle and while it runs, in spot's words.
+const COMMAND_WORDS: Record<Command, { name: string; does: string; waits: string; runs: string }> =
+  {
+    compact: {
+      name: "Compact conversation",
+      does: "Summarizes the conversation so far to free up context.",
+      waits: "Compacts once Claude Code is idle",
+      runs: "Compacting",
+    },
+    clear: {
+      name: "Clear conversation",
+      does: "Starts a new conversation. The talk in this plugin stays.",
+      waits: "Clears once Claude Code is idle",
+      runs: "Clearing",
+    },
   };
+
+// The bar of the context used against the model's window, with its tokens, in `warn` past
+// COMPACT_PAST, or that it isn't known yet.
+function UsedGauge() {
+  return (
+    <Show when={session().context} fallback={<span class="unknown">Context not yet known</span>}>
+      {(used) => {
+        const isFull = () => used().percent > COMPACT_PAST;
+        const text = () => `${short(used().tokens)} / ${short(used().window)}`;
+        const said = () =>
+          `${text()} tokens, ${used().percent}% of the context window${isFull() ? ", time to compact" : ""}`;
+        return (
+          <Meter
+            aria-label="Context used"
+            title={`Context used: ${said()}`}
+            value={used().tokens}
+            max={used().window}
+            format={() => text()}
+            getValueLabel={() => said()}
+            class={isFull() ? "gauge full" : "gauge"}
+          >
+            <MeterTrack class="track">
+              <MeterIndicator class="fill" />
+            </MeterTrack>
+            <MeterValue class="figure" />
+          </Meter>
+        );
+      }}
+    </Show>
+  );
+}
+
+// Claude Code's session at the top, as spot's header shows it: how much of its context is used, as
+// a bar that opens a menu of Compact conversation and Clear conversation, which have Claude Code
+// run /compact or /clear once it's idle; beside the bar, that the command waits while a turn runs,
+// and that it runs after; and why the last command failed, where it did.
+function Session() {
   return (
     <header class="session">
-      <span class="used">{used()}</span>
-      <Show
-        when={session().running}
-        fallback={
+      <Menu onAction={(value) => void command(value as Command)}>
+        <MenuTrigger aria-label="Context used, compact or clear conversation" class="opener">
+          <UsedGauge />
+        </MenuTrigger>
+        <MenuContent class="menu">
           <For each={Object.keys(COMMAND_WORDS) as Command[]}>
             {(each) => (
-              <button type="button" onClick={() => void command(each)}>
-                {COMMAND_WORDS[each].name}
-              </button>
+              <MenuItem
+                value={each}
+                label={COMMAND_WORDS[each].name}
+                disabled={session().running !== undefined}
+                class="item"
+              >
+                <span class="item-name">{COMMAND_WORDS[each].name}</span>
+                <span class="item-does">{COMMAND_WORDS[each].does}</span>
+              </MenuItem>
             )}
           </For>
-        }
-      >
-        {(running) => <span class="runs">{COMMAND_WORDS[running()].runs}</span>}
+        </MenuContent>
+      </Menu>
+      <Show when={session().running}>
+        {(running) => (
+          <span class="runs" role="status">
+            {session().isBusy ? COMMAND_WORDS[running()].waits : `${COMMAND_WORDS[running()].runs}…`}
+          </span>
+        )}
+      </Show>
+      <Show when={session().failed}>
+        {(failed) => (
+          <span class="failed" role="alert">
+            {failed()}
+          </span>
+        )}
       </Show>
     </header>
   );
