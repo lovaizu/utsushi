@@ -54,14 +54,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "014",
-      "task": "Let plugins/utsushi/skills/up/SKILL.md run the plugin setup's propose and put, through its allowed-tools, so that /utsushi:up inside sbx meets no permission prompt that the skill doesn't name.",
-      "kind": "code",
-      "next": "fixer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",

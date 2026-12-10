@@ -2,7 +2,10 @@
 name: up
 description: Starts Utsushi for this session, and gives the key and the place to import the Figma plugin from.
 disable-model-invocation: true
-allowed-tools: mcp__utsushi__start
+allowed-tools:
+  - mcp__utsushi__start
+  - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/setup.sh propose)
+  - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/setup.sh put *)
 ---
 
 The designer wants to talk with this session from inside the Figma plugin of Utsushi.
