@@ -96,6 +96,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "012",
+      "task": "Add to docs/architecture.md's Directory structure figma/build.ts with figma/solid.ts, which build the Figma plugin into plugins/utsushi/figma/, and tests/coverage/, which counts the lines and branches that the tests run, each with what it's for.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

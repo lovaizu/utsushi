@@ -962,12 +962,15 @@ plugins/utsushi/                 what Claude Code installs for the designer, as 
 └── figma/                       the Figma plugin's build and manifest, which the designer imports, and the plugin UI's page, which the server serves
 figma/                           the source of the Figma plugin
 ├── manifest.json
+├── build.ts                     the build of the Figma plugin into plugins/utsushi/figma/, by bun run build
+├── solid.ts                     how Solid's compiler turns the plugin UI's components into code, for the build and for the unit tests
 ├── src/main/                    the plugin main
 └── src/ui/                      the plugin UI, built with Solid, and the page that loads it into the plugin's window
 tests/                           every test, apart from what Claude Code installs
 ├── unit/<part>/                 the unit tests of each part, such as server/ or figma/
 ├── security/                    the security tests of the server
 ├── contract/                    the recorded steps of Claude Code's mod engine, Figma's Plugin API, and the headless browser, with their doubles
+├── coverage/                    the count of the lines and branches that the unit tests run, by bun run coverage
 ├── fixtures/                    the captures, design reads, and built pages that the tests share
 └── e2e/                         the records of the user's E2E runs
 docs/                            the documents for the designers and the maintainers
