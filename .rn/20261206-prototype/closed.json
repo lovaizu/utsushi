@@ -1,0 +1,125 @@
+{
+  "tasks": [
+    {
+      "id": "001",
+      "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
+      "kind": "architecture",
+      "refactor": "refactor-doc",
+      "next": "refactorer",
+      "evaluated": 2,
+      "entry": "04-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "005",
+      "task": "Mend docs/architecture.md where the orchestrator's reading found four gaps: updates that need the plugin imported again, text and values that CSS can't write exactly, an element map that rests on Claude Code, and the mapping of grid Auto Layout and of layers placed absolutely inside Auto Layout.",
+      "kind": "architecture",
+      "refactor": "refactor-doc",
+      "next": "refactorer",
+      "entry": "02-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "002",
+      "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
+      "kind": "code",
+      "evaluated": 2,
+      "next": "fixer",
+      "entry": "03-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "003",
+      "task": "Make the two-way chat: the skill starts the server, the plugin's UI connects to it, the words typed in the UI reach the Claude Code session as a prompt, and the reply comes back to the UI.",
+      "kind": "code",
+      "refactor": "refactor-code",
+      "evaluated": 2,
+      "next": "refactorer",
+      "entry": "04-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "004",
+      "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
+      "kind": "code",
+      "refactor": "refactor-code",
+      "evaluated": 2,
+      "next": "refactorer",
+      "entry": "05-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "006",
+      "task": "Add plugins/utsushi/scripts/, which holds the script that the mod runs at each start to ready the data folder and copy the plugin's build to its stable place, to the Directory structure of docs/architecture.md.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "007",
+      "task": "Take out of tests/README.md the TODO(rn@ccpm) for the recorded steps of Figma's Plugin API, which this work doesn't make.",
+      "kind": "test-implementation",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "008",
+      "task": "Mend docs/architecture.md so that the designer can use the plugin from a session inside a Docker Sandbox (sbx): the server's address by SANDBOX_NAME, the port that /utsushi:up tells the designer to publish, and the folder shared with the host that setup.sh puts the plugin's build in on the designer's yes.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "009",
+      "task": "Mend the code so that the designer can use the plugin from a session inside a Docker Sandbox (sbx), as docs/architecture.md gives it: the server listens on 0.0.0.0 inside sbx, /utsushi:up gives the sbx port publish command where the port isn't published, and it proposes a folder shared with the host, where setup.sh puts manifest.json, code.js, and ui.html on the designer's yes.",
+      "kind": "code",
+      "refactor": "refactor-code",
+      "next": "refactorer",
+      "entry": "02-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "010",
+      "task": "Mend figma/build.ts so that the build finds each bundled package's license file whatever the letter case of its name, such as license in ccount and the micromark, mdast-util, hast-util, and unist-util packages, so that CI's build job runs on Linux and confirms that the committed plugins/utsushi/figma matches its source.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "011",
+      "task": "Mend the tests at tests/unit/server/keys.test.ts:80 and :129 and tests/unit/server/serve.test.ts:293 that put a file path into a regular expression unescaped, so that they pass on Windows, where the backslashes of the path become escapes.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "012",
+      "task": "Add to docs/architecture.md's Directory structure figma/build.ts with figma/solid.ts, which build the Figma plugin into plugins/utsushi/figma/, and tests/coverage/, which counts the lines and branches that the tests run, each with what it's for.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "013",
+      "task": "Make plugins/utsushi/scripts/setup.sh's put refuse a folder that exists and that the plugin setup didn't make, naming why, so that Utsushi never writes into a folder of the designer's own, as docs/architecture.md promises.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "014",
+      "task": "Let plugins/utsushi/skills/up/SKILL.md run the plugin setup's propose and put, through its allowed-tools, so that /utsushi:up inside sbx meets no permission prompt that the skill doesn't name.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    }
+  ]
+}

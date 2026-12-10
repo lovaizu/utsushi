@@ -1,0 +1,122 @@
+{
+  "ost": {
+    "outcome": "A designer on Figma's free plan gets the design they made in Figma reproduced faithfully by Claude Code, so that they focus on design and don't implement it themselves.",
+    "opportunities": [
+      {
+        "opportunity": "I want to talk with Claude Code from inside Figma about the design I'm looking at.",
+        "solutions": [
+          {
+            "solution": "With docs/architecture.md read and decided first, the designer opens the Utsushi plugin in the Figma desktop app, types in it, and gets Claude Code's reply there; they select a layer, and Claude Code reads it and answers about it.",
+            "target": true,
+            "assumptions": [
+              "A development plugin imported from its manifest reaches the local server.",
+              "The designer's account runs a mod's function hooks.",
+              "Reading the selected layer brings Claude Code the values that docs/architecture.md says a faithful reproduction needs."
+            ],
+            "stage": "enough"
+          }
+        ]
+      },
+      {
+        "opportunity": "I don't want to set up variables, styles, and components myself; Auto Layout should be the only rule I follow.",
+        "solutions": [
+          {
+            "solution": "Claude Code organizes the file into variables, then styles, then components, without changing its look.",
+            "assumptions": [
+              "The refactoring works through the Plugin API on a file on the free plan.",
+              "An image of each frame, exported from Figma before and after, shows that the look stayed the same."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want Claude Code to build my design as it is, in the code my project uses.",
+        "solutions": [
+          {
+            "solution": "Claude Code reproduces the design in HTML and CSS from the values that Utsushi reads, and more targets, such as WordPress and frontend frameworks, are added later.",
+            "assumptions": [
+              "Auto Layout is the only thing that a designer needs to build for a faithful reproduction.",
+              "Structure and styling map nearly mechanically to HTML and CSS once the file uses Auto Layout, variables, and styles."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want to get the plugin into my Figma.",
+        "solutions": [
+          {
+            "solution": "The designer imports the plugin from its manifest in the Figma desktop app, with no Figma Community listing.",
+            "assumptions": [
+              "Figma keeps letting a development plugin imported from its manifest run for its user."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tasks": [],
+  "decisions": [
+    "Talk with the user in Japanese; write the deliverables in English.",
+    "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
+    "This work makes docs/architecture.md first, and the code and its tests after the user reads and decides it; README.md, docs/guide.md, and docs/product-vision.md wait for later work.",
+    "The design comes before the code, as the user asked to think it through before building.",
+    "The user checks the architecture by reading it, and the prototype by running it in the Figma desktop app with the plugin imported from figma/manifest.json.",
+    "The refactoring goes variables first, then styles, then components, as variables need no font loading; the order of items already decided is Claude's to choose.",
+    "Comparing a screenshot of the built page with an image exported from Figma can't show which value is off, so Utsushi hands Claude Code Figma's values, not images; images compare only Figma's own look before and after a refactoring.",
+    "Code targets are added one by one: HTML and CSS first, then others such as WordPress and frontend frameworks, through a form of the design that no target depends on.",
+    "The plugin is distributed only by import from its manifest in the Figma desktop app, as Figma's review rejects plugins that give AI access to files outside its official MCP server.",
+    "Figma's official MCP server isn't the base: its read tools allow 20 calls a month on the free plan, and use_figma needs a paid plan.",
+    "telldes's research is material once checked against the current Plugin API: tokens are color and number variables, font string variables, text styles, and effect styles; widths and themes go by name suffix, as the free plan has one mode a collection; components go once with every variant; what CSS can't draw goes as an image Figma renders. Its recommended token set serves only as an example of names.",
+    "The stack follows spot: Bun, Solid, and spot's checks.",
+    "The plugin's build is committed inside the Claude Code plugin, as spot commits its page's build in dist/, with CI failing where the build differs from its source; the designer imports the manifest from where Claude Code installed Utsushi, with no build step of theirs. This replaces Issue #2's decision that Git ignores the build.",
+    "The architecture gives the frame of what Claude Code defines when it organizes a file: each category of token (colors; spacing, sizes, radii, stroke widths, opacity; font family, weight, size, line height, letter spacing, paragraph spacing; text styles; effect styles), the Figma variable scope and the W3C design token type of each, and the two tiers of raw values and named roles; the names themselves are the organizing guide's.",
+    "A read carries what building every width and theme takes: the frames of the same page at other widths, each variable's value in every mode or ending, and the widths and themes that the file keeps.",
+    "Every decision lies in a part that a test runs without Figma or Claude Code: the plugin main only captures, draws images, and applies changes, and which layers go as images and whether a change keeps the look are decided outside it.",
+    "What the architecture promises rests on code, not on a prompt Claude Code follows: the server enforces the order of the organizing steps and reverses a step whose frames differ, without waiting on Claude Code.",
+    "Faithfulness of the built code is checked by values, never by images: the HTML and CSS rendered in a headless browser gives each layer's box, color, and text values, which a check compares with the design read; this checks both the mapping and the code Claude Code fitted into the project.",
+    "A value that the file names keeps its name wherever it goes: a raw value that a paint style or another non-token style gave carries that style's name.",
+    "The plugin and the server check that they speak the same version of their protocol when they connect; the read tool names the file it reads, the plugin open in that file answers, and an ask that no plugin answers in time is refused with what the designer does next.",
+    "The evaluator's other findings of Round 1 are mended by the best practice: one decision a principle item, concepts defined without role names, each alt and opt branch tagged, Deployment with what is installed first and how the parts run during development, Directory structure with the shared protocol and every kind of test, strategies for Solid and for the operating systems, and no implementation name outside Directory structure.",
+    "The Unix socket between the mod and the server on Windows is unverified, and the architecture marks it as an assumption.",
+    "At each start, the mod copies the plugin's build from where Claude Code installed Utsushi to one place that no update moves, so the designer imports the manifest once; the user agreed to this, after figma-console-mcp's stable path.",
+    "Round 2's findings are all mended: each term a principle uses is one Concept model or Components defines; the concept figure shows what a read holds and links the element map to layers, and no concept lists fields; the fidelity check owns the tolerance of each kind of value, the same for every target; a sequence shows the plugin opened with no server reachable, which tells the designer to run /utsushi:up; the server stops with the session that started it, a second session's start is refused while the first holds the port, naming that, and each part's log lies in one stated place; P3.4 agrees with the strategy on where an ending lies; and Deployment names where the headless browser comes from.",
+    "Security testing checks that Utsushi sends the file's values nowhere but the designer's own Claude Code session; Claude Code sending them to its model is outside Utsushi.",
+    "Asking the designer rests on code: the design reader lists, in the read, each value that the code needs and the file lacks, such as where a width starts, and a test checks that list.",
+    "The design reader takes a variable's category from the fields it is bound to, with its scopes only as a hint, so a file not yet organized, whose variables have every scope, reads the same; a raw-tier token takes the category of the named roles that stand for it.",
+    "The built page that a target measure measures is the address where the project serves it, which Claude Code gives; the measure sets each width by the viewport and each theme the way the same target's mapping writes themes.",
+    "The architecture names no implementation outside Directory structure: it gives spot's pattern in its own words and states Solid only there; each decision has its reason, such as why the plugin UI carries asks to the plugin main (only the UI can open a connection, and only the main reaches the file) and why CI runs on Linux.",
+    "Installation testing relies on steps that README.md and docs/guide.md give in later work.",
+    "Task 001 had its two evaluated Rounds; a fixer mends what Round 2 left, as the decisions above give it.",
+    "The user agreed to mend four gaps that the orchestrator's own reading of the architecture found, before any code.",
+    "Figma keeps using its cached code.js and ui.html of a development plugin until the manifest is imported again (figma-console-mcp's README; Figma's docs say nothing). So the plugin UI is a thin loader that navigates its iframe to the page that the local server serves, the hosted pattern of Figma's docs (creating-ui, non-null origin, messages with pluginId to https://www.figma.com); the plugin main stays a small, generic executor of captures, images, and changes that rarely changes; and where the main's protocol version differs from the server's, the designer is told to import the manifest again from the same place. P3.7 says that an update reaches the plugin with no import again unless the plugin main changed.",
+    "Text: the design reader resolves an Auto line height into the number of pixels that Figma laid the text out with, and the mapping writes every line height as an explicit value; vertical trim maps to CSS text-box-trim where the browser supports it; the fidelity check compares a text's box and its line boxes within the same tolerance as other boxes.",
+    "A value that a target can't write exactly, such as corner smoothing or a blend mode, goes as the nearest form the target writes where the look depends little on it, marked in the mapped code's result as approximated, and as an image that Figma draws where the look depends on it, such as a vector or a diamond gradient; the target mapping owns this choice per kind of value, and the fidelity check reports an approximated value apart from a difference.",
+    "The element map comes from code, not from Claude Code: the mapped code marks each element with the layer it builds in a data attribute, the target guide keeps the marks, and the fidelity check names each layer whose mark it can't find in the built page as a difference; a mark stays harmless in the project, and a target may strip the marks at the project's build. This replaces the element map kept apart from the project's code.",
+    "Grid Auto Layout maps to CSS grid, with Figma's Auto track as 1fr, and a layer placed absolutely inside Auto Layout maps to absolute positioning inside its parent, with its constraints; the HTML and CSS target's mapping owns both rules.",
+    "The user approved docs/architecture.md once its four gaps were mended, and asked to go on to the prototype without seeing it again.",
+    "Round 1 of task 002 is made again: the pin of Bun in .config/mise/config.toml stops the repository's lefthook checks, as lovaizu/repofiles installs with MISE_LOCKED=1 and Bun isn't in the lockfile, so Bun is pinned in a way that keeps those checks passing, such as with Bun in the lockfile.",
+    "The first task of the code sets up spot's checks for the code as the repository's own, so that each later task passes them: the TypeScript type check with Claude Code's mod types and Figma's plugin typings, the lint and format checks, unit tests with bun test and 100% coverage, and a CI workflow that runs them and fails where the committed build of the Figma plugin differs from its source.",
+    "The first task of the code also puts in place, marked TODO(rn@ccpm), the parts that this work's later tasks fill: plugins/utsushi/protocol/, tests/, and the build of the Figma plugin into plugins/utsushi/figma/; the parts that only later works fill, such as the organizer, the look check, the fidelity check, and the targets, wait for those works.",
+    "plugins/utsushi/ carries a copy of the MIT license, as Claude Code installs only that folder, as spot does.",
+    "The coverage of the code counts the .tsx files of the plugin UI too, as tests/README.md promises every line and branch of the Figma plugin's source covered; a fixer mends what task 002's second Round left.",
+    "The license texts of the bundled packages, which the build writes word for word into plugins/utsushi/figma/page/LICENSES.md, are excluded from the English prose check in lefthook-repo.yml, as no one may reword them; the user agreed.",
+    "Round 1 of task 003 is made again on the evaluator's three findings: scripts/prepare.ts ends with 2 and one line of why wherever it can't ready the data folder, as its opening promises, with its tests agreeing; a test names the event stream staying open while no message goes, failing where server.timeout(request, 0) is removed, and tests check the stream's Content-Type and Cache-Control; each server test asserts the whole answer, the body of each 401 and 404 included, and each case has one test, with the duplicate test of the page without a key removed.",
+    "docs/architecture.md's Directory structure lacks plugins/utsushi/scripts/, which task 003 added; a fixer adds it, as the code's place for the start script is right and the document is what lags.",
+    "Task 003 had its two evaluated Rounds; a fixer mends what Round 2 left: a request path that doesn't decode, such as /%E0%A4%A, answers 404 like any path that names no file of the page, never Bun's error page with the server's folder; each case of the server and of scripts/prepare.ts has one test, the refusals of a missing or wrong key and of a wrong host tested once, in the security tests, which own them; the tests of scripts/prepare.ts run it as the mod does, by its command line, not by the functions inside it; and the two tests of file mode 0o600, for the key file and the mod's socket, run only where the system has POSIX modes, as CI on Windows fails them while every other test, the socket's included, passes there.",
+    "The architecture's other parts that Round 2's evaluator listed wait: the file that the plugin is open in goes with task 004's read; logs and the work folder go with the works that need them, as the user's try of the chat doesn't rest on them.",
+    "Round 1 of task 004 is made again: where a frame of another width is on the page but its capture doesn't come back, the read names that frame as unread, as P1.4 and P1.7 ask, so Claude Code never builds one width believing it has them all; each test of the read and of the design reader checks the whole result, so a silent gap fails a test; the plugin main loads a page with loadAsync before it reads that page's children, as the manifest's dynamic-page access requires for a page not shown; and where a capture or a drawing throws in the plugin main, it answers the ask with what failed, so the designer hears that error at once, not the advice to keep the plugin open after 30 seconds.",
+    "Task 004 had its two evaluated Rounds; a fixer mends what Round 2 left: the docs say that a read is refused once any layer asked is gone, naming each, as the code does; every variable scope, every styled field, and the edge of the size limit of a whole read have a test; the names of the tokens' test.each read right; and the tests of the read's path pass on Windows.",
+    "The test at the edge of the size up to which the read tool hands a read over whole has the double of Claude Code's engine answer the recorded fetch of a read with a body of the test's own, padded from the recorded read to the limit and one past it: the body is what Utsushi's server gives, while the call's form and the engine's behavior still come from the record, and a new recording would tell nothing new of Claude Code.",
+    "The recorded steps of Figma's Plugin API with their doubles wait for a later work, as recording them takes the Figma desktop app, which no environment of rn's roles has; the user's try in the Figma desktop app is this work's first check of the plugin main against real Figma, and docs/architecture.md keeps the place of those records for the later work.",
+    "The user's try found that inside a Docker Sandbox (sbx) the designer can't use the plugin: the manifest lies in the sandbox's plugin data folder, which the host's Figma desktop app doesn't see, and the server listens on 127.0.0.1, which a port published to the host can't reach.",
+    "Inside sbx, Utsushi does as spot does: it tells sbx by SANDBOX_NAME, the server listens on 0.0.0.0 there and on 127.0.0.1 outside, and /utsushi:up gives the command `sbx port publish <sandbox> 7468:7468` unless the port is already published, which it checks through the host.",
+    "Inside sbx, /utsushi:up proposes a folder in a folder that sbx shares with the host, where the same path names the same folder on both, and on the designer's yes, a setup.sh puts manifest.json, code.js, and ui.html there and the manifest's path is given; a folder the designer names outside the shared folders is refused, with the shared folders to choose from. Outside sbx, the plugin's build stays where it is now, with nothing asked.",
+    "The proposed folder is utsushi in the shared folder; where a folder of that name exists and isn't one that setup.sh made, such as the Utsushi repository's own clone, utsushi-figma is proposed instead.",
+    "The inspector's findings of PR #3 are weighed: CI's build job failed on Linux, where build.ts looked only for LICENSE, and three tests failed on Windows, where a path went into a regular expression unescaped; a fixer mended each. The pull request's description is rewritten to what the branch holds.",
+    "After the prototype was taken as enough, the user revised it, having first misread what the prototype is: the talk laid out as a messaging app with Utsushi's own look, Refactor and Implement buttons that send their words with the selected layers and ask which layers in the talk where none is selected, Claude Code's words shown as Markdown, the context shown with compact and clear, and the language and scheme turned from the header. These are the user's decisions.",
+    "docs/architecture.md stays as it is: it gives purpose, intent, principles, and strategies, never a means such as a button, by its best practice, and the Implement button not yet checking what it builds is a gap that the later works of the mapping and the fidelity check close, not a fault of P2.",
+    "The inspector's second findings of PR #3 are weighed: the description says that README.md, docs/guide.md, and docs/product-vision.md come in later work, that the mod shares the protocol too, and that scripts/setup.sh puts the plugin's files in a folder that the host shares; docs/architecture.md's Directory structure gains figma/build.ts with the module it builds Solid with, and tests/coverage/, which a maintainer looks for there; the system of the user's try isn't claimed, as no record shows it, and bunfig.toml's line break leaves no reader at a loss.",
+    "The inspector's third findings of PR #3 are weighed: setup.sh's put writes into any folder inside a shared folder, overwriting a folder of the designer's own, against the architecture's promise, so put refuses a folder that exists and that the plugin setup didn't make; /utsushi:up's allowed-tools lets the skill run the plugin setup, so that the designer meets no permission prompt the skill doesn't name; the description names the conformance check; comments left unwrapped leave no reader at a loss."
+  ],
+  "rn": "0.15.0"
+}

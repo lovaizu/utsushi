@@ -1,0 +1,77 @@
+name: Tests
+
+on: push
+
+# The checks only read the repository, so the token can change nothing.
+permissions:
+  contents: read
+
+# A push stops the run of the push before it on the same branch, as the newer run checks all that
+# the older one would.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every check of docs/architecture.md's Test strategy that runs during the work, on Linux, with
+  # Bun from .config/mise/ and the checks' tools from bun.lock.
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+        with:
+          version: 2026.11.3
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/.config/mise
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run format
+      - run: bun run types
+      - run: bun run coverage
+      - run: bun run conformance
+
+  # The unit tests again on macOS and Windows, where the designers run Utsushi, as a fault that
+  # only those systems show would otherwise reach a release.
+  unit:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+        with:
+          version: 2026.11.3
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/.config/mise
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+
+  # That plugins/utsushi/figma holds what the Figma plugin builds from its source, as the designer
+  # imports the plugin from that folder and a maintainer builds and commits it by hand.
+  # intent-to-add makes git diff show a file that the build adds, and ignore-removal keeps a file
+  # that it removes in the diff too.
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+        with:
+          version: 2026.11.3
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/.config/mise
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: |
+          git add --intent-to-add --ignore-removal plugins/utsushi/figma
+          if ! git diff --exit-code --stat plugins/utsushi/figma; then
+            echo "::error::plugins/utsushi/figma differs from what the Figma plugin builds from figma/. Run bun run build and commit plugins/utsushi/figma, as tests/README.md says."
+            exit 1
+          fi

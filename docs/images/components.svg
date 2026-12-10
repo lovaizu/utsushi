@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1580 1080">
+  <title>Utsushi's components</title>
+  <style>
+    svg { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic', Meiryo, sans-serif; }
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1.5; }
+    .store { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; }
+    .ext { fill: #eaeef2; stroke: #d0d7de; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .unit { fill: #ddf4ff; fill-opacity: 0.35; stroke: #0969da; stroke-width: 1.2; }
+    .frame { fill: none; stroke: #0969da; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .frame-name { fill: #0969da; font-size: 13px; font-weight: 600; }
+    .name { fill: #1f2328; font-size: 15px; font-weight: 600; text-anchor: middle; }
+    .kind { fill: #59636e; font-size: 12px; text-anchor: middle; }
+    .label { fill: #1f2328; font-size: 13px; }
+    .small { font-size: 12px; }
+    .data { fill: #8250df; font-size: 12px; font-style: italic; }
+    .quote { fill: #8250df; font-size: 12px; font-style: italic; }
+    .gets { fill: #1a7f37; font-size: 12px; font-weight: 600; }
+    .line { fill: none; stroke: #59636e; stroke-width: 1.5; }
+    .dashed { stroke-dasharray: 5 4; }
+    .head { fill: #59636e; }
+    .halo { stroke: #ffffff; stroke-width: 7; stroke-linejoin: round; paint-order: stroke; }
+    .mid { text-anchor: middle; }
+    .start { text-anchor: start; }
+    .end { text-anchor: end; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #3d444d; }
+      .store { fill: #2e2a1a; stroke: #d29922; }
+      .ext { fill: #21262d; stroke: #3d444d; }
+      .unit { fill: #0c2d6b; stroke: #4493f8; }
+      .frame { stroke: #4493f8; }
+      .frame-name { fill: #4493f8; }
+      .name, .label { fill: #f0f6fc; }
+      .kind { fill: #9198a1; }
+      .data { fill: #c297ff; }
+      .quote { fill: #c297ff; }
+      .gets { fill: #3fb950; }
+      .line { stroke: #9198a1; }
+      .head { fill: #9198a1; }
+      .halo { stroke: #0d1117; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1580" height="1080"/>
+  <path class="line" d="M170,120 L170,226" marker-end="url(#arrow)"/>
+  <path class="line" d="M300,70 L856,70" marker-end="url(#arrow)"/>
+  <path class="line" d="M300,260 L520,260 L520,396" marker-end="url(#arrow)"/>
+  <path class="line" d="M600,400 L600,290 L304,290" marker-end="url(#arrow)"/>
+  <path class="line" d="M170,320 L170,556" marker-end="url(#arrow)"/>
+  <path class="line" d="M170,650 L170,786" marker-end="url(#arrow)"/>
+  <path class="line" d="M940,320 L940,440 L744,440" marker-end="url(#arrow)"/>
+  <path class="line" d="M1080,230 L1080,124" marker-end="url(#arrow)"/>
+  <path class="line" d="M900,120 L900,226" marker-end="url(#arrow)"/>
+  <path class="line" d="M1160,63 L1336,63" marker-end="url(#arrow)"/>
+  <path class="line" d="M1300,63 L1300,263 L1336,263" marker-end="url(#arrow)"/>
+  <path class="line" d="M1300,163 L1336,163" marker-end="url(#arrow)"/>
+  <path class="line" d="M1160,85 L1280,85 L1280,363 L1336,363" marker-end="url(#arrow)"/>
+  <path class="line" d="M1160,105 L1250,105 L1250,600 L1336,600" marker-end="url(#arrow)"/>
+  <path class="line" d="M740,470 L800,470 L800,600 L856,600" marker-end="url(#arrow)"/>
+  <path class="line" d="M590,490 L590,730 M470,730 L1430,730"/>
+  <path class="line" d="M470,730 L470,786" marker-end="url(#arrow)"/>
+  <path class="line" d="M710,730 L710,786" marker-end="url(#arrow)"/>
+  <path class="line" d="M950,730 L950,786" marker-end="url(#arrow)"/>
+  <path class="line" d="M1190,730 L1190,786" marker-end="url(#arrow)"/>
+  <path class="line" d="M1430,730 L1430,786" marker-end="url(#arrow)"/>
+  <path class="line" d="M710,870 L710,946" marker-end="url(#arrow)"/>
+  <path class="line" d="M1190,870 L1190,946" marker-end="url(#arrow)"/>
+  <circle class="ext" cx="170.0" cy="30" r="11"/>
+  <rect class="ext" x="40" y="40" width="260" height="80" rx="22"/>
+  <text class="name mid" x="170.0" y="76.0" text-anchor="middle">Designer</text>
+  <text class="kind mid" x="170.0" y="95.0" text-anchor="middle">[uses Figma on the free plan]</text>
+  <rect class="ext" x="860" y="40" width="300" height="80" rx="6"/>
+  <text class="name mid" x="1010.0" y="76.0" text-anchor="middle">Claude Code session</text>
+  <text class="kind mid" x="1010.0" y="95.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="box" x="1340" y="30" width="200" height="66" rx="0"/>
+  <text class="name mid" x="1440.0" y="59.0" text-anchor="middle">/utsushi:up</text>
+  <text class="kind mid" x="1440.0" y="78.0" text-anchor="middle">[prompt]</text>
+  <rect class="box" x="1340" y="130" width="200" height="66" rx="0"/>
+  <text class="name mid" x="1440.0" y="159.0" text-anchor="middle">Organizing guide</text>
+  <text class="kind mid" x="1440.0" y="178.0" text-anchor="middle">[prompt]</text>
+  <rect class="box" x="1340" y="230" width="200" height="66" rx="0"/>
+  <text class="name mid" x="1440.0" y="259.0" text-anchor="middle">Target guide</text>
+  <text class="kind mid" x="1440.0" y="278.0" text-anchor="middle">[prompt, one a target]</text>
+  <rect class="box" x="1340" y="330" width="200" height="66" rx="0"/>
+  <text class="name mid" x="1440.0" y="359.0" text-anchor="middle">Plugin setup</text>
+  <text class="kind mid" x="1440.0" y="378.0" text-anchor="middle">[shell script]</text>
+  <rect class="box" x="40" y="230" width="260" height="90" rx="0"/>
+  <text class="name mid" x="170.0" y="271.0" text-anchor="middle">Plugin UI</text>
+  <text class="kind mid" x="170.0" y="290.0" text-anchor="middle">[page that the server serves,</text>
+  <text class="kind mid" x="170.0" y="306.0" text-anchor="middle">in Figma's plugin window]</text>
+  <rect class="box" x="860" y="230" width="300" height="90" rx="0"/>
+  <text class="name mid" x="1010.0" y="271.0" text-anchor="middle">Mod</text>
+  <text class="kind mid" x="1010.0" y="290.0" text-anchor="middle">[Claude Code mod]</text>
+  <rect class="box" x="440" y="400" width="300" height="90" rx="0"/>
+  <text class="name mid" x="590.0" y="441.0" text-anchor="middle">Server</text>
+  <text class="kind mid" x="590.0" y="460.0" text-anchor="middle">[script on Bun]</text>
+  <rect class="box" x="40" y="560" width="260" height="90" rx="0"/>
+  <text class="name mid" x="170.0" y="601.0" text-anchor="middle">Plugin main</text>
+  <text class="kind mid" x="170.0" y="620.0" text-anchor="middle">[Figma plugin code]</text>
+  <rect class="box" x="860" y="560" width="300" height="80" rx="0"/>
+  <text class="name mid" x="1010.0" y="596.0" text-anchor="middle">Work folder</text>
+  <text class="data mid" x="1010.0" y="613.0" text-anchor="middle">Design read, Image, Mapped code</text>
+  <rect class="ext" x="1340" y="560" width="200" height="80" rx="6"/>
+  <text class="name mid" x="1440.0" y="596.0" text-anchor="middle">Project's code</text>
+  <text class="kind mid" x="1440.0" y="615.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="ext" x="40" y="790" width="260" height="80" rx="6"/>
+  <text class="name mid" x="170.0" y="826.0" text-anchor="middle">Figma file</text>
+  <text class="kind mid" x="170.0" y="845.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="box" x="360" y="790" width="220" height="80" rx="0"/>
+  <text class="name mid" x="470.0" y="826.0" text-anchor="middle">Design reader</text>
+  <text class="kind mid" x="470.0" y="845.0" text-anchor="middle">[script]</text>
+  <rect class="box" x="600" y="790" width="220" height="80" rx="0"/>
+  <text class="name mid" x="710.0" y="826.0" text-anchor="middle">Organizer</text>
+  <text class="kind mid" x="710.0" y="845.0" text-anchor="middle">[script]</text>
+  <rect class="box" x="840" y="790" width="220" height="80" rx="0"/>
+  <text class="name mid" x="950.0" y="826.0" text-anchor="middle">Target mapping</text>
+  <text class="kind mid" x="950.0" y="845.0" text-anchor="middle">[script, one a target]</text>
+  <rect class="box" x="1080" y="790" width="220" height="80" rx="0"/>
+  <text class="name mid" x="1190.0" y="826.0" text-anchor="middle">Target measure</text>
+  <text class="kind mid" x="1190.0" y="845.0" text-anchor="middle">[script, one a target]</text>
+  <rect class="box" x="1320" y="790" width="220" height="80" rx="0"/>
+  <text class="name mid" x="1430.0" y="826.0" text-anchor="middle">Fidelity check</text>
+  <text class="kind mid" x="1430.0" y="845.0" text-anchor="middle">[script]</text>
+  <rect class="box" x="600" y="950" width="220" height="70" rx="0"/>
+  <text class="name mid" x="710.0" y="981.0" text-anchor="middle">Look check</text>
+  <text class="kind mid" x="710.0" y="1000.0" text-anchor="middle">[script]</text>
+  <rect class="ext" x="1080" y="950" width="220" height="70" rx="6"/>
+  <text class="name mid" x="1190.0" y="981.0" text-anchor="middle">Headless browser</text>
+  <text class="kind mid" x="1190.0" y="1000.0" text-anchor="middle">[outside Utsushi]</text>
+  <text class="label small halo start" x="180" y="165" text-anchor="start">types messages and reads replies</text>
+  <text class="data halo start" x="180" y="180" text-anchor="start">Message</text>
+  <text class="label small halo mid" x="578" y="60" text-anchor="middle">types /utsushi:up in their project</text>
+  <text class="label small halo start" x="310" y="228" text-anchor="start">sends messages, and answers asks</text>
+  <text class="data halo start" x="310" y="243" text-anchor="start">Message, Key, File, Capture, Image</text>
+  <text class="label small halo start" x="612" y="330" text-anchor="start">serves the page, sends replies, and asks of the file</text>
+  <text class="data halo start" x="612" y="345" text-anchor="start">Message, Layer, Step, Mode</text>
+  <text class="label small halo start" x="180" y="430" text-anchor="start">carries the server's asks</text>
+  <text class="data halo start" x="180" y="445" text-anchor="start">Layer, Step, Mode, Key, File</text>
+  <text class="label small halo start" x="180" y="745" text-anchor="start">captures, draws, and changes</text>
+  <text class="data halo start" x="180" y="760" text-anchor="start">Capture, Image, Step, Mode</text>
+  <text class="label small halo start" x="950" y="370" text-anchor="start">starts it, pulls messages, and asks</text>
+  <text class="data halo start" x="950" y="385" text-anchor="start">Key, Message, File, Layer, Step, Mode,</text>
+  <text class="data halo start" x="950" y="400" text-anchor="start">Target</text>
+  <text class="label small halo start" x="1090" y="150" text-anchor="start">submits messages,</text>
+  <text class="label small halo start" x="1090" y="165" text-anchor="start">and answers tools</text>
+  <text class="data halo start" x="1090" y="180" text-anchor="start">Message, Design read,</text>
+  <text class="data halo start" x="1090" y="195" text-anchor="start">Mapped code, Difference</text>
+  <text class="label small halo end" x="890" y="150" text-anchor="end">calls tools</text>
+  <text class="data halo end" x="890" y="165" text-anchor="end">File, Layer, Step, Mode,</text>
+  <text class="data halo end" x="890" y="180" text-anchor="end">Target</text>
+  <text class="label small halo start" x="1306" y="118" text-anchor="start">follows</text>
+  <text class="label small halo start" x="1346" y="418" text-anchor="start">runs it inside sbx, on the</text>
+  <text class="label small halo start" x="1346" y="433" text-anchor="start">designer's yes</text>
+  <text class="label small halo start" x="1260" y="500" text-anchor="start">writes the code</text>
+  <text class="data halo start" x="1260" y="515" text-anchor="start">Mapped code</text>
+  <text class="label small halo start" x="810" y="520" text-anchor="start">keeps</text>
+  <text class="data halo start" x="810" y="535" text-anchor="start">Design read, Image, …</text>
+  <text class="label small halo end" x="580" y="625" text-anchor="end">has each decided, and takes its answer</text>
+  <text class="data halo end" x="580" y="640" text-anchor="end">Capture, Step, Design read,</text>
+  <text class="data halo end" x="580" y="655" text-anchor="end">Mapped code, Measurement</text>
+  <text class="data halo end" x="580" y="670" text-anchor="end">Design read, Mapped code,</text>
+  <text class="data halo end" x="580" y="685" text-anchor="end">Measurement, Difference</text>
+  <text class="label small halo start" x="720" y="905" text-anchor="start">has it compare</text>
+  <text class="data halo start" x="720" y="920" text-anchor="start">Image</text>
+  <text class="label small halo start" x="1200" y="905" text-anchor="start">has it render the built page</text>
+  <text class="data halo start" x="1200" y="920" text-anchor="start">Mode, Element map</text>
+  <text class="frame-name start" x="40" y="1055" text-anchor="start">Legend</text>
+  <rect class="box" x="110" y="1040" width="36" height="22" rx="0"/>
+  <text class="label small start" x="154" y="1055" text-anchor="start">component or store of data</text>
+  <rect class="ext" x="380" y="1040" width="36" height="22" rx="6"/>
+  <text class="label small start" x="424" y="1055" text-anchor="start">outside Utsushi, with a head: a role of the user stories</text>
+  <text class="label small start" x="860" y="1047" text-anchor="start">a box: name and [type], or a store with its data</text>
+  <text class="data start" x="860" y="1063" text-anchor="start">data handed on, named as in Concept model</text>
+</svg>

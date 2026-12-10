@@ -1,0 +1,392 @@
+// The protocol that the mod, the server, and the Figma plugin share: the form of each message and
+// each ask that they send each other, and the version of the protocol that they speak.
+
+/**
+ * The version of the protocol. The plugin main says it at each connection, and the server refuses
+ * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
+ * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
+ */
+export const VERSION = 5;
+
+/** The port that the server listens on, as figma/manifest.json names it. */
+export const PORT = 7468;
+
+/** The address at which the plugin reaches the server, as figma/manifest.json names it. */
+export const ADDRESS = `http://localhost:${PORT}`;
+
+/** The header in which the plugin UI gives the key that the plugin main keeps. */
+export const KEY_HEADER = "X-Utsushi-Key";
+
+/** The header in which the plugin UI gives the plugin main's version of the protocol. */
+export const VERSION_HEADER = "X-Utsushi-Version";
+
+/**
+ * The form of the key that lets the plugin in: 22 characters of URL-safe Base64 without padding, as
+ * scripts/prepare.ts makes it and the server takes it.
+ */
+export const KEY_FORM = /^[A-Za-z0-9_-]{22}$/;
+
+/**
+ * The header in which the plugin UI gives the name of the file that the plugin is open in, as
+ * encodeURIComponent() writes it, as a header carries ASCII alone and a file's name may hold any
+ * character.
+ */
+export const FILE_HEADER = "X-Utsushi-File";
+
+/** The path of the server's stream of events, by which the plugin UI connects. */
+export const EVENTS_PATH = "/api/events";
+
+/** The path at which the plugin UI posts the designer's draft to the server. */
+export const MESSAGES_PATH = "/api/messages";
+
+/** The path at which the plugin UI posts the plugin main's answer to an ask of the server. */
+export const ANSWERS_PATH = "/api/answers";
+
+/** The path at which the plugin UI posts a command of the designer to Claude Code's session. */
+export const COMMANDS_PATH = "/api/commands";
+
+/** A layer of the Figma file, by Figma's id of the node and the name that the designer gave it. */
+export type Layer = { id: string; name: string };
+
+/** What the designer sends: their words, the name of the file, and the layers selected in it. */
+export type Draft = { text: string; file: string; layers: Layer[] };
+
+/** A message of the designer as the server holds it, under the id that the server gave it. */
+export type Message = Draft & { id: string };
+
+/** The reply that ended the turn of the message `id`. */
+export type Reply = { id: string; reply: string };
+
+/**
+ * What Claude Code says at once of the message `id`, before its turn ends: what it does for the
+ * message, and, where it's busy with another turn, that it gets to the message once that's done.
+ */
+export type Interim = { id: string; interim: string };
+
+/**
+ * A message of the conversation, with what Claude Code said at once of it, and its reply once the
+ * turn has ended.
+ */
+export type Entry = Message & { interim?: string; reply?: string };
+
+/**
+ * What the designer can have Claude Code do to its conversation: `compact`, as /compact does, and
+ * `clear`, as /clear does.
+ */
+export type Command = "compact" | "clear";
+
+/** The commands, as the designer can have Claude Code run them. */
+export const COMMANDS: readonly Command[] = ["compact", "clear"];
+
+/**
+ * How much of the context window Claude Code's conversation uses: the `tokens` of its last answer,
+ * the model's `window`, and the `percent` of the window that they fill, as Claude Code counts them.
+ */
+export type Context = { tokens: number; window: number; percent: number };
+
+/**
+ * What the mod tells the server of Claude Code's session: how much of its context is used, where
+ * Claude Code has counted it since its conversation started, was cleared, or was compacted; whether
+ * a turn of the main conversation runs; and, where a command ended, which, with why it failed,
+ * where Claude Code refused it.
+ */
+export type SessionNews = {
+  context?: Context;
+  isBusy: boolean;
+  ended?: Command;
+  failed?: string;
+};
+
+/**
+ * Claude Code's session as the plugin UI shows it: how much of its context is used, and whether a
+ * turn runs, as SessionNews says; the command that runs, from when the designer gave it until it
+ * ends; and why the last command failed, where it did, until the next one.
+ */
+export type Session = {
+  context?: Context;
+  isBusy: boolean;
+  running?: Command;
+  failed?: string;
+};
+
+/**
+ * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
+ * carries to the plugin main: `capture`, for Figma's values of the layers of the ids `layers`, or of
+ * the layers selected now where `layers` is empty; `images`, for the image that Figma draws of each
+ * layer of the ids `layers`, and the picture of each image hash of `pictures`.
+ */
+export type ServerAsks = {
+  capture: { layers: string[] };
+  images: { layers: string[]; pictures: string[] };
+};
+
+/** An ask of the server, with the id that its answer comes back under. */
+export type ServerAsk = {
+  [K in keyof ServerAsks]: { id: string; ask: K } & ServerAsks[K];
+}[keyof ServerAsks];
+
+/**
+ * The keys with which the designer's Claude Code submits a prompt, `submit`, and inserts a newline,
+ * `newline`, each a keystroke such as "shift+enter", whose modifiers are among ctrl, shift, alt, and
+ * cmd, in that order, and whose key is in lowercase.
+ */
+export type Keys = { submit: string[]; newline: string[] };
+
+/**
+ * What the server sends the plugin UI on its stream of events, by the event's name: as the
+ * connection opens, the messages of this run so far, the keys of the designer's Claude Code, or why
+ * they can't be read, and the session; each message that the server takes; what Claude Code says
+ * at once of each; each reply; the session, each time it changes; and each ask of the server to the
+ * plugin open in the plugin UI's file.
+ */
+export type ServerEvents = {
+  ready: { entries: Entry[]; keys: Keys | { unread: string }; session: Session };
+  message: Message;
+  interim: Interim;
+  reply: Reply;
+  session: Session;
+  ask: ServerAsk;
+};
+
+/** A scheme of the plugin UI's colors: the system's, light, or dark. */
+export type Scheme = "system" | "light" | "dark";
+
+/** A language of the plugin UI's words: English or Japanese. */
+export type Language = "en" | "ja";
+
+/**
+ * What the designer picked of the plugin UI's look, which the plugin keeps in Figma: its scheme and
+ * its language, each missing until the designer picks one.
+ */
+export type Preferences = { scheme?: Scheme; language?: Language };
+
+/**
+ * The fields of each kind of ask of the plugin UI to the plugin main, by its name: `hello`, for the
+ * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
+ * for the file, the layers selected now, and the layers at the top of the page shown; `select`, to
+ * select the layers `layers` at the top of the page shown in Figma; `keep-key`, to keep `key` as the plugin's key;
+ * `keep-preferences`, to keep `preferences` as the designer's preferences; `resize`,
+ * to make the plugin's window `width` by `height`;
+ * and each ask of the server, which the plugin UI carries, as ServerAsks gives it.
+ */
+export type Asks = {
+  hello: Record<never, never>;
+  selection: Record<never, never>;
+  select: { layers: string[] };
+  "keep-key": { key: string };
+  "keep-preferences": { preferences: Preferences };
+  resize: { width: number; height: number };
+} & ServerAsks;
+
+/** An ask of the plugin UI, with the id that its answer comes back under. */
+export type Ask = { [K in keyof Asks]: { id: number; ask: K } & Asks[K] }[keyof Asks];
+
+/**
+ * Figma's values of the layers that an ask `capture` names, and of all that they use, in the shape
+ * that Figma gives them, as the plugin main captures them, for the server's design reader.
+ */
+export type Capture = {
+  /** The name of the file. */
+  file: string;
+  /** The page that the first layer lies on, with each layer at its top, by its id and name. */
+  page: { id: string; name: string; frames: Layer[] };
+  /**
+   * Each layer captured, in the order asked, or of Figma's selection: its id, the id of the layer
+   * at the top of its page that holds it, which is its own id for such a layer, and what Figma's
+   * exportAsync() gives in the format JSON_REST_V1, the shape of Figma's REST API.
+   */
+  layers: Array<{ id: string; top: string; json: unknown }>;
+  /**
+   * What exportAsync() gives in the format JSON_REST_V1 for each component that a layer uses, or
+   * for its component set where it has one, which holds every variant.
+   */
+  components: unknown[];
+  /** Each variable of the file, by the fields of Figma's Variable that CapturedVariable names. */
+  variables: CapturedVariable[];
+  /** Each collection of the file's variables, by the fields of Figma's VariableCollection. */
+  collections: CapturedCollection[];
+  /** Each text style and each effect style of the file, by the fields of Figma's style. */
+  styles: CapturedStyle[];
+  /** What the file keeps as its widths and themes, as Figma's getPluginData() gives it. */
+  modes: string;
+};
+
+/** A variable of the file, by the fields of Figma's Variable. */
+export type CapturedVariable = {
+  id: string;
+  name: string;
+  /** Figma's type of the variable's value, such as COLOR, FLOAT, STRING, or BOOLEAN. */
+  resolvedType: string;
+  variableCollectionId: string;
+  scopes: string[];
+  /** The value in each Figma mode, by the mode's id: a value, or `{ type: "VARIABLE_ALIAS", id }`. */
+  valuesByMode: Record<string, unknown>;
+};
+
+/** A collection of the file's variables, by the fields of Figma's VariableCollection. */
+export type CapturedCollection = {
+  id: string;
+  name: string;
+  modes: Array<{ modeId: string; name: string }>;
+};
+
+/**
+ * A text style or an effect style of the file: its key, which the layers of a capture name it by,
+ * its name, its type, Figma's values of it by the names of Figma's style, and the variables bound
+ * to them, as Figma's boundVariables gives them.
+ */
+export type CapturedStyle = {
+  key: string;
+  name: string;
+  type: "TEXT" | "EFFECT";
+  values: Record<string, unknown>;
+  boundVariables: Record<string, unknown>;
+};
+
+/**
+ * What the plugin main answers to an ask `images`: the image that Figma drew of each layer, as SVG,
+ * and the bytes of each picture, in Base64, each null where Figma gave none.
+ */
+export type Drawn = {
+  layers: Array<{ id: string; svg: string | null }>;
+  pictures: Array<{ hash: string; data: string | null }>;
+};
+
+/**
+ * What the plugin main answers in place of a capture or a drawing where Figma failed at it: what
+ * Figma said.
+ */
+export type Failed = { failed: string };
+
+/** What the plugin main answers to each kind of ask, by its name. */
+export type Answers = {
+  /** `preferences` is missing where the plugin main is of a version before 5. */
+  hello: { version: number; key: string | null; file: string; preferences?: Preferences };
+  selection: { file: string; layers: Layer[]; frames: Layer[] };
+  select: Record<string, never>;
+  "keep-key": Record<string, never>;
+  "keep-preferences": Record<string, never>;
+  resize: Record<string, never>;
+  /**
+   * The capture; or the ids of the layers asked that the file no longer holds; or what Figma said
+   * where it failed.
+   */
+  capture: { capture: Capture } | { missing: string[] } | Failed;
+  /** The drawing, or what Figma said where it failed. */
+  images: Drawn | Failed;
+};
+
+/** The plugin main's answer to the ask `id`. */
+export type Answer = { id: number; answer: Answers[keyof Answers] };
+
+/** A message that doesn't take the protocol's form, named with the form that it takes. */
+export class WrongMessage extends Error {}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function objectOf(text: string, what: string): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new WrongMessage(`${what} must be JSON`);
+  }
+  if (!isObject(value)) throw new WrongMessage(`${what} must be a JSON object`);
+  return value;
+}
+
+/** Whether `value` is a layer of the protocol's Layer form, with its "id" and "name" strings. */
+export function isLayer(value: unknown): value is Layer {
+  return isObject(value) && typeof value.id === "string" && typeof value.name === "string";
+}
+
+/**
+ * Gives the draft of the plugin UI's JSON, `{ "text": <words>, "file": <name>, "layers": [{ "id":
+ * <id>, "name": <name> }, ...] }`, with no field besides. Throws WrongMessage, naming what it takes,
+ * where the words hold spaces alone, or where a field is missing or of another type.
+ */
+export function draftOf(text: string): Draft {
+  const { text: words, file, layers } = objectOf(text, "a message");
+  if (typeof words !== "string" || words.trim() === "") {
+    throw new WrongMessage("a message's \"text\" must be the designer's words");
+  }
+  if (typeof file !== "string") {
+    throw new WrongMessage('a message\'s "file" must be the name of the Figma file');
+  }
+  if (!Array.isArray(layers) || !layers.every(isLayer)) {
+    throw new WrongMessage(
+      'a message\'s "layers" must be a list of the layers selected, each with its "id" and "name"',
+    );
+  }
+  return { text: words, file, layers: layers.map(({ id, name }) => ({ id, name })) };
+}
+
+/**
+ * Gives the answer of the plugin UI's JSON, `{ "id": <an ask's id>, "answer": <the plugin main's
+ * answer> }`, with the answer as it came, for the asker to read. Throws WrongMessage, naming what it
+ * takes, where the id isn't a string or the answer is missing.
+ */
+export function answerOf(text: string): { id: string; answer: unknown } {
+  const { id, answer } = objectOf(text, "an answer");
+  if (typeof id !== "string") throw new WrongMessage("an answer's \"id\" must be an ask's id");
+  if (answer === undefined) throw new WrongMessage('an answer must hold the plugin\'s "answer"');
+  return { id, answer };
+}
+
+/** What the mod asks the server to read: the file, by its name, and the ids of its layers. */
+export type ReadAsk = { file: string; layers: string[] };
+
+/**
+ * Gives the ask of a read of the mod's JSON, `{ "file": <name>, "layers": [<id>, ...] }`, an empty
+ * list of layers asking for the layers selected at the read. Throws WrongMessage, naming what it
+ * takes, where a field is missing or of another type.
+ */
+export function readAskOf(text: string): ReadAsk {
+  const { file, layers } = objectOf(text, "a read");
+  if (typeof file !== "string") {
+    throw new WrongMessage('a read\'s "file" must be the name of the Figma file');
+  }
+  if (!Array.isArray(layers) || !layers.every((each) => typeof each === "string")) {
+    throw new WrongMessage('a read\'s "layers" must be a list of the ids of layers');
+  }
+  return { file, layers };
+}
+
+/**
+ * Gives what Claude Code said at once of the mod's JSON, `{ "id": <a message's id>, "interim":
+ * <text> }`. Throws WrongMessage, naming what it takes, where a field is missing or of another type.
+ */
+export function interimOf(text: string): Interim {
+  const { id, interim } = objectOf(text, "a first word");
+  if (typeof id !== "string")
+    throw new WrongMessage("a first word's \"id\" must be a message's id");
+  if (typeof interim !== "string") {
+    throw new WrongMessage('a first word\'s "interim" must be its text');
+  }
+  return { id, interim };
+}
+
+/**
+ * Gives the reply of the mod's JSON, `{ "id": <a message's id>, "reply": <text> }`. Throws
+ * WrongMessage, naming what it takes, where a field is missing or of another type.
+ */
+export function replyOf(text: string): Reply {
+  const { id, reply } = objectOf(text, "a reply");
+  if (typeof id !== "string") throw new WrongMessage("a reply's \"id\" must be a message's id");
+  if (typeof reply !== "string") throw new WrongMessage('a reply\'s "reply" must be its text');
+  return { id, reply };
+}
+
+/**
+ * Gives the command of the plugin UI's JSON, `{ "command": "compact" | "clear" }`. Throws
+ * WrongMessage, naming what it takes, where it names no command of COMMANDS.
+ */
+export function commandOf(text: string): Command {
+  const { command } = objectOf(text, "a command");
+  if (!COMMANDS.includes(command as Command)) {
+    throw new WrongMessage(`a command's "command" must be one of ${COMMANDS.join(", ")}`);
+  }
+  return command as Command;
+}

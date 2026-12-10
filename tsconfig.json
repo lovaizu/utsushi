@@ -1,0 +1,13 @@
+// The TypeScript projects of the repository, which `bun run types` follows: the code that runs on
+// Bun, the plugin main, the plugin UI, and the Figma plugin's tests. The mod's types are Claude Code's to check, by
+// `bun run conformance`, as only Claude Code holds the declarations of its mod engine. The mod's
+// tests import the mod, which rests on those declarations, so no project here holds them.
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.bun.json" },
+    { "path": "./figma/tsconfig.main.json" },
+    { "path": "./figma/tsconfig.ui.json" },
+    { "path": "./tests/unit/figma/tsconfig.json" }
+  ]
+}

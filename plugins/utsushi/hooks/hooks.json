@@ -1,0 +1,4 @@
+{
+  "description": "Utsushi's mod, which carries the designer's words from Figma into the session and its replies out, one turn at a time, and gives Claude Code the tools that reach the Figma file",
+  "modules": ["./register.ts"]
+}

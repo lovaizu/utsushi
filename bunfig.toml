@@ -1,0 +1,10 @@
+# What bun test takes, where it runs Utsushi's unit tests and the server's security tests: the tests
+# of tests/, each file of them loaded after tests/coverage/test.ts, which compiles the Solid
+# components and counts the lines and branches that the tests run where `bun run coverage` asks for
+# the count. package.json's test
+# script gives what bun test takes only from its command line: each file of the tests in a global
+# object of its own, as the plugin UI's tests put a browser's globals in it, and the packages as a
+# browser takes them, as the plugin UI runs in one.
+[test]
+root = "tests"
+preload = ["./tests/coverage/test.ts"]

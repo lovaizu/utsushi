@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960">
+  <title>Utsushi's deployment</title>
+  <style>
+    svg { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic', Meiryo, sans-serif; }
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1.5; }
+    .store { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; }
+    .ext { fill: #eaeef2; stroke: #d0d7de; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .unit { fill: #ddf4ff; fill-opacity: 0.35; stroke: #0969da; stroke-width: 1.2; }
+    .frame { fill: none; stroke: #0969da; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .frame-name { fill: #0969da; font-size: 13px; font-weight: 600; }
+    .name { fill: #1f2328; font-size: 15px; font-weight: 600; text-anchor: middle; }
+    .kind { fill: #59636e; font-size: 12px; text-anchor: middle; }
+    .label { fill: #1f2328; font-size: 13px; }
+    .small { font-size: 12px; }
+    .data { fill: #8250df; font-size: 12px; font-style: italic; }
+    .quote { fill: #8250df; font-size: 12px; font-style: italic; }
+    .gets { fill: #1a7f37; font-size: 12px; font-weight: 600; }
+    .line { fill: none; stroke: #59636e; stroke-width: 1.5; }
+    .dashed { stroke-dasharray: 5 4; }
+    .head { fill: #59636e; }
+    .halo { stroke: #ffffff; stroke-width: 7; stroke-linejoin: round; paint-order: stroke; }
+    .mid { text-anchor: middle; }
+    .start { text-anchor: start; }
+    .end { text-anchor: end; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #3d444d; }
+      .store { fill: #2e2a1a; stroke: #d29922; }
+      .ext { fill: #21262d; stroke: #3d444d; }
+      .unit { fill: #0c2d6b; stroke: #4493f8; }
+      .frame { stroke: #4493f8; }
+      .frame-name { fill: #4493f8; }
+      .name, .label { fill: #f0f6fc; }
+      .kind { fill: #9198a1; }
+      .data { fill: #c297ff; }
+      .quote { fill: #c297ff; }
+      .gets { fill: #3fb950; }
+      .line { stroke: #9198a1; }
+      .head { fill: #9198a1; }
+      .halo { stroke: #0d1117; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1600" height="960"/>
+  <rect class="frame" x="20" y="20" width="1100" height="640" rx="8"/>
+  <text class="frame-name start" x="34" y="42" text-anchor="start">Designer's or maintainer's computer</text>
+  <text class="kind start" x="321.0" y="42" text-anchor="start">[macOS or Windows]</text>
+  <rect class="frame" x="20" y="720" width="1100" height="150" rx="8"/>
+  <text class="frame-name start" x="34" y="742" text-anchor="start">CI</text>
+  <text class="kind start" x="50.4" y="742" text-anchor="start">[GitHub Actions]</text>
+  <path class="line" d="M360,110 L436,110" marker-end="url(#arrow)"/>
+  <path class="line" d="M360,160 L436,160" marker-end="url(#arrow)"/>
+  <path class="line" d="M820,130 L744,130" marker-end="url(#arrow)"/>
+  <path class="line" d="M590,190 L590,256" marker-end="url(#arrow)"/>
+  <path class="line" d="M460,190 L460,225 L400,225 L400,510 L364,510" marker-end="url(#arrow)"/>
+  <path class="line" d="M720,190 L720,225 L780,225 L780,510 L744,510" marker-end="url(#arrow)"/>
+  <path class="line" d="M1060,190 L1060,240 L1100,240 L1100,590 L744,590" marker-end="url(#arrow)"/>
+  <path class="line" d="M900,370 L900,560 L744,560" marker-end="url(#arrow)"/>
+  <path class="line" d="M590,610 L590,640 L1460,640 L1460,584" marker-end="url(#arrow)"/>
+  <path class="line" d="M100,190 L100,446" marker-end="url(#arrow)"/>
+  <path class="line" d="M1080,110 L1156,110" marker-end="url(#arrow)"/>
+  <path class="line" d="M330,70 L330,56 L1560,56 L1560,270 L1424,270" marker-end="url(#arrow)"/>
+  <path class="line" d="M1560,270 L1560,430 L1424,430" marker-end="url(#arrow)"/>
+  <path class="line" d="M1290,470 L1290,800 L1084,800" marker-end="url(#arrow)"/>
+  <rect class="frame" x="110" y="910" width="36" height="22" rx="4"/>
+  <rect class="unit" x="60" y="70" width="300" height="120" rx="6"/>
+  <text class="name mid" x="210.0" y="96" text-anchor="middle">Claude Code</text>
+  <text class="kind mid" x="210.0" y="114" text-anchor="middle">[command-line tool]</text>
+  <text class="label small mid" x="210.0" y="131" text-anchor="middle">Mod, /utsushi:up,</text>
+  <text class="label small mid" x="210.0" y="148" text-anchor="middle">organizing guide, target guides</text>
+  <rect class="unit" x="440" y="70" width="300" height="120" rx="6"/>
+  <text class="name mid" x="590.0" y="96" text-anchor="middle">Bun</text>
+  <text class="kind mid" x="590.0" y="114" text-anchor="middle">[runtime]</text>
+  <text class="label small mid" x="590.0" y="131" text-anchor="middle">Server, design reader, organizer,</text>
+  <text class="label small mid" x="590.0" y="148" text-anchor="middle">look check, target mappings,</text>
+  <text class="label small mid" x="590.0" y="165" text-anchor="middle">target measures, fidelity check</text>
+  <rect class="unit" x="820" y="70" width="260" height="120" rx="6"/>
+  <text class="name mid" x="950.0" y="96" text-anchor="middle">Figma desktop app</text>
+  <text class="kind mid" x="950.0" y="114" text-anchor="middle">[Figma]</text>
+  <text class="label small mid" x="950.0" y="131" text-anchor="middle">Plugin UI, plugin main</text>
+  <text class="data mid" x="950.0" y="148" text-anchor="middle">the plugin's storage: Key</text>
+  <text class="data mid" x="950.0" y="165" text-anchor="middle">the console: the plugin's log</text>
+  <rect class="unit" x="440" y="260" width="300" height="90" rx="6"/>
+  <text class="name mid" x="590.0" y="286" text-anchor="middle">Headless browser</text>
+  <text class="kind mid" x="590.0" y="304" text-anchor="middle">[Chrome for Testing, fetched at first use]</text>
+  <text class="label small mid" x="590.0" y="321" text-anchor="middle">renders the built page</text>
+  <rect class="unit" x="820" y="260" width="260" height="110" rx="6"/>
+  <text class="name mid" x="950.0" y="286" text-anchor="middle">Utsushi's install folder</text>
+  <text class="kind mid" x="950.0" y="304" text-anchor="middle">[copied by Claude Code]</text>
+  <text class="data mid" x="950.0" y="321" text-anchor="middle">Utsushi as it stands, and the</text>
+  <text class="data mid" x="950.0" y="338" text-anchor="middle">Figma plugin's build and manifest</text>
+  <rect class="unit" x="60" y="450" width="300" height="130" rx="6"/>
+  <text class="name mid" x="210.0" y="476" text-anchor="middle">Project's repository</text>
+  <text class="kind mid" x="210.0" y="494" text-anchor="middle">[Git]</text>
+  <text class="data mid" x="210.0" y="511" text-anchor="middle">Work folder: Design read, Image,</text>
+  <text class="data mid" x="210.0" y="528" text-anchor="middle">Mapped code</text>
+  <text class="data mid" x="210.0" y="545" text-anchor="middle">the project's code, with its Element map</text>
+  <rect class="unit" x="440" y="450" width="300" height="160" rx="6"/>
+  <text class="name mid" x="590.0" y="476" text-anchor="middle">Utsushi's data folder</text>
+  <text class="kind mid" x="590.0" y="494" text-anchor="middle">[one for each user]</text>
+  <text class="data mid" x="590.0" y="511" text-anchor="middle">Key</text>
+  <text class="data mid" x="590.0" y="528" text-anchor="middle">the mod's socket</text>
+  <text class="data mid" x="590.0" y="545" text-anchor="middle">the headless browser</text>
+  <text class="data mid" x="590.0" y="562" text-anchor="middle">the Figma plugin's build and manifest</text>
+  <text class="data mid" x="590.0" y="579" text-anchor="middle">the logs of the mod and the server</text>
+  <rect class="ext" x="1160" y="70" width="260" height="90" rx="6"/>
+  <text class="name mid" x="1290.0" y="102.0" text-anchor="middle">Figma</text>
+  <text class="kind mid" x="1290.0" y="121.0" text-anchor="middle">[outside Utsushi]</text>
+  <text class="data mid" x="1290.0" y="138.0" text-anchor="middle">Figma file: Layer, Token, Mode</text>
+  <rect class="ext" x="1160" y="230" width="260" height="80" rx="6"/>
+  <text class="name mid" x="1290.0" y="266.0" text-anchor="middle">Anthropic</text>
+  <text class="kind mid" x="1290.0" y="285.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="ext" x="1160" y="390" width="260" height="80" rx="6"/>
+  <text class="name mid" x="1290.0" y="426.0" text-anchor="middle">GitHub: this repository</text>
+  <text class="kind mid" x="1290.0" y="445.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="ext" x="1330" y="500" width="260" height="80" rx="6"/>
+  <text class="name mid" x="1460.0" y="536.0" text-anchor="middle">Google: Chrome for Testing</text>
+  <text class="kind mid" x="1460.0" y="555.0" text-anchor="middle">[outside Utsushi]</text>
+  <rect class="unit" x="60" y="760" width="1020" height="90" rx="6"/>
+  <text class="name mid" x="570.0" y="786" text-anchor="middle">The checks of every change</text>
+  <text class="kind mid" x="570.0" y="804" text-anchor="middle">[Linux, macOS, and Windows]</text>
+  <text class="label small mid" x="570.0" y="821" text-anchor="middle">lint, unit tests, coverage, and the build compared with its source</text>
+  <text class="label small halo mid" x="398" y="102" text-anchor="middle">starts</text>
+  <text class="label small halo mid" x="398" y="152" text-anchor="middle">asks</text>
+  <text class="data halo mid" x="398" y="178" text-anchor="middle">socket</text>
+  <text class="label small halo mid" x="780" y="122" text-anchor="middle">connects</text>
+  <text class="data halo mid" x="780" y="148" text-anchor="middle">loopback</text>
+  <text class="label small halo start" x="600" y="230" text-anchor="start">has it render the page</text>
+  <text class="label small halo end" x="395" y="420" text-anchor="end">keeps reads and images</text>
+  <text class="label small halo start" x="788" y="430" text-anchor="start">keeps the key and the socket</text>
+  <text class="label small halo end" x="1092" y="580" text-anchor="end">imports the plugin once from</text>
+  <text class="label small halo start" x="908" y="470" text-anchor="start">the mod copies the</text>
+  <text class="label small halo start" x="908" y="485" text-anchor="start">plugin's build at each start</text>
+  <text class="label small halo mid" x="900" y="634" text-anchor="middle">downloads the headless browser from</text>
+  <text class="label small halo start" x="110" y="320" text-anchor="start">writes the code</text>
+  <text class="label small halo mid" x="1118" y="102" text-anchor="middle">syncs the file</text>
+  <text class="label small halo start" x="1432" y="262" text-anchor="start">runs the model</text>
+  <text class="label small halo start" x="1432" y="422" text-anchor="start">installs Utsushi</text>
+  <text class="label small halo start" x="1300" y="700" text-anchor="start">runs the checks on each push</text>
+  <text class="frame-name start" x="40" y="925" text-anchor="start">Legend</text>
+  <text class="label small start" x="154" y="925" text-anchor="start">environment [technology]</text>
+  <rect class="unit" x="360" y="910" width="36" height="22" rx="4"/>
+  <text class="label small start" x="404" y="925" text-anchor="start">what runs, or a store [technology]: its components</text>
+  <text class="data start" x="790" y="925" text-anchor="start">data kept</text>
+  <rect class="ext" x="880" y="910" width="36" height="22" rx="4"/>
+  <text class="label small start" x="924" y="925" text-anchor="start">a service outside Utsushi, an arrow: what it uses</text>
+</svg>
