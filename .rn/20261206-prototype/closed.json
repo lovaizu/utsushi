@@ -120,6 +120,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "015",
+      "task": "Make the server's refusal of a port that another program holds, in plugins/utsushi/server/index.ts, right inside sbx as well as outside: it names the port and what the designer does, not 127.0.0.1, which inside sbx neither the server listens on alone nor the Figma plugin reaches.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

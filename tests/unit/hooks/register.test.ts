@@ -237,7 +237,7 @@ test("Given another program on the port that the plugin reaches, when /utsushi:u
   const result = await up(engine, "process.spawn, another program holds the port");
 
   expect(result).toEqual({
-    deny: "utsushi: another program holds port 7468 of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again",
+    deny: "utsushi: another program holds port 7468; end that program, and run /utsushi:up again",
   });
 });
 

@@ -97,7 +97,7 @@ test("Given the Utsushi server of another key on the port, when the mod starts t
   const server = spawnServer(settings());
 
   expect((await ended(server)).stderr).toBe(
-    `utsushi: another program holds port ${port} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n`,
+    `utsushi: another program holds port ${port}; end that program, and run /utsushi:up again\n`,
   );
 });
 
@@ -109,7 +109,7 @@ test("Given another program that answers HTTP on the port, when the mod starts t
   expect(await ended(server)).toEqual({
     exitCode: 2,
     stdout: "",
-    stderr: `utsushi: another program holds port ${port} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n`,
+    stderr: `utsushi: another program holds port ${port}; end that program, and run /utsushi:up again\n`,
   });
 });
 
@@ -124,8 +124,20 @@ test("Given another program that answers no HTTP on the port, when the mod start
   const server = spawnServer(settings());
 
   expect((await ended(server)).stderr).toBe(
-    `utsushi: another program holds port ${port} of 127.0.0.1, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again\n`,
+    `utsushi: another program holds port ${port}; end that program, and run /utsushi:up again\n`,
   );
+});
+
+test("Given another program on the port of every address, when the mod starts the server inside sbx, then it ends with 2, naming that another program holds the port", async () => {
+  started.push(Bun.serve({ hostname: "0.0.0.0", port, fetch: () => new Response("other") }));
+
+  const server = spawnServer({ ...settings(), UTSUSHI_ADDRESS: "0.0.0.0" });
+
+  expect(await ended(server)).toEqual({
+    exitCode: 2,
+    stdout: "",
+    stderr: `utsushi: another program holds port ${port}; end that program, and run /utsushi:up again\n`,
+  });
 });
 
 test("Given a socket path in a folder that isn't there, when the mod starts the server, then it ends with 1, naming the path and the system's error", async () => {

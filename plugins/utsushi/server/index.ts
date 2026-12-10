@@ -23,7 +23,7 @@ async function holderOf(key: string, port: number): Promise<string> {
   } catch {
     // A program that answers no HTTP holds the port all the same.
   }
-  return `another program holds port ${port} of ${LOOPBACK}, which the Figma plugin reaches Utsushi at; end that program, and run /utsushi:up again`;
+  return `another program holds port ${port}; end that program, and run /utsushi:up again`;
 }
 
 const settings = settingsOf(process.env);
