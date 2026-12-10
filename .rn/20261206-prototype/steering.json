@@ -13,7 +13,7 @@
               "The designer's account runs a mod's function hooks.",
               "Reading the selected layer brings Claude Code the values that docs/architecture.md says a faithful reproduction needs."
             ],
-            "stage": "enough"
+            "stage": "inspected"
           }
         ]
       },
