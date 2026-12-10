@@ -54,14 +54,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "016",
-      "task": "Make docs/architecture.md's Deployment and its second figure, docs/images/deployment-sbx.svg, agree on where Utsushi's data folder lies inside sbx.",
-      "kind": "architecture",
-      "next": "fixer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",

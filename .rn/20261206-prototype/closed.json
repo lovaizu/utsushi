@@ -128,6 +128,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "016",
+      "task": "Make docs/architecture.md's Deployment and its second figure, docs/images/deployment-sbx.svg, agree on where Utsushi's data folder lies inside sbx.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }
