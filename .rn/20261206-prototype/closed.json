@@ -104,6 +104,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "013",
+      "task": "Make plugins/utsushi/scripts/setup.sh's put refuse a folder that exists and that the plugin setup didn't make, naming why, so that Utsushi never writes into a folder of the designer's own, as docs/architecture.md promises.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

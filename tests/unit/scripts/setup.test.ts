@@ -150,6 +150,37 @@ describe.skipIf(process.platform === "win32")("the plugin setup", () => {
     );
   });
 
+  test("Given a folder of the designer's own in a shared folder, when the designer names it, then the setup refuses with 2, naming why, and leaves the folder as it was", () => {
+    const shared = newFolder();
+    const folder = join(shared, "project");
+    mkdirSync(folder);
+    writeFileSync(join(folder, "manifest.json"), "the designer's own");
+
+    const done = ran(mountinfo(mount(shared, shared)), shared, "put", folder);
+
+    expect(done).toEqual({
+      exitCode: 2,
+      stdout: "",
+      stderr: `utsushi: ${folder} exists and isn't a folder that /utsushi:up made, so Utsushi won't write into it, as it may be a folder of your own; name a folder that doesn't exist yet, or one that /utsushi:up made\n`,
+    });
+    expect(filesOf(folder)).toEqual({ "manifest.json": "the designer's own" });
+  });
+
+  test("Given a file in a shared folder, when the designer names it, then the setup refuses with 2, naming why, and leaves the file as it was", () => {
+    const shared = newFolder();
+    const file = join(shared, "notes");
+    writeFileSync(file, "the designer's own");
+
+    const done = ran(mountinfo(mount(shared, shared)), shared, "put", file);
+
+    expect(done).toEqual({
+      exitCode: 2,
+      stdout: "",
+      stderr: `utsushi: ${file} exists and isn't a folder that /utsushi:up made, so Utsushi won't write into it, as it may be a folder of your own; name a folder that doesn't exist yet, or one that /utsushi:up made\n`,
+    });
+    expect(readFileSync(file, "utf8")).toBe("the designer's own");
+  });
+
   test("Given a folder outside every shared folder, when the designer names it, then the setup refuses with 2, naming the shared folders to choose from, and puts nothing", () => {
     const [first, second] = [newFolder(), newFolder()];
     const outside = join(newFolder(), "utsushi");

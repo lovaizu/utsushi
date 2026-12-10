@@ -7,7 +7,8 @@
 #                           utsushi-figma where a folder named utsushi lies there that this
 #                           script didn't make
 #   setup.sh put <folder>   puts manifest.json, code.js, and ui.html of the plugin's build in
-#                           <folder>, which it makes where it isn't, and writes the manifest's path
+#                           <folder>, which it makes where it isn't, and writes the manifest's path;
+#                           it refuses a <folder> that exists and that this script didn't make
 #
 # Where it can't, it writes why and what to do to its standard error and exits with 2. It reads the
 # shared folders from the sandbox's mounts, in UTSUSHI_MOUNTINFO, /proc/self/mountinfo where unset.
@@ -86,6 +87,8 @@ put() {
   done <<<"$folders"
   [[ -n "$inside" ]] ||
     refuse "$named lies outside every folder that this sandbox shares with the host, so the Figma desktop app on the host can't import the plugin from it; name a folder inside one of these: ${folders//$'\n'/, }"
+  [[ ! -e "$real" || -e "$real/$MARK" ]] ||
+    refuse "$named exists and isn't a folder that /utsushi:up made, so Utsushi won't write into it, as it may be a folder of your own; name a folder that doesn't exist yet, or one that /utsushi:up made"
   mkdir -p "$real"
   for name in "${IMPORTED[@]}"; do cp "$BUILD/$name" "$real/$name"; done
   echo "This folder holds the Utsushi plugin, which /utsushi:up puts here." >"$real/$MARK"
