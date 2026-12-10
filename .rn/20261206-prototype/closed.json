@@ -80,6 +80,14 @@
       "next": "refactorer",
       "entry": "02-refactor",
       "closed": "completed"
+    },
+    {
+      "id": "010",
+      "task": "Mend figma/build.ts so that the build finds each bundled package's license file whatever the letter case of its name, such as license in ccount and the micromark, mdast-util, hast-util, and unist-util packages, so that CI's build job runs on Linux and confirms that the committed plugins/utsushi/figma matches its source.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

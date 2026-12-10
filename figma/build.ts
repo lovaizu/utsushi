@@ -4,7 +4,7 @@
 // in page/, the plugin UI that the server serves, with the licenses of the packages that its bundle
 // copies in. The folder holds the build alone, so the build makes it anew each time, and CI fails
 // where the committed folder differs from what the build makes.
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SOLID } from "./solid";
 
@@ -29,13 +29,17 @@ async function script(entry: string): Promise<string> {
 }
 
 // The licenses of the packages whose modules `inputs` names, each a section with the package's name
-// and version, and its license file, in the order of the packages' names.
+// and version, and its license file, in the order of the packages' names. Throws where a package's
+// folder holds no license file.
 function licensesOf(inputs: string[]): string {
   const names = new Set(inputs.flatMap((input) => PACKAGE_FOLDER.exec(input)?.[1] ?? []));
   const sections = [...names].toSorted().map((name) => {
     const folder = join(TOP, "node_modules", name);
     const { version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-    return `## ${name}@${version}\n\n${readFileSync(join(folder, "LICENSE"), "utf8").trim()}\n`;
+    // Packages name the file LICENSE or license, and Linux's file systems tell the two apart.
+    const file = readdirSync(folder).find((entry) => entry.toLowerCase() === "license");
+    if (file === undefined) throw new Error(`${folder} holds no license file`);
+    return `## ${name}@${version}\n\n${readFileSync(join(folder, file), "utf8").trim()}\n`;
   });
   return `# Licenses\n\nThe plugin UI's index.js holds code of these packages.\n\n${sections.join("\n")}`;
 }

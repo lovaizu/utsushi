@@ -54,7 +54,14 @@
       }
     ]
   },
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "011",
+      "task": "Mend the tests at tests/unit/server/keys.test.ts:80 and :129 and tests/unit/server/serve.test.ts:293 that put a file path into a regular expression unescaped, so that they pass on Windows, where the backslashes of the path become escapes.",
+      "kind": "code",
+      "next": "fixer"
+    }
+  ],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
@@ -111,7 +118,8 @@
     "The user's try found that inside a Docker Sandbox (sbx) the designer can't use the plugin: the manifest lies in the sandbox's plugin data folder, which the host's Figma desktop app doesn't see, and the server listens on 127.0.0.1, which a port published to the host can't reach.",
     "Inside sbx, Utsushi does as spot does: it tells sbx by SANDBOX_NAME, the server listens on 0.0.0.0 there and on 127.0.0.1 outside, and /utsushi:up gives the command `sbx port publish <sandbox> 7468:7468` unless the port is already published, which it checks through the host.",
     "Inside sbx, /utsushi:up proposes a folder in a folder that sbx shares with the host, where the same path names the same folder on both, and on the designer's yes, a setup.sh puts manifest.json, code.js, and ui.html there and the manifest's path is given; a folder the designer names outside the shared folders is refused, with the shared folders to choose from. Outside sbx, the plugin's build stays where it is now, with nothing asked.",
-    "The proposed folder is utsushi in the shared folder; where a folder of that name exists and isn't one that setup.sh made, such as the Utsushi repository's own clone, utsushi-figma is proposed instead."
+    "The proposed folder is utsushi in the shared folder; where a folder of that name exists and isn't one that setup.sh made, such as the Utsushi repository's own clone, utsushi-figma is proposed instead.",
+    "The inspector's findings of PR #3 are weighed: CI's build job fails on Linux, where build.ts looks only for LICENSE, and three tests fail on Windows, where a path goes into a regular expression unescaped; a fixer mends each, and the pull request's description is rewritten to what the branch holds once the user settles the plugin's buttons and switches added after the prototype was taken as enough."
   ],
-  "rn": "0.14.2"
+  "rn": "0.15.0"
 }
