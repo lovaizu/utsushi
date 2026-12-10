@@ -8,6 +8,7 @@ import { Plugins, Unanswered } from "../../../plugins/utsushi/server/plugins";
 import { readLayers, Unreadable } from "../../../plugins/utsushi/server/read";
 import { Unkept } from "../../../plugins/utsushi/server/work";
 import { newFolder } from "../folders";
+import { escaped } from "../patterns";
 import { openPlugin } from "./plugin";
 
 const FILE = "Landing page";
@@ -41,9 +42,6 @@ function capture(documents: Array<Record<string, unknown>>, modes = "", frames: 
     modes,
   };
 }
-
-// The text `text` as a regular expression matches it.
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // The path of read.json in a new folder of a read in the work folder of the project `project`, with
 // the system's separator.

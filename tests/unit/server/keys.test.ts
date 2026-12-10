@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { keysOf } from "../../../plugins/utsushi/server/keys";
 import { newFolder } from "../folders";
+import { escaped } from "../patterns";
 
 // The path of a keybindings file that holds `text`, or of none where it's undefined.
 function fileOf(text: string | undefined): string {
@@ -77,7 +78,7 @@ test("Given a keybindings file that isn't JSON, when the server reads the keys, 
   const path = fileOf("{");
 
   expect(keysOf(path)).toEqual({
-    unread: expect.stringMatching(new RegExp(`^${path} isn't JSON: `)),
+    unread: expect.stringMatching(new RegExp(`^${escaped(path)} isn't JSON: `)),
   });
 });
 
@@ -126,6 +127,6 @@ test("Given a keybindings file that is a folder, when the server reads the keys,
   mkdirSync(path);
 
   expect(keysOf(path)).toEqual({
-    unread: expect.stringMatching(new RegExp(`^${path} can't be read: `)),
+    unread: expect.stringMatching(new RegExp(`^${escaped(path)} can't be read: `)),
   });
 });

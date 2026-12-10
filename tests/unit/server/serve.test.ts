@@ -6,6 +6,7 @@ import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { PAGE, serve } from "../../../plugins/utsushi/server/serve";
 import { newFolder } from "../folders";
+import { escaped } from "../patterns";
 
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 const DRAFT = { text: "Hello", file: "Landing page", layers: [{ id: "1:23", name: "Hero" }] };
@@ -290,7 +291,7 @@ test("Given a keybindings file that isn't JSON, when the plugin UI connects, the
   const ready = (await read(reader, 1)).split("data: ")[1]!;
 
   expect(JSON.parse(ready).keys).toEqual({
-    unread: expect.stringMatching(new RegExp(`^${keybindings} isn't JSON: `)),
+    unread: expect.stringMatching(new RegExp(`^${escaped(keybindings)} isn't JSON: `)),
   });
 });
 

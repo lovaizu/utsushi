@@ -54,14 +54,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "011",
-      "task": "Mend the tests at tests/unit/server/keys.test.ts:80 and :129 and tests/unit/server/serve.test.ts:293 that put a file path into a regular expression unescaped, so that they pass on Windows, where the backslashes of the path become escapes.",
-      "kind": "code",
-      "next": "fixer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
