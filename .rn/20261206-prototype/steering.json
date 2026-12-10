@@ -7,7 +7,6 @@
         "solutions": [
           {
             "solution": "With docs/architecture.md read and decided first, the designer opens the Utsushi plugin in the Figma desktop app, types in it, and gets Claude Code's reply there; they select a layer, and Claude Code reads it and answers about it.",
-            "target": true,
             "assumptions": [
               "A development plugin imported from its manifest reaches the local server.",
               "The designer's account runs a mod's function hooks.",
@@ -25,7 +24,8 @@
             "assumptions": [
               "The refactoring works through the Plugin API on a file on the free plan.",
               "An image of each frame, exported from Figma before and after, shows that the look stayed the same."
-            ]
+            ],
+            "target": true
           }
         ]
       },
@@ -54,7 +54,23 @@
       }
     ]
   },
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "017",
+      "task": "Organize a file's variables with its look kept, end to end, as docs/architecture.md's S2 and P5 give it: the organizing tool that the mod gives Claude Code, the organizer in the server that refuses a step out of order and a change that alters a value the look rests on, the plugin main applying a step's changes as one step of Figma's undo, the look check comparing Figma's images of each touched frame before and after and undoing a step whose images differ, and the organizing guide in plugins/utsushi/skills/organize/ that the Refactor button has Claude Code follow; variables first, with styles and components marked TODO(rn@ccpm): in the organizer and the guide.",
+      "kind": "code"
+    },
+    {
+      "id": "018",
+      "task": "Fill the organizer, the plugin main, and the organizing guide with the styles step, text styles and effect styles as docs/architecture.md gives them, the plugin main refusing a step with nothing changed where a font it needs isn't in Figma, naming the font.",
+      "kind": "code"
+    },
+    {
+      "id": "019",
+      "task": "Fill the organizer, the plugin main, and the organizing guide with the components step, each component made once with every variant, as docs/architecture.md gives it.",
+      "kind": "code"
+    }
+  ],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
@@ -117,7 +133,9 @@
     "docs/architecture.md stays as it is: it gives purpose, intent, principles, and strategies, never a means such as a button, by its best practice, and the Implement button not yet checking what it builds is a gap that the later works of the mapping and the fidelity check close, not a fault of P2.",
     "The inspector's second findings of PR #3 are weighed: the description says that README.md, docs/guide.md, and docs/product-vision.md come in later work, that the mod shares the protocol too, and that scripts/setup.sh puts the plugin's files in a folder that the host shares; docs/architecture.md's Directory structure gains figma/build.ts with the module it builds Solid with, and tests/coverage/, which a maintainer looks for there; the system of the user's try isn't claimed, as no record shows it, and bunfig.toml's line break leaves no reader at a loss.",
     "The inspector's third findings of PR #3 are weighed: setup.sh's put writes into any folder inside a shared folder, overwriting a folder of the designer's own, against the architecture's promise, so put refuses a folder that exists and that the plugin setup didn't make; /utsushi:up's allowed-tools lets the skill run the plugin setup, so that the designer meets no permission prompt the skill doesn't name; the description names the conformance check; comments left unwrapped leave no reader at a loss.",
-    "The inspector's fourth findings of PR #3 are weighed: the server's refusal of a port that another program holds names 127.0.0.1 even inside sbx, where the server listens on every address and the plugin reaches it through the port published on the host, so it names the port alone; docs/architecture.md says that the second deployment figure shows the data folder inside the sandbox, which it doesn't, so the text and the figure agree; the description names the interim answer that a tool-less fork of the session gives before each reply, at the cost of the designer's usage, and the English check turned off for the bundled license texts. The fixer's own run showed that Claude Code fills in ${CLAUDE_PLUGIN_ROOT} in a skill's allowed-tools."
+    "The inspector's fourth findings of PR #3 are weighed: the server's refusal of a port that another program holds names 127.0.0.1 even inside sbx, where the server listens on every address and the plugin reaches it through the port published on the host, so it names the port alone; docs/architecture.md says that the second deployment figure shows the data folder inside the sandbox, which it doesn't, so the text and the figure agree; the description names the interim answer that a tool-less fork of the session gives before each reply, at the cost of the designer's usage, and the English check turned off for the bundled license texts. The fixer's own run showed that Claude Code fills in ${CLAUDE_PLUGIN_ROOT} in a skill's allowed-tools.",
+    "The user takes the prototype as one pass through the whole product, in this pull request: the file organized (S2), the design built in HTML and CSS (S3), and the designer's way to get the plugin into Figma (README.md and docs/guide.md); the order is the orchestrator's: S2 first, as it rests on the read and the plugin main that exist, then S3, then the documents, as Issue #2 gives them their content once the prototype runs. This replaces the decision that the organizer, the look check, the fidelity check, the targets, README.md, and docs/guide.md wait for later works.",
+    "Each part of the pass follows docs/architecture.md as the user approved it, with the checks that it rests on code, the least that runs through each step; the user checks each by running it in the Figma desktop app, with the Refactor and Implement buttons."
   ],
   "rn": "0.15.0"
 }
