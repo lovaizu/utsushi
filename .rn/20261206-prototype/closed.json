@@ -179,6 +179,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "022",
+      "task": "Keep the caret of the plugin UI's message field in view when a key that Claude Code inserts a newline with breaks the line, as the browser does for a line the designer types, such as after pasting words longer than the field shows; today the field scrolls only once another character is typed.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

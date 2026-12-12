@@ -31713,6 +31713,8 @@ function Exchange(props) {
 function breakLine(field) {
   field.setRangeText(`
 `, field.selectionStart, field.selectionEnd, "end");
+  field.blur();
+  field.focus();
   field.dispatchEvent(new InputEvent("input", {
     bubbles: true,
     inputType: "insertLineBreak"

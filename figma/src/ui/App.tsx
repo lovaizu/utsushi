@@ -48,9 +48,13 @@ function Exchange(props: { entry: Entry }) {
 }
 
 // Breaks the line where the caret is, as Enter does in a textarea, and tells the textarea's onInput
-// of it as of what the designer types.
+// of it as of what the designer types. The field leaves and takes the focus again, as Chromium
+// scrolls a textarea to its caret as it takes the focus but not as setRangeText() moves the caret,
+// so that the new line shows as one the designer types does.
 function breakLine(field: HTMLTextAreaElement): void {
   field.setRangeText("\n", field.selectionStart, field.selectionEnd, "end");
+  field.blur();
+  field.focus();
   field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }));
 }
 

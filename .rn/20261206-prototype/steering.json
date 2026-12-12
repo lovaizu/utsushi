@@ -55,7 +55,14 @@
       }
     ]
   },
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "023",
+      "task": "Send the words of the Refactor and Implement buttons in the language that the plugin UI is set to, English or Japanese, so that Claude Code's first words and its reply to a press come in the designer's language; and label the Refactor button 整理 in Japanese, in place of リファクタ.",
+      "kind": "code",
+      "next": "fixer"
+    }
+  ],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
@@ -127,7 +134,10 @@
     "Task 018 had its two evaluated Rounds; a fixer mends the text values a text style carries that the organizer and the plugin main leave out: list spacing, hanging punctuation, hanging list, and text wrap, such as a balanced heading, are copied into a style made from a text and compared like every other text value, as a designer's balanced heading or list would otherwise be taken back naming only its frame. A refusal that names a style's ref among a text style's variables waits, as Claude Code meets it only by a name that a style and a variable share.",
     "Round 1 of task 019 is made again on the evaluator's findings: tests fail where the plugin main's use of a component drops the layer's rotation, constraints, vertical sizing, or visibility, and where the organizer skips those fields on inner layers as well as the outermost; each refusal test and each test of a layer the plugin main makes checks the whole result; the doc comment of framesOf() points to the refusals instead of listing them again, and COMPONENT_ID is no longer exported where nothing else uses it.",
     "Task 019 had its two evaluated Rounds; a fixer mends a part inside another part, such as a button inside a card, so that it comes out defined once: the card's component holds the button as a use of the Button component and nothing hidden beside it, or the step is refused, naming the change, before Figma acts. Another fixer then mends the wrong components steps that the organizer lets through to Figma: a use naming a component that a later change makes, two uses in place of one layer, and a use in place of a layer inside another replaced layer, which leaves a wrong report and Figma's undo open.",
-    "The user decided that a components step adds the components it makes to a component set the file already holds, as a designer who draws a new state after a first organizing presses Refactor again; a refused step takes each added variant back as every other change does, by its own undo, last first."
+    "The user decided that a components step adds the components it makes to a component set the file already holds, as a designer who draws a new state after a first organizing presses Refactor again; a refused step takes each added variant back as every other change does, by its own undo, last first.",
+    "The user's try found that the message field doesn't scroll to the caret after a line break that the plugin inserts, as after pasting long words, until another character is typed; a fixer mends it, as it keeps the designer from seeing what they write.",
+    "The user decided that the words the Refactor and Implement buttons send follow the plugin UI's language, English or Japanese, as Claude Code answers in the language of the words it gets and the user saw its first words in English; a message the designer types keeps going as they wrote it.",
+    "The user named the Refactor button 整理 in Japanese, in place of リファクタ."
   ],
   "rn": "0.16.0"
 }

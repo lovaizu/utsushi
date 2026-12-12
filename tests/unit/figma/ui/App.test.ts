@@ -341,6 +341,17 @@ test("Given words in the field for a message, when the designer presses Shift+En
   expect(await (await server.tell("/messages")).json()).toEqual([]);
 });
 
+test("Given the focus in the field for a message, when the designer presses Shift+Enter, then the field keeps the focus", async () => {
+  const root = shown();
+  await connectedWith(KEY);
+  const field = typed(root, "Message to Claude Code", "ab");
+  field.focus();
+
+  press(field, "Enter", { shiftKey: true });
+
+  expect(document.activeElement).toBe(field);
+});
+
 test("Given words in the field for a message, when the designer presses Ctrl+J, then the line breaks", async () => {
   const root = shown();
   await connectedWith(KEY);
