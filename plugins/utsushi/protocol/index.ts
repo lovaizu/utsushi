@@ -271,11 +271,12 @@ export type Capture = {
   /**
    * Each layer captured, in the order asked, or of Figma's selection: its id, the id of the layer
    * at the top of its page that holds it, which is its own id for such a layer; for a text, its
-   * vertical trim, as Figma's leadingTrim gives it, MIXED where its characters hold more than one,
-   * since Figma's REST API holds no vertical trim; and what Figma's exportAsync() gives in the
-   * format JSON_REST_V1, the shape of Figma's REST API.
+   * vertical trim, hanging punctuation, hanging list, and text wrap, as Figma's leadingTrim,
+   * hangingPunctuation, hangingList, and textWrapStyle give them, the trim or the wrap MIXED where
+   * its characters hold more than one, since Figma's REST API holds none of them; and what Figma's
+   * exportAsync() gives in the format JSON_REST_V1, the shape of Figma's REST API.
    */
-  layers: Array<{ id: string; top: string; leadingTrim?: string; json: unknown }>;
+  layers: Array<{ id: string; top: string; json: unknown } & TextOfPluginApi>;
   /**
    * What exportAsync() gives in the format JSON_REST_V1 for each component that a layer uses, or
    * for its component set where it has one, which holds every variant.
@@ -289,6 +290,14 @@ export type Capture = {
   styles: CapturedStyle[];
   /** What the file keeps as its widths and themes, as Figma's getPluginData() gives it. */
   modes: string;
+};
+
+/** The text values of a text layer that a capture takes from Figma's Plugin API. */
+export type TextOfPluginApi = {
+  leadingTrim?: string;
+  hangingPunctuation?: boolean;
+  hangingList?: boolean;
+  textWrapStyle?: string;
 };
 
 /** A variable of the file, by the fields of Figma's Variable. */

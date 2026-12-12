@@ -170,6 +170,10 @@ async function makeTextStyle(
     style.textCase = text.textCase as TextCase;
     style.textDecoration = text.textDecoration as TextDecoration;
     style.leadingTrim = text.leadingTrim as LeadingTrim;
+    style.listSpacing = text.listSpacing as number;
+    style.hangingPunctuation = text.hangingPunctuation;
+    style.hangingList = text.hangingList;
+    style.textWrapStyle = text.textWrapStyle as TextWrapStyle;
     for (const [field, variable] of tied) {
       style.setBoundVariable(field as VariableBindableTextField, variable);
     }

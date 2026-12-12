@@ -35,7 +35,8 @@ const PAGE = {
 };
 
 // A capture of the frames `documents`, each at the top of its page, each text of no vertical trim,
-// with the variables `variables` in the collection Semantic.
+// no hanging punctuation or list, and Figma's default text wrap, with the variables `variables` in
+// the collection Semantic.
 function withVariables(variables: object[], ...documents: Array<Record<string, unknown>>) {
   return {
     capture: {
@@ -44,7 +45,12 @@ function withVariables(variables: object[], ...documents: Array<Record<string, u
       layers: documents.map((document) => ({
         id: document.id,
         top: document.id,
-        ...(document.type === "TEXT" && { leadingTrim: "NONE" }),
+        ...(document.type === "TEXT" && {
+          leadingTrim: "NONE",
+          hangingPunctuation: false,
+          hangingList: false,
+          textWrapStyle: "AUTO",
+        }),
         json: { document },
       })),
       components: [],

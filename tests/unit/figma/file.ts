@@ -5,9 +5,10 @@
 import type { Figma } from "../../../figma/src/main/asks";
 
 /**
- * A layer of a test's file: its id, name, and type; its layers; for a text, its vertical trim, as
- * Figma's leadingTrim gives it, figma.mixed being any symbol; for a use of a component, the id of
- * the component it uses; the SVG and the PNG that Figma draws of it, where the case names them; and what Figma
+ * A layer of a test's file: its id, name, and type; its layers; for a text, its vertical trim,
+ * hanging punctuation, hanging list, and text wrap, as Figma's leadingTrim, hangingPunctuation,
+ * hangingList, and textWrapStyle give them, figma.mixed being any symbol; for a use of a component,
+ * the id of the component it uses; the SVG and the PNG that Figma draws of it, where the case names them; and what Figma
  * says where it fails to export the layer, where the case has it fail. Its export in the format
  * JSON_REST_V1 holds its id, name, type, and the ids of its layers, as `document`.
  */
@@ -17,6 +18,9 @@ export type Shape = {
   type: string;
   children?: Shape[];
   leadingTrim?: string | symbol;
+  hangingPunctuation?: boolean;
+  hangingList?: boolean;
+  textWrapStyle?: string | symbol;
   main?: string;
   svg?: string;
   png?: Uint8Array;
@@ -68,7 +72,7 @@ const UNLOADED =
   "Cannot access children on a page that has not been explored. Call loadAsync() to access children of this page.";
 
 // The node as the Plugin API gives it: its layers, its parent, its export, but for the document's,
-// for a text, its vertical trim, the layers of a type in it, where it may hold layers, for a use of a component, the component,
+// for a text, its vertical trim, hanging punctuation, hanging list, and text wrap, the layers of a type in it, where it may hold layers, for a use of a component, the component,
 // and, for a page, its loading, before which its layers can't be read.
 function apiOf(node: Node, nodes: Map<string, Node>): object {
   const api: Record<string, unknown> = {
@@ -95,7 +99,10 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
       return format === "SVG_STRING" ? node.svg : { document: documentOf(node) };
     };
   }
-  if (node.type === "TEXT") api.leadingTrim = node.leadingTrim;
+  if (node.type === "TEXT") {
+    const { leadingTrim, hangingPunctuation, hangingList, textWrapStyle } = node;
+    Object.assign(api, { leadingTrim, hangingPunctuation, hangingList, textWrapStyle });
+  }
   if (node.type === "PAGE") {
     api.loadAsync = async () => {
       node.loaded = true;

@@ -19,18 +19,27 @@ const WHITE = { r: 1, g: 1, b: 1, a: 1 };
 const BLUE = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
 
 // A capture of the layers `layers`, each inside the frame 1:1 but the frame itself, each text of
-// the vertical trim that its `leadingTrim` names, or of none where it names none, with the file's
-// variable of the id VariableID:3:1, `white`, in a collection of the modes 3:0 and 3:9.
+// the vertical trim, hanging punctuation, hanging list, and text wrap that its `leadingTrim`,
+// `hangingPunctuation`, `hangingList`, and `textWrapStyle` name, or of Figma's default where it
+// names none, with the file's variable of the id VariableID:3:1, `white`, in a collection of the
+// modes 3:0 and 3:9.
 function captured(...layers: Array<Record<string, unknown>>): Captured {
   return {
     file: "Landing page",
     page: { id: "0:1", name: "Home", frames: [{ id: "1:1", name: "Hero" }] },
-    layers: layers.map(({ leadingTrim, ...document }) => ({
-      id: document.id as string,
-      top: "1:1",
-      ...(document.type === "TEXT" && { leadingTrim: (leadingTrim as string) ?? "NONE" }),
-      json: { document, components: {}, componentSets: {}, styles: {} },
-    })),
+    layers: layers.map(
+      ({ leadingTrim, hangingPunctuation, hangingList, textWrapStyle, ...document }) => ({
+        id: document.id as string,
+        top: "1:1",
+        ...(document.type === "TEXT" && {
+          leadingTrim: (leadingTrim as string) ?? "NONE",
+          hangingPunctuation: (hangingPunctuation as boolean) ?? false,
+          hangingList: (hangingList as boolean) ?? false,
+          textWrapStyle: (textWrapStyle as string) ?? "AUTO",
+        }),
+        json: { document, components: {}, componentSets: {}, styles: {} },
+      }),
+    ),
     components: [],
     variables: [
       {
@@ -399,7 +408,7 @@ const TITLE = {
 };
 
 // A text of Inter Regular at 16 pixels, of a line height of 150% and a letter spacing of -2%, with
-// each other text value given.
+// each other text value of Figma's export given.
 const BODY = {
   id: "1:3",
   name: "Body",
@@ -436,6 +445,10 @@ const BODY_STYLE = textStyle("S:body,5:3", {
   textCase: "UPPER",
   textDecoration: "UNDERLINE",
   leadingTrim: "NONE",
+  listSpacing: 0,
+  hangingPunctuation: false,
+  hangingList: false,
+  textWrapStyle: "AUTO",
 });
 
 // The text style of the file that gives the values of TITLE.
@@ -449,6 +462,10 @@ const TITLE_STYLE = textStyle("S:title,5:2", {
   textCase: "ORIGINAL",
   textDecoration: "NONE",
   leadingTrim: "NONE",
+  listSpacing: 0,
+  hangingPunctuation: false,
+  hangingList: false,
+  textWrapStyle: "AUTO",
 });
 
 // A drop shadow as Figma's export gives it, each value at its default left out.
@@ -605,19 +622,120 @@ test.each([
   (_, title) => {
     expect(() => framesOf([textStyleOf("1:2")], withStyles([title], []))).toThrow(
       new Altering(
-        "change 1 makes a text style of the layer 1:2, whose font, its size, its line height in pixels, or its vertical trim the capture doesn't give; take a text whose characters share their values",
+        "change 1 makes a text style of the layer 1:2, whose font, its size, its line height in pixels, its vertical trim, its hanging punctuation, its hanging list, or its text wrap the capture doesn't give; take a text whose characters share their values",
       ),
     );
   },
 );
 
-test("Given a text whose capture gives no vertical trim, when the organizer checks a text style made of it, then it refuses, naming what the capture lacks", () => {
-  const untrimmed = withStyles([TITLE], []);
-  delete untrimmed.layers[0]!.leadingTrim;
+test.each([
+  ["vertical trim", "leadingTrim"],
+  ["hanging punctuation", "hangingPunctuation"],
+  ["hanging list", "hangingList"],
+  ["text wrap", "textWrapStyle"],
+] as const)(
+  "Given a text whose capture gives no %s, when the organizer checks a text style made of it, then it refuses, naming what the capture lacks",
+  (_, field) => {
+    const lacking = withStyles([TITLE], []);
+    delete lacking.layers[0]![field];
 
-  expect(() => framesOf([textStyleOf("1:2")], untrimmed)).toThrow(
+    expect(() => framesOf([textStyleOf("1:2")], lacking)).toThrow(
+      new Altering(
+        "change 1 makes a text style of the layer 1:2, whose font, its size, its line height in pixels, its vertical trim, its hanging punctuation, its hanging list, or its text wrap the capture doesn't give; take a text whose characters share their values",
+      ),
+    );
+  },
+);
+
+test("Given a text whose characters hold more than one text wrap, when the organizer checks a text style made of it, then it refuses, naming the layer", () => {
+  const mixed = { ...TITLE, textWrapStyle: "MIXED" };
+
+  expect(() => framesOf([textStyleOf("1:2")], withStyles([mixed], []))).toThrow(
     new Altering(
-      "change 1 makes a text style of the layer 1:2, whose font, its size, its line height in pixels, or its vertical trim the capture doesn't give; take a text whose characters share their values",
+      "change 1 makes a text style of the layer 1:2, whose characters hold text values of their own; take a text whose characters share their values",
+    ),
+  );
+});
+
+test("Given a text whose characters from the first hold a list spacing of their own, when the organizer checks a text style made of it, then it refuses, naming the layer", () => {
+  const spaced = { ...TITLE, styleOverrideTable: { "1": { listSpacing: 12 } } };
+
+  expect(() => framesOf([textStyleOf("1:2")], withStyles([spaced], []))).toThrow(
+    new Altering(
+      "change 1 makes a text style of the layer 1:2, whose characters hold text values of their own; take a text whose characters share their values",
+    ),
+  );
+});
+
+// A title of a list spacing of 12 pixels, whose punctuation and list markers hang, and whose lines
+// Figma balances.
+const LISTED = {
+  ...TITLE,
+  style: { ...TITLE.style, listSpacing: 12 },
+  hangingPunctuation: true,
+  hangingList: true,
+  textWrapStyle: "BALANCE",
+};
+
+test("Given a text style of the file of a title's list spacing, hanging punctuation, hanging list, and text wrap, when the organizer checks it given to that title, then it lets it through", () => {
+  const listed = textStyle(TITLE_STYLE.id, {
+    ...TITLE_STYLE.values,
+    listSpacing: 12,
+    hangingPunctuation: true,
+    hangingList: true,
+    textWrapStyle: "BALANCE",
+  });
+
+  expect(framesOf([applied("1:2", listed.id)], withStyles([LISTED], [listed]))).toEqual(["1:1"]);
+});
+
+test("Given a text style made of a title of list spacing, hanging punctuation, hanging list, and text wrap of its own, when the organizer checks it given to another title of those values, then it lets it through", () => {
+  const changes = [textStyleOf("1:2"), applied("1:4", "heading")];
+  const subtitle = { ...LISTED, id: "1:4", name: "Subtitle" };
+
+  expect(framesOf(changes, withStyles([LISTED, subtitle], []))).toEqual(["1:1"]);
+});
+
+test("Given a title of a list spacing of 12, when the organizer checks a text style of the file of a list spacing of 0 given to it, then it refuses, naming the change and both list spacings", () => {
+  const spaced = { ...TITLE, style: { ...TITLE.style, listSpacing: 12 } };
+
+  expect(() =>
+    framesOf([applied("1:2", TITLE_STYLE.id)], withStyles([spaced], [TITLE_STYLE])),
+  ).toThrow(
+    new Altering(
+      'change 1 would change listSpacing of the text 1:2 from 12 to 0, as the text style "S:title,5:2" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a text style made of a title whose punctuation hangs, when the organizer checks it given to a title whose punctuation doesn't, then it refuses, naming the change and both values", () => {
+  const hanging = { ...TITLE, hangingPunctuation: true };
+  const changes = [textStyleOf("1:2"), applied("1:4", "heading")];
+
+  expect(() => framesOf(changes, withStyles([hanging, SUBTITLE], []))).toThrow(
+    new Altering(
+      'change 2 would change hangingPunctuation of the text 1:4 from false to true, as the text style "heading" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a title whose list markers don't hang, when the organizer checks a text style of the file whose list markers hang given to it, then it refuses, naming the change and both values", () => {
+  const hanging = textStyle(TITLE_STYLE.id, { ...TITLE_STYLE.values, hangingList: true });
+
+  expect(() => framesOf([applied("1:2", hanging.id)], withStyles([TITLE], [hanging]))).toThrow(
+    new Altering(
+      'change 1 would change hangingList of the text 1:2 from false to true, as the text style "S:title,5:2" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a text style made of a balanced title, when the organizer checks it given to a title that Figma wraps by default, then it refuses, naming the change and both text wraps", () => {
+  const balanced = { ...TITLE, textWrapStyle: "BALANCE" };
+  const changes = [textStyleOf("1:2"), applied("1:4", "heading")];
+
+  expect(() => framesOf(changes, withStyles([balanced, SUBTITLE], []))).toThrow(
+    new Altering(
+      'change 2 would change textWrapStyle of the text 1:4 from "AUTO" to "BALANCE", as the text style "heading" gives it; give a text style of the same values',
     ),
   );
 });

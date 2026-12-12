@@ -56,14 +56,6 @@
   },
   "tasks": [
     {
-      "id": "018",
-      "task": "Fill the organizer, the plugin main, and the organizing guide with the styles step, text styles and effect styles as docs/architecture.md gives them, the plugin main refusing a step with nothing changed where a font it needs isn't in Figma, naming the font.",
-      "kind": "code",
-      "evaluated": 2,
-      "next": "fixer",
-      "entry": "03-fix"
-    },
-    {
       "id": "019",
       "task": "Fill the organizer, the plugin main, and the organizing guide with the components step, each component made once with every variant, as docs/architecture.md gives it.",
       "kind": "code"

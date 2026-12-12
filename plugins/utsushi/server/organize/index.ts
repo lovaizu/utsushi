@@ -8,6 +8,7 @@ import {
   type Change,
   type Color,
   type Step,
+  type TextOfPluginApi,
 } from "../../protocol";
 import { isJson, type Captured, type Export, type Json } from "../design/capture";
 import { isSameLook, WrongImage } from "../look";
@@ -74,13 +75,14 @@ function textOf(value: Value): string {
 }
 
 // The layer of the id `id` that `captured` holds, as Figma's export gives it, with the styles that
-// the export names, and its vertical trim, where it's a text.
+// the export names, and the text values that the capture takes from Figma's Plugin API, where it's
+// a text.
 function layerIn(
   captured: Captured,
   id: string,
-): { top: string; document: Json; styles: Export["styles"]; leadingTrim?: string } {
-  const { top, json, leadingTrim } = captured.layers.find((layer) => layer.id === id)!;
-  return { top, document: json.document, styles: json.styles, leadingTrim };
+): { top: string; document: Json; styles: Export["styles"]; ofPluginApi: TextOfPluginApi } {
+  const { id: _, top, json, ...ofPluginApi } = captured.layers.find((layer) => layer.id === id)!;
+  return { top, document: json.document, styles: json.styles, ofPluginApi };
 }
 
 // The value that the variable `variable` gives, which the `at`th change of its step names; throws
@@ -132,8 +134,8 @@ function checkBind(
 // The text values that the text of the layer `layer` holds, which the `at`th change of its step
 // makes a text style of or gives one; throws Altering where it holds none to keep.
 function heldTextOf(layer: string, at: number, captured: Captured, what: string): TextHeld {
-  const { document, leadingTrim } = layerIn(captured, layer);
-  const held = heldTextIn(document, leadingTrim);
+  const { document, ofPluginApi } = layerIn(captured, layer);
+  const held = heldTextIn(document, ofPluginApi);
   if (typeof held !== "string") return held;
   throw new Altering(
     `change ${at} ${what} the layer ${layer}, ${held}; take a text whose characters share their values`,

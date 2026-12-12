@@ -4,7 +4,17 @@ import { expect, test } from "bun:test";
 import { captureOf } from "../../../../figma/src/main/capture";
 import { figmaOf, type Shape } from "../file";
 
-const TITLE = { id: "1:2", name: "Title", type: "TEXT", leadingTrim: "CAP_HEIGHT" };
+// A title trimmed to its cap height, whose punctuation hangs, whose list markers don't, and whose
+// lines Figma balances.
+const TITLE = {
+  id: "1:2",
+  name: "Title",
+  type: "TEXT",
+  leadingTrim: "CAP_HEIGHT",
+  hangingPunctuation: true,
+  hangingList: false,
+  textWrapStyle: "BALANCE",
+};
 const HERO: Shape = { id: "1:1", name: "Hero / Desktop", type: "FRAME", children: [TITLE] };
 const MOBILE: Shape = { id: "2:1", name: "Hero / Mobile", type: "FRAME" };
 const HOME = { id: "0:1", name: "Home", children: [HERO, MOBILE] };
@@ -56,7 +66,7 @@ test("Given a frame on the page shown, when the server asks a capture of it, the
   });
 });
 
-test("Given a text inside a frame, when the server asks a capture of it, then the plugin main names the frame as the layer at the top of the page that holds it, and captures the text's vertical trim", async () => {
+test("Given a text inside a frame, when the server asks a capture of it, then the plugin main names the frame as the layer at the top of the page that holds it, and captures the text's vertical trim, hanging punctuation, hanging list, and text wrap", async () => {
   const figma = figmaOf({ name: "Landing page", selection: [], pages: [HOME] });
 
   expect(await captureOf(figma, ["1:2"])).toEqual({
@@ -68,6 +78,9 @@ test("Given a text inside a frame, when the server asks a capture of it, then th
           id: "1:2",
           top: "1:1",
           leadingTrim: "CAP_HEIGHT",
+          hangingPunctuation: true,
+          hangingList: false,
+          textWrapStyle: "BALANCE",
           json: { document: { id: "1:2", name: "Title", type: "TEXT", children: undefined } },
         },
       ],
@@ -90,6 +103,34 @@ test("Given a text whose characters hold more than one vertical trim, when the s
           id: "1:2",
           top: "1:1",
           leadingTrim: "MIXED",
+          hangingPunctuation: true,
+          hangingList: false,
+          textWrapStyle: "BALANCE",
+          json: { document: { id: "1:2", name: "Title", type: "TEXT", children: undefined } },
+        },
+      ],
+      ...NONE,
+    },
+  });
+});
+
+test("Given a text whose characters hold more than one text wrap, when the server asks a capture of it, then the plugin main captures its wrap as MIXED", async () => {
+  const mixed = { ...TITLE, textWrapStyle: Symbol("mixed") };
+  const page = { ...HOME, children: [{ ...HERO, children: [mixed] }, MOBILE] };
+  const figma = figmaOf({ name: "Landing page", selection: [], pages: [page] });
+
+  expect(await captureOf(figma, ["1:2"])).toEqual({
+    capture: {
+      file: "Landing page",
+      page: HOME_PAGE,
+      layers: [
+        {
+          id: "1:2",
+          top: "1:1",
+          leadingTrim: "CAP_HEIGHT",
+          hangingPunctuation: true,
+          hangingList: false,
+          textWrapStyle: "MIXED",
           json: { document: { id: "1:2", name: "Title", type: "TEXT", children: undefined } },
         },
       ],
@@ -306,7 +347,10 @@ test("Given a file with a variable, its collection, a text style, an effect styl
         textCase: "ORIGINAL",
         textDecoration: "NONE",
         leadingTrim: "NONE",
-        listSpacing: 0,
+        listSpacing: 12,
+        hangingPunctuation: true,
+        hangingList: true,
+        textWrapStyle: "BALANCE",
         boundVariables: { fontSize: alias },
       },
     ],
@@ -332,6 +376,9 @@ test("Given a file with a variable, its collection, a text style, an effect styl
           id: "1:2",
           top: "1:1",
           leadingTrim: "CAP_HEIGHT",
+          hangingPunctuation: true,
+          hangingList: false,
+          textWrapStyle: "BALANCE",
           json: { document: { id: "1:2", name: "Title", type: "TEXT", children: undefined } },
         },
       ],
@@ -363,6 +410,10 @@ test("Given a file with a variable, its collection, a text style, an effect styl
             textCase: "ORIGINAL",
             textDecoration: "NONE",
             leadingTrim: "NONE",
+            listSpacing: 12,
+            hangingPunctuation: true,
+            hangingList: true,
+            textWrapStyle: "BALANCE",
           },
           boundVariables: { fontSize: alias },
         },

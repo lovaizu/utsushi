@@ -40,6 +40,7 @@
   function textStyleOf(style) {
     const { fontName, fontSize, lineHeight, letterSpacing, paragraphSpacing, paragraphIndent } = style;
     const { textCase, textDecoration, leadingTrim } = style;
+    const { listSpacing, hangingPunctuation, hangingList, textWrapStyle } = style;
     return {
       id: style.id,
       key: style.key,
@@ -54,7 +55,11 @@
         paragraphIndent,
         textCase,
         textDecoration,
-        leadingTrim
+        leadingTrim,
+        listSpacing,
+        hangingPunctuation,
+        hangingList,
+        textWrapStyle
       },
       boundVariables: { ...style.boundVariables }
     };
@@ -69,11 +74,17 @@
       boundVariables: { ...style.boundVariables }
     };
   }
-  function trimOf(node) {
+  function ofPluginApi(node) {
     if (node.type !== "TEXT")
       return {};
-    const trim = node.leadingTrim;
-    return { leadingTrim: typeof trim === "symbol" ? "MIXED" : trim };
+    const { leadingTrim, hangingPunctuation, hangingList, textWrapStyle } = node;
+    const unmixed = (value) => typeof value === "symbol" ? "MIXED" : value;
+    return {
+      leadingTrim: unmixed(leadingTrim),
+      hangingPunctuation,
+      hangingList,
+      textWrapStyle: unmixed(textWrapStyle)
+    };
   }
   function jsonOf(node) {
     return node.exportAsync({ format: "JSON_REST_V1" });
@@ -105,7 +116,7 @@
       layers: await Promise.all(nodes.map(async (node) => ({
         id: node.id,
         top: placeOf(node).top.id,
-        ...trimOf(node),
+        ...ofPluginApi(node),
         json: await jsonOf(node)
       }))),
       components: await Promise.all((await componentsOf(nodes)).map(jsonOf)),
@@ -223,6 +234,10 @@
       style.textCase = text.textCase;
       style.textDecoration = text.textDecoration;
       style.leadingTrim = text.leadingTrim;
+      style.listSpacing = text.listSpacing;
+      style.hangingPunctuation = text.hangingPunctuation;
+      style.hangingList = text.hangingList;
+      style.textWrapStyle = text.textWrapStyle;
       for (const [field, variable] of tied) {
         style.setBoundVariable(field, variable);
       }

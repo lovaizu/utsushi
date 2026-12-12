@@ -1,6 +1,6 @@
 // The values that a text style or an effect style gives a layer, and those that a layer holds, in
 // one form, so that the organizer tells whether giving a layer a style keeps its look.
-import type { CapturedStyle } from "../../protocol";
+import type { CapturedStyle, TextOfPluginApi } from "../../protocol";
 import { isJson, type Json } from "../design/capture";
 
 /**
@@ -18,6 +18,10 @@ export type TextGiven = {
   textCase: string;
   textDecoration: string;
   leadingTrim: string;
+  listSpacing: number;
+  hangingPunctuation: boolean;
+  hangingList: boolean;
+  textWrapStyle: string;
 };
 
 /**
@@ -41,6 +45,7 @@ const STYLED_FIELDS = [
   "letterSpacing",
   "paragraphSpacing",
   "paragraphIndent",
+  "listSpacing",
   "textCase",
   "textDecoration",
 ];
@@ -55,13 +60,14 @@ function isMixed(document: Json): boolean {
 }
 
 /**
- * Gives the text values that the layer `document`, as Figma's export holds it, of the vertical trim
- * `leadingTrim`, as the capture gives it, holds; or why it holds none to keep. Figma's export
+ * Gives the text values that the layer `document`, as Figma's export holds it, of the values
+ * `ofPluginApi`, as the capture gives them, holds; or why it holds none to keep. Figma's export
  * leaves out a value where it holds its default.
  */
-export function heldTextIn(document: Json, leadingTrim: string | undefined): TextHeld | string {
+export function heldTextIn(document: Json, ofPluginApi: TextOfPluginApi): TextHeld | string {
+  const { leadingTrim, hangingPunctuation, hangingList, textWrapStyle } = ofPluginApi;
   if (document.type !== "TEXT") return "which isn't a text";
-  if (isMixed(document) || leadingTrim === "MIXED") {
+  if (isMixed(document) || leadingTrim === "MIXED" || textWrapStyle === "MIXED") {
     return "whose characters hold text values of their own";
   }
   const style = isJson(document.style) ? document.style : {};
@@ -72,9 +78,12 @@ export function heldTextIn(document: Json, leadingTrim: string | undefined): Tex
     typeof fontWeight !== "number" ||
     typeof fontSize !== "number" ||
     typeof lineHeightPx !== "number" ||
-    leadingTrim === undefined
+    leadingTrim === undefined ||
+    hangingPunctuation === undefined ||
+    hangingList === undefined ||
+    textWrapStyle === undefined
   ) {
-    return "whose font, its size, its line height in pixels, or its vertical trim the capture doesn't give";
+    return "whose font, its size, its line height in pixels, its vertical trim, its hanging punctuation, its hanging list, or its text wrap the capture doesn't give";
   }
   return {
     fontFamily,
@@ -87,6 +96,10 @@ export function heldTextIn(document: Json, leadingTrim: string | undefined): Tex
     textCase: (style.textCase as string | undefined) ?? "ORIGINAL",
     textDecoration: (style.textDecoration as string | undefined) ?? "NONE",
     leadingTrim,
+    listSpacing: (style.listSpacing as number | undefined) ?? 0,
+    hangingPunctuation,
+    hangingList,
+    textWrapStyle,
     fontWeight,
   };
 }
@@ -127,6 +140,10 @@ export function givenByStyle(style: CapturedStyle): TextGiven {
     textCase: rest.textCase,
     textDecoration: rest.textDecoration,
     leadingTrim: rest.leadingTrim,
+    listSpacing: rest.listSpacing,
+    hangingPunctuation: rest.hangingPunctuation,
+    hangingList: rest.hangingList,
+    textWrapStyle: rest.textWrapStyle,
   };
 }
 

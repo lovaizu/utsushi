@@ -6,6 +6,7 @@ import type {
   Capture,
   CapturedStyle,
   CapturedVariable,
+  TextOfPluginApi,
 } from "../../../plugins/utsushi/protocol";
 
 /** The key of the plugin data in which the file keeps its widths and themes. */
@@ -65,6 +66,7 @@ function textStyleOf(style: TextStyle): CapturedStyle {
   const { fontName, fontSize, lineHeight, letterSpacing, paragraphSpacing, paragraphIndent } =
     style;
   const { textCase, textDecoration, leadingTrim } = style;
+  const { listSpacing, hangingPunctuation, hangingList, textWrapStyle } = style;
   return {
     id: style.id,
     key: style.key,
@@ -80,6 +82,10 @@ function textStyleOf(style: TextStyle): CapturedStyle {
       textCase,
       textDecoration,
       leadingTrim,
+      listSpacing,
+      hangingPunctuation,
+      hangingList,
+      textWrapStyle,
     },
     boundVariables: { ...style.boundVariables },
   };
@@ -96,12 +102,18 @@ function effectStyleOf(style: EffectStyle): CapturedStyle {
   };
 }
 
-// The vertical trim of `node`, where it's a text, as Figma's REST API, whose shape its export takes,
-// holds none.
-function trimOf(node: SceneNode): { leadingTrim?: string } {
+// The text values of `node` that Figma's REST API, whose shape its export takes, holds none of,
+// where it's a text.
+function ofPluginApi(node: SceneNode): TextOfPluginApi {
   if (node.type !== "TEXT") return {};
-  const trim = node.leadingTrim;
-  return { leadingTrim: typeof trim === "symbol" ? "MIXED" : trim };
+  const { leadingTrim, hangingPunctuation, hangingList, textWrapStyle } = node;
+  const unmixed = (value: string | symbol) => (typeof value === "symbol" ? "MIXED" : value);
+  return {
+    leadingTrim: unmixed(leadingTrim),
+    hangingPunctuation,
+    hangingList,
+    textWrapStyle: unmixed(textWrapStyle),
+  };
 }
 
 // What exportAsync() gives in the shape of Figma's REST API.
@@ -143,7 +155,7 @@ export async function captureOf(figma: CaptureFigma, ids: string[]): Promise<Ans
       nodes.map(async (node) => ({
         id: node.id,
         top: placeOf(node).top.id,
-        ...trimOf(node),
+        ...ofPluginApi(node),
         json: await jsonOf(node),
       })),
     ),

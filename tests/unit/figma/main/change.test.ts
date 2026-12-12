@@ -263,7 +263,8 @@ const REGULAR = { family: "Inter", style: "Regular" };
 const LINE = { unit: "AUTO" };
 const SPACING = { unit: "PERCENT", value: 0 };
 
-// A text of Inter Bold at 48 pixels, as the Plugin API gives it.
+// A text of Inter Bold at 48 pixels, of a list spacing of 12, whose punctuation and list markers
+// hang, and whose lines Figma balances, as the Plugin API gives it.
 const TITLE: Layer = {
   id: "1:2",
   type: "TEXT",
@@ -277,6 +278,10 @@ const TITLE: Layer = {
   textCase: "ORIGINAL",
   textDecoration: "NONE",
   leadingTrim: "NONE",
+  listSpacing: 12,
+  hangingPunctuation: true,
+  hangingList: true,
+  textWrapStyle: "BALANCE",
   textStyleId: "",
 };
 const SHADOW = { type: "DROP_SHADOW", radius: 4, visible: true };
@@ -350,6 +355,10 @@ test("Given a title, a card of a shadow, and a text style and an effect style of
       textCase: "ORIGINAL",
       textDecoration: "NONE",
       leadingTrim: "NONE",
+      listSpacing: 12,
+      hangingPunctuation: true,
+      hangingList: true,
+      textWrapStyle: "BALANCE",
     },
     boundVariables: { fontSize: { type: "VARIABLE_ALIAS", id: "VariableID:6:1" } },
   });
