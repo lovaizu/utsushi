@@ -21099,6 +21099,10 @@ var en = {
     label: "Ask Claude Code",
     refactor: "Refactor",
     implement: "Implement",
+    sends: {
+      refactor: "Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads.",
+      implement: "Write the selected layers as HTML and CSS."
+    },
     which: (action) => `Which layers to ${action.toLowerCase()}? Pick one, or select them in Figma.`,
     cancel: "Cancel"
   },
@@ -21155,8 +21159,12 @@ var ja = {
   },
   actions: {
     label: "Claude Code に頼む",
-    refactor: "リファクタ",
+    refactor: "整理",
     implement: "実装",
+    sends: {
+      refactor: "選択したフレームを見た目を保ったままこのファイルの変数・スタイル・コンポーネントに整理してください。スキル utsushi:organize に沿って進めてください。",
+      implement: "選択したレイヤーを HTML と CSS で書いてください。"
+    },
     which: (action) => `どのレイヤーを${action}しますか？ 1つ選ぶか Figma で選択してください。`,
     cancel: "キャンセル"
   },
@@ -31870,13 +31878,7 @@ function Form(props) {
   });
   return _el$10;
 }
-var ACTIONS = [{
-  label: "refactor",
-  words: "Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads."
-}, {
-  label: "implement",
-  words: "Write the selected layers as HTML and CSS."
-}];
+var ACTIONS = [{ label: "refactor" }, { label: "implement" }];
 var [asking, setAsking] = createSignal2();
 async function act(action) {
   const { layers, frames } = await ask("selection", {});
@@ -31888,7 +31890,7 @@ async function act(action) {
     return;
   }
   setAsking(undefined);
-  await send(action.words);
+  await send(t(`actions.sends.${action.label}`));
 }
 async function pick2(action, frame) {
   await ask("select", { layers: [frame.id] });

@@ -162,15 +162,9 @@ function Form(props: {
 }
 
 // What the designer can ask of Claude Code at a press, each as the words that the press sends with
-// the layers selected, so that what the plugin does shows without the designer having to ask.
-const ACTIONS = [
-  {
-    label: "refactor",
-    words:
-      "Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads.",
-  },
-  { label: "implement", words: "Write the selected layers as HTML and CSS." },
-] as const;
+// the layers selected, in the plugin UI's language, so that what the plugin does shows without the
+// designer having to ask, and Claude Code answers in the designer's language.
+const ACTIONS = [{ label: "refactor" }, { label: "implement" }] as const;
 type Action = (typeof ACTIONS)[number];
 
 // The action that a button pressed with no layer selected asks layers for, with the layers at the
@@ -185,7 +179,7 @@ async function act(action: Action): Promise<void> {
     return;
   }
   setAsking(undefined);
-  await send(action.words);
+  await send(t(`actions.sends.${action.label}`));
 }
 
 // Selects the frame in Figma, and sends the action's words with it.

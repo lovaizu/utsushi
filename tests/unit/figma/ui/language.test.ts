@@ -51,7 +51,7 @@ test("Given the plugin UI in Japanese, when it tells where it stands and asks wh
         t("status.wrongVersion", "utsushi: version 1"),
         t("status.lost", "Failed to fetch"),
         t("message.unread", "no keybindings.json"),
-        t("actions.which", "リファクタ"),
+        t("actions.which", t("actions.refactor")),
       ].join("\n"),
     ),
   ).toBe(
@@ -59,7 +59,7 @@ test("Given the plugin UI in Japanese, when it tells where it stands and asks wh
       "utsushi: version 1。Figma デスクトップアプリで /utsushi:up が示したマニフェストからプラグインを取り込み直し 開き直してください。",
       "Utsushi のサーバーが応答しなくなりました: Failed to fetch。プロジェクトの Claude Code で /utsushi:up を実行し このプラグインを開き直してください。",
       "Claude Code のキーを読めないため ボタンで送信します: no keybindings.json",
-      "どのレイヤーをリファクタしますか？ 1つ選ぶか Figma で選択してください。",
+      "どのレイヤーを整理しますか？ 1つ選ぶか Figma で選択してください。",
     ].join("\n"),
   );
 });

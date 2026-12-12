@@ -1,6 +1,7 @@
 // The words that the plugin UI shows in English, each under the part of the window that shows it,
-// and the form that the words of every other language take. The words that the plugin sends to
-// Claude Code, and those that the server or Claude Code say, stay as they are.
+// and the form that the words of every other language take. The words that a button sends to Claude
+// Code are here too, as Claude Code answers in the language of the words it gets; those that the
+// designer types, the server, or Claude Code say stay as they are.
 
 /**
  * The words of the plugin UI in English. A word that names something, such as a count or a key, is
@@ -59,6 +60,13 @@ const en = {
     label: "Ask Claude Code",
     refactor: "Refactor",
     implement: "Implement",
+    // Refactor's words name the skill that leads it in every language, as Claude Code finds a skill
+    // by its name.
+    sends: {
+      refactor:
+        "Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads.",
+      implement: "Write the selected layers as HTML and CSS.",
+    },
     which: (action: string) =>
       `Which layers to ${action.toLowerCase()}? Pick one, or select them in Figma.`,
     cancel: "Cancel",

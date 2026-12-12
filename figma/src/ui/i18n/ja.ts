@@ -54,8 +54,13 @@ const ja: Messages = {
   },
   actions: {
     label: "Claude Code に頼む",
-    refactor: "リファクタ",
+    refactor: "整理",
     implement: "実装",
+    sends: {
+      refactor:
+        "選択したフレームを見た目を保ったままこのファイルの変数・スタイル・コンポーネントに整理してください。スキル utsushi:organize に沿って進めてください。",
+      implement: "選択したレイヤーを HTML と CSS で書いてください。",
+    },
     which: (action) => `どのレイヤーを${action}しますか？ 1つ選ぶか Figma で選択してください。`,
     cancel: "キャンセル",
   },

@@ -216,6 +216,27 @@ test("Given the plugin UI connected, when the designer presses Refactor above th
   expect(await layersSent(server)).toEqual([["Hero"]]);
 });
 
+test("Given the plugin UI in Japanese, when the designer presses 整理, then its words go to Claude Code in Japanese, naming the skill utsushi:organize", async () => {
+  const root = shown();
+  const server = startServer();
+  const figma = openIn({ ...FILE, key: KEY });
+  figma.storage.set("preferences", { language: "ja" });
+  void connect();
+  await settled();
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("nav > button")];
+
+  buttons[0]!.click();
+  await settled();
+
+  expect(buttons.map((button) => button.textContent)).toEqual(["整理", "実装"]);
+  expect(seen(root)).toEqual([
+    "message: 選択したフレームを見た目を保ったままこのファイルの変数・スタイル・コンポーネントに整理してください。スキル utsushi:organize に沿って進めてください。",
+    "field Claude Code へのメッセージ: ",
+  ]);
+  expect(await layersSent(server)).toEqual([["Hero"]]);
+  forgetLooks();
+});
+
 // The file FILE with no layer selected, whose page holds the frames Hero and Footer.
 const UNSELECTED = {
   name: "Landing page",

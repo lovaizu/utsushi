@@ -55,14 +55,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "023",
-      "task": "Send the words of the Refactor and Implement buttons in the language that the plugin UI is set to, English or Japanese, so that Claude Code's first words and its reply to a press come in the designer's language; and label the Refactor button 整理 in Japanese, in place of リファクタ.",
-      "kind": "code",
-      "next": "fixer"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",

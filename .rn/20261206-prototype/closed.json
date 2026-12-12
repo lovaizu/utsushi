@@ -187,6 +187,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "023",
+      "task": "Send the words of the Refactor and Implement buttons in the language that the plugin UI is set to, English or Japanese, so that Claude Code's first words and its reply to a press come in the designer's language; and label the Refactor button 整理 in Japanese, in place of リファクタ.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }
