@@ -270,10 +270,12 @@ export type Capture = {
   page: { id: string; name: string; frames: Layer[] };
   /**
    * Each layer captured, in the order asked, or of Figma's selection: its id, the id of the layer
-   * at the top of its page that holds it, which is its own id for such a layer, and what Figma's
-   * exportAsync() gives in the format JSON_REST_V1, the shape of Figma's REST API.
+   * at the top of its page that holds it, which is its own id for such a layer; for a text, its
+   * vertical trim, as Figma's leadingTrim gives it, MIXED where its characters hold more than one,
+   * since Figma's REST API holds no vertical trim; and what Figma's exportAsync() gives in the
+   * format JSON_REST_V1, the shape of Figma's REST API.
    */
-  layers: Array<{ id: string; top: string; json: unknown }>;
+  layers: Array<{ id: string; top: string; leadingTrim?: string; json: unknown }>;
   /**
    * What exportAsync() gives in the format JSON_REST_V1 for each component that a layer uses, or
    * for its component set where it has one, which holds every variant.

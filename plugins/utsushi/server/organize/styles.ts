@@ -17,6 +17,7 @@ export type TextGiven = {
   paragraphIndent: number;
   textCase: string;
   textDecoration: string;
+  leadingTrim: string;
 };
 
 /**
@@ -54,14 +55,15 @@ function isMixed(document: Json): boolean {
 }
 
 /**
- * Gives the text values that the layer `document`, as Figma's export holds it, holds; or why it
- * holds none to keep: it isn't a text, a range of its characters holds values of its own, or the
- * export lacks its font or its line height in pixels. Figma's export leaves out a value where it
- * holds its default.
+ * Gives the text values that the layer `document`, as Figma's export holds it, of the vertical trim
+ * `leadingTrim`, as the capture gives it, holds; or why it holds none to keep. Figma's export
+ * leaves out a value where it holds its default.
  */
-export function heldTextIn(document: Json): TextHeld | string {
+export function heldTextIn(document: Json, leadingTrim: string | undefined): TextHeld | string {
   if (document.type !== "TEXT") return "which isn't a text";
-  if (isMixed(document)) return "whose characters hold text values of their own";
+  if (isMixed(document) || leadingTrim === "MIXED") {
+    return "whose characters hold text values of their own";
+  }
   const style = isJson(document.style) ? document.style : {};
   const { fontFamily, fontStyle, fontWeight, fontSize, lineHeightPx } = style;
   if (
@@ -69,9 +71,10 @@ export function heldTextIn(document: Json): TextHeld | string {
     typeof fontStyle !== "string" ||
     typeof fontWeight !== "number" ||
     typeof fontSize !== "number" ||
-    typeof lineHeightPx !== "number"
+    typeof lineHeightPx !== "number" ||
+    leadingTrim === undefined
   ) {
-    return "whose font, its size, or its line height in pixels Figma's export doesn't give";
+    return "whose font, its size, its line height in pixels, or its vertical trim the capture doesn't give";
   }
   return {
     fontFamily,
@@ -83,6 +86,7 @@ export function heldTextIn(document: Json): TextHeld | string {
     paragraphIndent: (style.paragraphIndent as number | undefined) ?? 0,
     textCase: (style.textCase as string | undefined) ?? "ORIGINAL",
     textDecoration: (style.textDecoration as string | undefined) ?? "NONE",
+    leadingTrim,
     fontWeight,
   };
 }
@@ -122,6 +126,7 @@ export function givenByStyle(style: CapturedStyle): TextGiven {
     paragraphIndent: rest.paragraphIndent,
     textCase: rest.textCase,
     textDecoration: rest.textDecoration,
+    leadingTrim: rest.leadingTrim,
   };
 }
 

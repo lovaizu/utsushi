@@ -118,6 +118,11 @@ export function changedFileOf(file: ChangedFile): Changed {
   };
   const fontsIn = (values: Record<string, unknown>) =>
     values.fontName === undefined ? [] : [values.fontName as FontName];
+  // As in Figma, an empty range of a text holds no font to give, and Figma throws for it.
+  const fontsOfRange = (text: Layer) => (start: number, end: number) => {
+    if (start === end) throw new Error("in getRangeAllFontNames: Expected end to be > start");
+    return fontsIn(text);
+  };
   const available = () =>
     file.fonts ??
     [...file.layers, ...(file.styles ?? []).map((style) => style.values)].flatMap(fontsIn);
@@ -149,7 +154,7 @@ export function changedFileOf(file: ChangedFile): Changed {
           const field = key === "setTextStyleIdAsync" ? "textStyleId" : "effectStyleId";
           return async (id: string) => void (target[field] = id);
         }
-        if (key === "getRangeAllFontNames") return () => fontsIn(target);
+        if (key === "getRangeAllFontNames") return fontsOfRange(target);
         if (key !== "setBoundVariable") return target[key as string];
         return (field: string, variable: { id: string } | null) => {
           if (field === file.refuses) throw new Error(`in setBoundVariable: can't tie ${field}`);

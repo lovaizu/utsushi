@@ -69,6 +69,12 @@
       boundVariables: { ...style.boundVariables }
     };
   }
+  function trimOf(node) {
+    if (node.type !== "TEXT")
+      return {};
+    const trim = node.leadingTrim;
+    return { leadingTrim: typeof trim === "symbol" ? "MIXED" : trim };
+  }
   function jsonOf(node) {
     return node.exportAsync({ format: "JSON_REST_V1" });
   }
@@ -99,6 +105,7 @@
       layers: await Promise.all(nodes.map(async (node) => ({
         id: node.id,
         top: placeOf(node).top.id,
+        ...trimOf(node),
         json: await jsonOf(node)
       }))),
       components: await Promise.all((await componentsOf(nodes)).map(jsonOf)),
@@ -303,6 +310,11 @@
       return {};
     return { text: change.layer, font: style.fontName };
   }
+  function fontsIn(text) {
+    if (text.characters.length === 0)
+      return [text.fontName];
+    return text.getRangeAllFontNames(0, text.characters.length);
+  }
   async function fontsOf(figma2, changes) {
     const fonts = [];
     const madeText = new Map;
@@ -315,7 +327,7 @@
         fonts.push(font);
       const node = text === undefined ? undefined : await textOf(figma2, text);
       if (node !== undefined)
-        fonts.push(...node.getRangeAllFontNames(0, node.characters.length));
+        fonts.push(...fontsIn(node));
     }
     return fonts;
   }

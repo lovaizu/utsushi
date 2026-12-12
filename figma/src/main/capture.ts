@@ -96,6 +96,14 @@ function effectStyleOf(style: EffectStyle): CapturedStyle {
   };
 }
 
+// The vertical trim of `node`, where it's a text, as Figma's REST API, whose shape its export takes,
+// holds none.
+function trimOf(node: SceneNode): { leadingTrim?: string } {
+  if (node.type !== "TEXT") return {};
+  const trim = node.leadingTrim;
+  return { leadingTrim: typeof trim === "symbol" ? "MIXED" : trim };
+}
+
 // What exportAsync() gives in the shape of Figma's REST API.
 function jsonOf(node: SceneNode): Promise<unknown> {
   return node.exportAsync({ format: "JSON_REST_V1" });
@@ -135,6 +143,7 @@ export async function captureOf(figma: CaptureFigma, ids: string[]): Promise<Ans
       nodes.map(async (node) => ({
         id: node.id,
         top: placeOf(node).top.id,
+        ...trimOf(node),
         json: await jsonOf(node),
       })),
     ),

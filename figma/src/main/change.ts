@@ -270,6 +270,13 @@ async function needsOf(
   return { text: change.layer, font: (style as TextStyle).fontName };
 }
 
+// The fonts of the text `text`: an empty text holds the one font that it gives each character typed
+// in it, as Figma throws for an empty range.
+function fontsIn(text: TextNode): FontName[] {
+  if (text.characters.length === 0) return [text.fontName as FontName];
+  return text.getRangeAllFontNames(0, text.characters.length);
+}
+
 // The fonts that `changes` need loaded, as Figma changes a text only with each of its fonts loaded:
 // those of each text that a text style is made of, given, or taken from, and of each text style of
 // the file that a text is given.
@@ -283,7 +290,7 @@ async function fontsOf(figma: ChangeFigma, changes: Change[]): Promise<FontName[
     const { text, font } = await needsOf(figma, change, madeText);
     if (font !== undefined) fonts.push(font);
     const node = text === undefined ? undefined : await textOf(figma, text);
-    if (node !== undefined) fonts.push(...node.getRangeAllFontNames(0, node.characters.length));
+    if (node !== undefined) fonts.push(...fontsIn(node));
   }
   return fonts;
 }

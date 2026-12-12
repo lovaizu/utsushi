@@ -372,6 +372,18 @@ test("Given a title, a card of a shadow, and a text style and an effect style of
   expect(file.commits()).toBe(2);
 });
 
+test("Given an empty title and an empty text, when the server asks a step that makes a text style of the title and gives it to the text, then the plugin main loads the font of each and makes the step", async () => {
+  const empty: Layer = { ...TITLE, characters: "" };
+  const other: Layer = { ...TITLE, id: "1:4", characters: "", fontName: REGULAR };
+  const file = changedFileOf({ layers: [empty, other], variables: [SIZE] });
+
+  const made = await changedOf(file.figma, [HEADING, applied("1:4", "heading")]);
+
+  expect(made).toEqual({ made: { heading: "S:1," } });
+  expect(file.layers.get("1:4")?.textStyleId).toBe("S:1,");
+  expect(file.loaded).toEqual([BOLD, REGULAR]);
+});
+
 test("Given a title of a font that Figma lacks, when the server asks a step that makes a text style of it, then the plugin main answers the font, with nothing made and Figma's undo untouched", async () => {
   const file = changedFileOf({ layers: [TITLE], variables: [SIZE], fonts: [REGULAR] });
 

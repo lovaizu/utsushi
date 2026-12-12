@@ -34,8 +34,8 @@ const PAGE = {
   valuesByMode: { "3:0": WHITE },
 };
 
-// A capture of the frames `documents`, each at the top of its page, with the variables `variables`
-// in the collection Semantic.
+// A capture of the frames `documents`, each at the top of its page, each text of no vertical trim,
+// with the variables `variables` in the collection Semantic.
 function withVariables(variables: object[], ...documents: Array<Record<string, unknown>>) {
   return {
     capture: {
@@ -44,6 +44,7 @@ function withVariables(variables: object[], ...documents: Array<Record<string, u
       layers: documents.map((document) => ({
         id: document.id,
         top: document.id,
+        ...(document.type === "TEXT" && { leadingTrim: "NONE" }),
         json: { document },
       })),
       components: [],

@@ -18,15 +18,17 @@ import { base64Of } from "../look/png";
 const WHITE = { r: 1, g: 1, b: 1, a: 1 };
 const BLUE = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
 
-// A capture of the layers `layers`, each inside the frame 1:1 but the frame itself, with the file's
+// A capture of the layers `layers`, each inside the frame 1:1 but the frame itself, each text of
+// the vertical trim that its `leadingTrim` names, or of none where it names none, with the file's
 // variable of the id VariableID:3:1, `white`, in a collection of the modes 3:0 and 3:9.
 function captured(...layers: Array<Record<string, unknown>>): Captured {
   return {
     file: "Landing page",
     page: { id: "0:1", name: "Home", frames: [{ id: "1:1", name: "Hero" }] },
-    layers: layers.map((document) => ({
+    layers: layers.map(({ leadingTrim, ...document }) => ({
       id: document.id as string,
       top: "1:1",
+      ...(document.type === "TEXT" && { leadingTrim: (leadingTrim as string) ?? "NONE" }),
       json: { document, components: {}, componentSets: {}, styles: {} },
     })),
     components: [],
@@ -433,6 +435,7 @@ const BODY_STYLE = textStyle("S:body,5:3", {
   paragraphIndent: 4,
   textCase: "UPPER",
   textDecoration: "UNDERLINE",
+  leadingTrim: "NONE",
 });
 
 // The text style of the file that gives the values of TITLE.
@@ -445,6 +448,7 @@ const TITLE_STYLE = textStyle("S:title,5:2", {
   paragraphIndent: 0,
   textCase: "ORIGINAL",
   textDecoration: "NONE",
+  leadingTrim: "NONE",
 });
 
 // A drop shadow as Figma's export gives it, each value at its default left out.
@@ -581,21 +585,42 @@ test("Given a text whose characters from the first hold another fill alone, when
   expect(framesOf([textStyleOf("1:2")], withStyles([filled], []))).toEqual(["1:1"]);
 });
 
+test("Given a text whose characters hold more than one vertical trim, when the organizer checks a text style made of it, then it refuses, naming the layer", () => {
+  const mixed = { ...TITLE, leadingTrim: "MIXED" };
+
+  expect(() => framesOf([textStyleOf("1:2")], withStyles([mixed], []))).toThrow(
+    new Altering(
+      "change 1 makes a text style of the layer 1:2, whose characters hold text values of their own; take a text whose characters share their values",
+    ),
+  );
+});
+
 const { fontStyle: _, ...NO_FONT_STYLE } = TITLE.style;
 
 test.each([
-  ["no font style", NO_FONT_STYLE],
-  ["no text values", undefined],
+  ["no font style", { ...TITLE, style: NO_FONT_STYLE }],
+  ["no text values", { ...TITLE, style: undefined }],
 ])(
-  "Given a text whose export gives %s, when the organizer checks a text style made of it, then it refuses, naming what the export lacks",
-  (_, style) => {
-    expect(() => framesOf([textStyleOf("1:2")], withStyles([{ ...TITLE, style }], []))).toThrow(
+  "Given a text whose export gives %s, when the organizer checks a text style made of it, then it refuses, naming what the capture lacks",
+  (_, title) => {
+    expect(() => framesOf([textStyleOf("1:2")], withStyles([title], []))).toThrow(
       new Altering(
-        "change 1 makes a text style of the layer 1:2, whose font, its size, or its line height in pixels Figma's export doesn't give; take a text whose characters share their values",
+        "change 1 makes a text style of the layer 1:2, whose font, its size, its line height in pixels, or its vertical trim the capture doesn't give; take a text whose characters share their values",
       ),
     );
   },
 );
+
+test("Given a text whose capture gives no vertical trim, when the organizer checks a text style made of it, then it refuses, naming what the capture lacks", () => {
+  const untrimmed = withStyles([TITLE], []);
+  delete untrimmed.layers[0]!.leadingTrim;
+
+  expect(() => framesOf([textStyleOf("1:2")], untrimmed)).toThrow(
+    new Altering(
+      "change 1 makes a text style of the layer 1:2, whose font, its size, its line height in pixels, or its vertical trim the capture doesn't give; take a text whose characters share their values",
+    ),
+  );
+});
 
 test("Given a text style made of a bold title, when the organizer checks it given to a regular text, then it refuses, naming the first value it would change", () => {
   const changes = [textStyleOf("1:2"), applied("1:3", "heading")];
@@ -627,6 +652,27 @@ test("Given a title of a fixed line height, when the organizer checks a text sty
   ).toThrow(
     new Altering(
       'change 1 would change lineHeight of the text 1:2 from 58.09375 to "AUTO", as the text style "S:title,5:2" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a title of no vertical trim, when the organizer checks a text style of the file that trims a text to its cap height given to it, then it refuses, naming the change and both trims", () => {
+  const capped = textStyle(TITLE_STYLE.id, { ...TITLE_STYLE.values, leadingTrim: "CAP_HEIGHT" });
+
+  expect(() => framesOf([applied("1:2", capped.id)], withStyles([TITLE], [capped]))).toThrow(
+    new Altering(
+      'change 1 would change leadingTrim of the text 1:2 from "NONE" to "CAP_HEIGHT", as the text style "S:title,5:2" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a text style made of a title trimmed to its cap height, when the organizer checks it given to a title of no vertical trim, then it refuses, naming both trims", () => {
+  const capped = { ...TITLE, leadingTrim: "CAP_HEIGHT" };
+  const changes = [textStyleOf("1:2"), applied("1:4", "heading")];
+
+  expect(() => framesOf(changes, withStyles([capped, SUBTITLE], []))).toThrow(
+    new Altering(
+      'change 2 would change leadingTrim of the text 1:4 from "NONE" to "CAP_HEIGHT", as the text style "heading" gives it; give a text style of the same values',
     ),
   );
 });

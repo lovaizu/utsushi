@@ -27,7 +27,7 @@ export type Export = {
 export type Captured = {
   file: string;
   page: { id: string; name: string; frames: Layer[] };
-  layers: Array<{ id: string; top: string; json: Export }>;
+  layers: Array<{ id: string; top: string; leadingTrim?: string; json: Export }>;
   components: Export[];
   variables: CapturedVariable[];
   collections: CapturedCollection[];
