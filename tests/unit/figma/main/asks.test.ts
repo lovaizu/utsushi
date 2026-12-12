@@ -24,7 +24,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 8, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
+    answer: { version: 9, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
   });
 });
 
@@ -33,7 +33,7 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 8, key: null, file: "Landing page", preferences: {} },
+    answer: { version: 9, key: null, file: "Landing page", preferences: {} },
   });
 });
 

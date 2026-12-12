@@ -13,6 +13,7 @@ import {
 import { isJson, type Captured, type Export, type Json } from "../design/capture";
 import { childrenOf } from "../design/layers";
 import { isSameLook, WrongImage } from "../look";
+import { joinWrong, WrongChange } from "./changes";
 import { unkeptByUse } from "./components";
 import {
   changedText,
@@ -83,15 +84,17 @@ function componentMade(ref: string, changes: Change[]) {
 
 /**
  * Gives the ids of the layers whose capture the organizer checks `changes` against, once each: the
- * layers of layersOf(), then each component of the file that a use of a component names.
+ * layers of layersOf(), then each component of the file that a use of a component names, and each
+ * component set of the file that components join.
  */
 export function layersToCapture(changes: Change[]): string[] {
-  const components = changes.flatMap((change) =>
-    change.change === "instance" && componentMade(change.component, changes) === undefined
+  const held = changes.flatMap((change) => {
+    if (change.change === "variants") return "set" in change ? [change.set] : [];
+    return change.change === "instance" && componentMade(change.component, changes) === undefined
       ? [change.component]
-      : [],
-  );
-  return [...new Set([...layersOf(changes), ...components])];
+      : [];
+  });
+  return [...new Set([...layersOf(changes), ...held])];
 }
 
 function textOf(value: Value): string {
@@ -306,6 +309,32 @@ function checkInstance(
   );
 }
 
+// Throws Altering where the change `joined`, the `at`th of its step, names a layer of the file
+// that isn't a component set, and WrongChange where a component that it adds wouldn't be a variant
+// of the set's properties, or would be one that the set holds, so that the set's variants stay
+// apart.
+function checkJoined(
+  joined: Extract<Change, { change: "variants"; set: string }>,
+  at: number,
+  captured: Captured,
+  changes: Change[],
+): void {
+  const { set, components } = joined;
+  const { document } = layerIn(captured, set);
+  if (document.type !== "COMPONENT_SET") {
+    throw new Altering(
+      `change ${at} puts components into the layer ${set}, a ${String(document.type)}, not a component set; name a component set as the design read gives it, or make one in this step`,
+    );
+  }
+  const held = childrenOf(document).map((variant) => String(variant.name));
+  const added = components.map((ref) => componentMade(ref, changes)!.name);
+  const why = joinWrong(held, added);
+  if (why === undefined) return;
+  throw new WrongChange(
+    `change ${at} of the components step puts components into the component set ${set}, but ${why}`,
+  );
+}
+
 /** A style that a change names: one that a change of its step makes, or one of the file. */
 type Named =
   | { made: Extract<Change, { change: "text-style" | "effect-style" }> }
@@ -361,8 +390,9 @@ function checkApply(
  * keeps each value that the look rests on, as `captured`, the capture of the layers that
  * layersToCapture() gives, holds it, so that a step whose look would change is refused before
  * Figma makes it. `changes` name each variable and style of the file by its id, as withIds() gives
- * them. Throws Altering where a change wouldn't keep a value; the check of each kind of change,
- * such as checkInstance(), says which it refuses.
+ * them. Throws Altering where a change wouldn't keep a value, and WrongChange where components
+ * that join a component set of the file wouldn't be its variants; the check of each kind of
+ * change, such as checkInstance(), says which it refuses.
  */
 export function framesOf(changes: Change[], captured: Captured): string[] {
   changes.forEach((change, at) => {
@@ -372,6 +402,9 @@ export function framesOf(changes: Change[], captured: Captured): string[] {
     }
     if (change.change === "component") checkComponent(change, at + 1, captured, changes);
     if (change.change === "instance") checkInstance(change, at + 1, captured, changes);
+    if (change.change === "variants" && "set" in change) {
+      checkJoined(change, at + 1, captured, changes);
+    }
   });
   changes.forEach((change, at) => {
     if (change.change === "apply") checkApply(change, at + 1, captured, changes);
@@ -463,8 +496,8 @@ function useBackOf(
  * `captured`, and which made what `made` names by each ref: each field that it tied, each style
  * that it gave, and each layer whose place a use of a component took, set back, as `captured` holds
  * it, in the reverse order of the changes, with each such use removed; then each component set that
- * it made removed, with the components in it, then each other component, then each style, then
- * each variable, then each collection.
+ * it made removed, with the components in it, then each other component, those that joined a set
+ * of the file among them, then each style, then each variable, then each collection.
  */
 export function undoOf(
   changes: Change[],
@@ -472,8 +505,11 @@ export function undoOf(
   made: Record<string, string>,
 ): Change[] {
   const backward = [...changes].reverse();
+  // A component that joined a set of the file is removed on its own, as the set stays.
   const inSets = new Set(
-    changes.flatMap((change) => (change.change === "variants" ? change.components : [])),
+    changes.flatMap((change) =>
+      change.change === "variants" && "ref" in change ? change.components : [],
+    ),
   );
   const removed = (...kinds: Array<Change["change"]>): Change[] =>
     backward.flatMap((change) =>

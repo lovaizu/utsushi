@@ -36,6 +36,10 @@ export const NUMBER_FIELDS = [
 
 const TYPES = ["COLOR", "FLOAT", "STRING"] as const;
 
+// The form of the id of a component or a component set of the file, as Figma gives the id of a
+// layer that lies in no use of a component, such as 4:2.
+const COMPONENT_ID = /^\d+:\d+$/;
+
 type Reader = (given: Json, wrong: (what: string) => WrongChange) => Change;
 
 function textOf(given: Json, field: string, wrong: (what: string) => WrongChange): string {
@@ -159,13 +163,21 @@ const readComponent: Reader = (given, wrong) => ({
 });
 
 const readVariants: Reader = (given, wrong) => {
-  const { components } = given;
+  const { components, set } = given;
   if (
     !Array.isArray(components) ||
     components.length === 0 ||
     !components.every((each) => typeof each === "string" && each !== "")
   ) {
     throw wrong(`its "components" must be a list of the refs of the components it puts together`);
+  }
+  if (set !== undefined) {
+    if (typeof set === "string" && COMPONENT_ID.test(set)) {
+      return { change: "variants", set, components };
+    }
+    throw wrong(
+      `its "set" must be the id of a component set of the file, such as 4:1, as the design read gives it`,
+    );
   }
   return {
     change: "variants",
@@ -188,10 +200,6 @@ const READERS: Record<Step, Record<string, Reader>> = {
   styles: { "text-style": readTextStyle, "effect-style": readEffectStyle, apply: readApply },
   components: { component: readComponent, variants: readVariants, instance: readInstance },
 };
-
-// The form of the id of a component of the file, as Figma gives the id of a layer that lies in no
-// use of a component, such as 4:2.
-const COMPONENT_ID = /^\d+:\d+$/;
 
 // A variant's name, as Figma writes it: each property and its value, such as "Size=Large,
 // State=Hover".
@@ -250,6 +258,27 @@ function setWrong(
   return variantsWrong(named.map((ref) => made.get(ref)!.name));
 }
 
+/**
+ * Gives why components of the names `added` can't join a component set of the file whose variants
+ * take the names `held`, or undefined where they can.
+ */
+export function joinWrong(held: string[], added: string[]): string | undefined {
+  const keysOf = (name: string) => [...(variantOf(name)?.keys() ?? [])].toSorted().join(", ");
+  // Each name that comes this far gives the properties of an added name, so it gives a variant.
+  const valuesOf = (name: string) => [...variantOf(name)!.entries()].toSorted().join(";");
+  for (const name of added) {
+    const other = held.find((each) => keysOf(each) !== keysOf(name));
+    if (other !== undefined) {
+      return `the component name "${name}" gives other properties than the set's variant "${other}"; give each component that joins a set the properties of its variants`;
+    }
+    const same = held.find((each) => valuesOf(each) === valuesOf(name));
+    if (same !== undefined) {
+      return `the component name "${name}" gives the variant that the set holds as "${same}"; give each component that joins a set values that none of its variants holds`;
+    }
+  }
+  return undefined;
+}
+
 // Throws WrongChange where a use of a component names neither a component that the step makes nor
 // the id of one, or where a set can't be made of the components it names.
 function checkComponents(changes: Change[]): void {
@@ -278,13 +307,15 @@ function checkComponents(changes: Change[]): void {
  * for a variables step, each a `collection`, a `variable`, or a `bind` of the protocol's Change;
  * for a styles step, each a `text-style`, an `effect-style`, or an `apply`; and for a components
  * step, each a `component`, a `variants`, or an `instance`; with no field besides, a `text-style`
- * that ties no variable holding `variables` as an empty map. Throws WrongChange, naming the change
+ * that ties no variable holding `variables` as an empty map, and a `variants` that names the set of
+ * the file `set` holding neither `ref` nor `name`. Throws WrongChange, naming the change
  * by its place and the form that it takes, where a change isn't one that the step takes, where a
  * field of it is missing or out of its form, where two changes make what one ref names, where a use
  * of a component names neither a component that the step makes nor the id of one, or where a
  * component set names a component that the step doesn't make, takes a component that another place
  * of a set takes, or takes components whose names give no variant, other properties, or the same
- * values.
+ * values. Whether those components can join the set of the file that `set` names takes its
+ * capture, which joinWrong() reads.
  */
 export function changesOf(step: Step, given: unknown[]): Change[] {
   const readers = READERS[step];

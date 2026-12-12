@@ -102,7 +102,10 @@ components. Utsushi refuses a step of a kind that comes before one that the requ
      Utsushi keeps this one, so that its component holds the use.
    - `variants` puts the components of one part into one component set, such as a button's states
      or kinds. Name each of its components by its variant, with the same properties in each, such
-     as `State=Default` and `State=Hover`.
+     as `State=Default` and `State=Hover`. Where the read's `components` holds the part's component
+     set already, give `set` the set's id in place of `ref` and `name`, so that the new components
+     join it, each named by the set's properties and values that none of its variants holds, such
+     as `State=Pressed`.
    - `instance` puts a use of a component in the place of a layer inside a frame, the layer that
      the component copies among them. The use keeps the layer's name, its place and size, and the
      characters of its texts, and Utsushi removes the layer once the step is kept.

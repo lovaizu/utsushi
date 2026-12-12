@@ -48,7 +48,7 @@ test("Given no server, when the plugin UI posts a draft, then it throws TypeErro
 test("Given a message of the run and its reply, when the plugin UI follows the stream, then it gives the ready event, then each event as the server tells it", async () => {
   const server = startServer();
   const id = await post(KEY, DRAFT);
-  const stream = events(KEY, 8, "Landing page");
+  const stream = events(KEY, 9, "Landing page");
 
   const ready = await stream.next();
   await server.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Yes" }) });
@@ -70,7 +70,7 @@ test("Given a message of the run and its reply, when the plugin UI follows the s
 test("Given the server, when the plugin UI follows the stream with another key, then it throws Refused", async () => {
   startServer();
 
-  await expect(events("BBBBBBBBBBBBBBBBBBBBBB", 8, "Landing page").next()).rejects.toBeInstanceOf(
+  await expect(events("BBBBBBBBBBBBBBBBBBBBBB", 9, "Landing page").next()).rejects.toBeInstanceOf(
     Refused,
   );
 });
@@ -80,7 +80,7 @@ test("Given the server, when the plugin UI follows the stream for a plugin main 
 
   await expect(events(KEY, 1, "Landing page").next()).rejects.toThrow(
     new WrongVersion(
-      "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 8",
+      "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 9",
     ),
   );
 });
@@ -92,7 +92,7 @@ test("Given a server that ends the stream after its ready event, when the plugin
     )) as unknown as typeof fetch;
 
   const given = [];
-  for await (const event of events(KEY, 8, "Landing page")) given.push(event);
+  for await (const event of events(KEY, 9, "Landing page")) given.push(event);
 
   expect(given).toEqual([
     {
@@ -104,7 +104,7 @@ test("Given a server that ends the stream after its ready event, when the plugin
 
 test("Given the plugin UI following the stream in a file, when the mod asks a read of that file, then the stream gives the server's ask", async () => {
   const server = startServer();
-  const stream = events(KEY, 8, "Landing page");
+  const stream = events(KEY, 9, "Landing page");
   await stream.next();
 
   void server.tell("/reads", {
@@ -121,7 +121,7 @@ test("Given the plugin UI following the stream in a file, when the mod asks a re
 
 test("Given an ask of the server that waits, when the plugin UI posts the answer under its id, then the server's read takes it", async () => {
   const server = startServer();
-  const stream = events(KEY, 8, "Landing page");
+  const stream = events(KEY, 9, "Landing page");
   await stream.next();
   const reading = server.tell("/reads", {
     method: "POST",

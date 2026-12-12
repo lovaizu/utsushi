@@ -272,6 +272,15 @@ async function makeVariants(
   const components = await Promise.all(
     change.components.map((name) => componentOf(figma, made, name)),
   );
+  if ("set" in change) {
+    const held = await figma.getNodeByIdAsync(change.set);
+    if (held?.type !== "COMPONENT_SET") {
+      throw new Error(`the file holds no component set of the id ${change.set}`);
+    }
+    for (const component of components) held.appendChild(component);
+    // Each component's own undo, which comes later in the reverse order, takes it out of the set.
+    return () => undefined;
+  }
   const set = figma.combineAsVariants(components, placeOf(components[0]!).page);
   set.name = change.name;
   made.set(change.ref, set.id);
@@ -460,9 +469,9 @@ async function fontsMissingIn(figma: ChangeFigma, fonts: FontName[]): Promise<st
  * designer takes the step back with one undo, but before the first where `undo` is `close`, and
  * after the last where it's `open`, as another ask makes the rest of the step. Where Figma lacks a
  * font that a change needs, makes no change and gives each such font by its family and style. Where
- * Figma throws at a change, or a change names a layer, a collection, a variable, a style, or a
- * component that isn't there, takes back each change made before it, last first, but a removal,
- * which Figma can't make again, and throws that error.
+ * Figma throws at a change, or a change names a layer, a collection, a variable, a style, a
+ * component, or a component set that isn't there, takes back each change made before it, last
+ * first, but a removal, which Figma can't make again, and throws that error.
  */
 export async function changedOf(
   figma: ChangeFigma,

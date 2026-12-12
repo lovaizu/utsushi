@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 8;
+  var VERSION = 9;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -309,6 +309,17 @@
   }
   async function makeVariants(figma2, made, change) {
     const components = await Promise.all(change.components.map((name) => componentOf(figma2, made, name)));
+    if ("set" in change) {
+      const held = await figma2.getNodeByIdAsync(change.set);
+      if (held?.type !== "COMPONENT_SET") {
+        throw new Error(`the file holds no component set of the id ${change.set}`);
+      }
+      for (const component of components)
+        held.appendChild(component);
+      return () => {
+        return;
+      };
+    }
     const set = figma2.combineAsVariants(components, placeOf2(components[0]).page);
     set.name = change.name;
     made.set(change.ref, set.id);

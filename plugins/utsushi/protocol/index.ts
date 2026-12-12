@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 8;
+export const VERSION = 9;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -156,7 +156,8 @@ export const TEXT_FIELDS = [
  * - `component` makes a component named `name` of a copy of the frame `layer`, on the frame's page
  *   to the right of its other layers, so that the frame stays as drawn.
  * - `variants` puts the components that `components` name into one component set named `name`,
- *   each component's name giving its variant, as `<property>=<value>, ...`.
+ *   each component's name giving its variant, as `<property>=<value>, ...`; or, where it names
+ *   `set`, into the component set of the file of that id, which keeps its name.
  * - `instance` puts a use of the component `component` in the place of the layer `layer`, with the
  *   layer's name, its place and size in its parent, and the characters of its texts, and hides the
  *   layer, which a later `remove` removes once the step is kept.
@@ -190,6 +191,7 @@ export type Change =
   | { change: "detach"; layer: string; type: "TEXT" | "EFFECT" }
   | { change: "component"; ref: string; name: string; layer: string }
   | { change: "variants"; ref: string; name: string; components: string[] }
+  | { change: "variants"; set: string; components: string[] }
   | { change: "instance"; ref: string; layer: string; component: string }
   | { change: "remove"; id: string };
 

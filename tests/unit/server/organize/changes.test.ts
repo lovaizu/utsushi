@@ -319,3 +319,38 @@ test("Given a component set of two components whose names give the same values i
     ),
   );
 });
+
+test("Given a components step that makes a component and puts it into a component set of the file, named by its id, when the organizer reads it, then it gives the changes as they came", () => {
+  const changes = [
+    component("pressed", "Kind=Primary, State=Pressed"),
+    { change: "variants", set: "4:1", components: ["pressed"] },
+  ];
+
+  expect(changesOf("components", changes)).toEqual(changes as never);
+});
+
+test.each([
+  ["a name", "Button"],
+  ["a number", 4],
+])(
+  "Given a component set of the file named by %s, when the organizer reads a component put into it, then it refuses, naming the field and what it takes",
+  (_, set) => {
+    expect(() =>
+      changesOf("components", [PRIMARY, { change: "variants", set, components: ["primary"] }]),
+    ).toThrow(
+      new WrongChange(
+        'change 2 of the components step: its "set" must be the id of a component set of the file, such as 4:1, as the design read gives it',
+      ),
+    );
+  },
+);
+
+test("Given a component set of the file, when the organizer reads a component of the file put into it, then it refuses, naming the component and to put in only components that the step makes", () => {
+  expect(() =>
+    changesOf("components", [PRIMARY, { change: "variants", set: "4:1", components: ["4:2"] }]),
+  ).toThrow(
+    new WrongChange(
+      'change 2 of the components step: its "components" names "4:2", which no component change of this step makes; put together only components that the step makes',
+    ),
+  );
+});

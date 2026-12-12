@@ -14,6 +14,7 @@ import {
   Order,
   OutOfOrder,
   undoOf,
+  WrongChange,
 } from "../../../../plugins/utsushi/server/organize";
 import { base64Of } from "../look/png";
 
@@ -1181,6 +1182,110 @@ test("Given a use of a component in place of a card, when the organizer checks a
     new Altering(
       "change 2 puts a use of a component in place of the layer 1:5, which lies inside the layer 1:4 whose place change 3 gives a use of a component, a use that takes the place of each layer inside 1:4 too; leave out the use in place of the layer 1:5 or the one in place of the layer 1:4",
     ),
+  );
+});
+
+// A component set of the file, 4:1, of a button's variants of the names `names`.
+function buttonSet(...names: string[]) {
+  return {
+    id: "4:1",
+    name: "Button",
+    type: "COMPONENT_SET",
+    children: names.map((name, at) => ({ id: `4:${at + 2}`, name, type: "COMPONENT" })),
+  };
+}
+
+const HELD = ["Size=Large, State=Default", "Size=Large, State=Hover"];
+
+// A components step that makes a component of the button 1:2 named `name` and puts it into the
+// component set 4:1 of the file.
+function joining(name: string): Change[] {
+  return [
+    { change: "component", ref: "pressed", name, layer: "1:2" },
+    { change: "variants", set: "4:1", components: ["pressed"] },
+  ];
+}
+
+test("Given a component set of the file of a button's variants, when the organizer checks a component made of a new state, of the same properties in another order, put into it, then it lets it through, giving the button's frame", () => {
+  expect(
+    framesOf(
+      joining("State=Pressed, Size=Large"),
+      captured(button("1:2", "Go", 0), buttonSet(...HELD)),
+    ),
+  ).toEqual(["1:1"]);
+});
+
+test("Given a component set of the file of a button's variants, when the organizer checks a component put into it whose name gives other properties, then it refuses, naming the change, the name, a variant of the set, and what to mend", () => {
+  expect(() =>
+    framesOf(joining("State=Pressed"), captured(button("1:2", "Go", 0), buttonSet(...HELD))),
+  ).toThrow(
+    new WrongChange(
+      'change 2 of the components step puts components into the component set 4:1, but the component name "State=Pressed" gives other properties than the set\'s variant "Size=Large, State=Default"; give each component that joins a set the properties of its variants',
+    ),
+  );
+});
+
+test("Given a component set of the file of a button's variants, when the organizer checks a component put into it whose name gives the values of one of them in another order, then it refuses, naming the change, the name, that variant, and what to mend", () => {
+  expect(() =>
+    framesOf(
+      joining("State=Hover, Size=Large"),
+      captured(button("1:2", "Go", 0), buttonSet(...HELD)),
+    ),
+  ).toThrow(
+    new WrongChange(
+      'change 2 of the components step puts components into the component set 4:1, but the component name "State=Hover, Size=Large" gives the variant that the set holds as "Size=Large, State=Hover"; give each component that joins a set values that none of its variants holds',
+    ),
+  );
+});
+
+test("Given a component set of the file one of whose components Figma names by no variant, when the organizer checks a component put into it, then it refuses, naming that component as of other properties", () => {
+  expect(() =>
+    framesOf(
+      joining("State=Pressed"),
+      captured(button("1:2", "Go", 0), buttonSet("State=Default", "Button")),
+    ),
+  ).toThrow(
+    new WrongChange(
+      'change 2 of the components step puts components into the component set 4:1, but the component name "State=Pressed" gives other properties than the set\'s variant "Button"; give each component that joins a set the properties of its variants',
+    ),
+  );
+});
+
+test("Given a component of the file, when the organizer checks a component put into it as into a set, then it refuses, naming the layer, its type, and to name a component set", () => {
+  const lone = { id: "4:1", name: "Chip", type: "COMPONENT", children: [] };
+
+  expect(() => framesOf(joining("State=Pressed"), captured(button("1:2", "Go", 0), lone))).toThrow(
+    new Altering(
+      "change 2 puts components into the layer 4:1, a COMPONENT, not a component set; name a component set as the design read gives it, or make one in this step",
+    ),
+  );
+});
+
+test("Given a component put into a component set of the file, when the organizer lists the layers to capture, then it gives the button, then the set", () => {
+  expect(layersToCapture(joining("State=Pressed, Size=Large"))).toEqual(["1:2", "4:1"]);
+});
+
+test("Given a component set that the step makes, when the organizer lists the layers to capture, then it gives the layers of its components alone", () => {
+  expect(
+    layersToCapture([
+      { change: "component", ref: "on", name: "State=On", layer: "1:2" },
+      { change: "variants", ref: "switch", name: "Switch", components: ["on"] },
+    ]),
+  ).toEqual(["1:2"]);
+});
+
+test("Given a step that made two components and put them into a component set of the file, when the organizer takes it back, then it removes each component, last first, and leaves the set", () => {
+  const changes: Change[] = [
+    { change: "component", ref: "pressed", name: "Size=Large, State=Pressed", layer: "1:2" },
+    { change: "component", ref: "off", name: "Size=Large, State=Off", layer: "1:2" },
+    { change: "variants", set: "4:1", components: ["pressed", "off"] },
+  ];
+
+  expect(undoOf(changes, captured(button("1:2", "Go", 0)), { pressed: "K:1", off: "K:2" })).toEqual(
+    [
+      { change: "remove", id: "K:2" },
+      { change: "remove", id: "K:1" },
+    ],
   );
 });
 

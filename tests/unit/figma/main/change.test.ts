@@ -780,3 +780,70 @@ test("Given a button of an icon and a label, when the server asks a use of a com
   expect(file.layers.get("I:5;C:2")).toEqual({ ...icon, id: "I:5;C:2", boundVariables: {} });
   expect(file.layers.get("I:5;C:3")?.characters).toBe("Sign in");
 });
+
+// A component set of a button at the top of the page, below the row, holding the variant 4:2.
+const BUTTON_SET: Layer = {
+  id: "4:1",
+  type: "COMPONENT_SET",
+  name: "Button",
+  x: 0,
+  y: 200,
+  width: 120,
+  height: 80,
+  children: ["4:2"],
+};
+const DEFAULT_VARIANT: Layer = { id: "4:2", type: "COMPONENT", name: "State=Default" };
+
+function joined(set: string): Change {
+  return { change: "variants", set, components: ["pressed"] };
+}
+
+test("Given a component set of the file, when the server asks a step that makes a component of a button and puts it into the set, then the plugin main puts it last in the set and gives the component's id", async () => {
+  const file = changedFileOf({ layers: [...BUTTONS, BUTTON_SET, DEFAULT_VARIANT] });
+
+  const made = await changedOf(file.figma, [
+    component("pressed", "State=Pressed", "1:2"),
+    joined("4:1"),
+  ]);
+
+  expect(made).toEqual({ made: { pressed: "K:3" } });
+  expect(file.page).toEqual(["1:1", "4:1"]);
+  expect(file.layers.get("4:1")?.children).toEqual(["4:2", "K:3"]);
+  expect(file.commits()).toBe(2);
+});
+
+test("Given a component set of the file, when Figma fails at a change after a component was put into the set, then the plugin main removes the component, and the set holds what it held", async () => {
+  const file = changedFileOf({ layers: [...BUTTONS, BUTTON_SET, DEFAULT_VARIANT] });
+
+  await expect(
+    changedOf(file.figma, [
+      component("pressed", "State=Pressed", "1:2"),
+      joined("4:1"),
+      use("1:4", "9:9"),
+    ]),
+  ).rejects.toThrow('no component is made or held under "9:9"');
+  expect(file.page).toEqual(["1:1", "4:1"]);
+  expect(file.layers.get("4:1")?.children).toEqual(["4:2"]);
+  expect([...file.layers.keys()].filter((id) => !/^[14]:/.test(id))).toEqual([]);
+});
+
+test("Given a frame of the file, when the server asks a step that puts a component into it as into a set, then the plugin main removes the component and throws that the file holds no such set", async () => {
+  const file = changedFileOf({ layers: BUTTONS });
+
+  await expect(
+    changedOf(file.figma, [component("pressed", "State=Pressed", "1:2"), joined("1:1")]),
+  ).rejects.toThrow("the file holds no component set of the id 1:1");
+  expect(file.page).toEqual(["1:1"]);
+  expect(file.layers.get("1:1")?.children).toEqual(["1:2", "1:4"]);
+});
+
+test("Given a component that a step put into a component set of the file, when the server asks the changes that take the step back, then the plugin main removes it, and the set holds what it held", async () => {
+  const set: Layer = { ...BUTTON_SET, children: ["4:2", "K:3"] };
+  const pressed: Layer = { ...DEFAULT_VARIANT, id: "K:3", name: "State=Pressed" };
+  const file = changedFileOf({ layers: [...BUTTONS, set, DEFAULT_VARIANT, pressed] });
+
+  await changedOf(file.figma, [{ change: "remove", id: "K:3" }]);
+
+  expect(file.layers.get("4:1")?.children).toEqual(["4:2"]);
+  expect(file.layers.has("K:3")).toBe(false);
+});
