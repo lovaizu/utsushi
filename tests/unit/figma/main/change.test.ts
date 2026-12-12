@@ -586,7 +586,16 @@ test("Given a row of two buttons, when the server asks the first part of a compo
     children: ["C:2"],
     boundVariables: {},
   });
-  expect(file.layers.get("K:6")).toMatchObject({ name: "Kind=Secondary", x: 680, y: 50 });
+  expect(file.layers.get("K:6")).toEqual({
+    ...SIGN_IN,
+    id: "K:6",
+    type: "COMPONENT",
+    name: "Kind=Secondary",
+    x: 680,
+    y: 50,
+    children: ["C:5"],
+    boundVariables: {},
+  });
   expect(file.layers.get("1:1")?.children).toEqual(["I:8", "1:2", "I:9", "1:4"]);
   expect(file.layers.get("I:8")).toEqual({
     ...START,
@@ -606,7 +615,11 @@ test("Given a row of two buttons, when the server asks the first part of a compo
     children: ["I:9;C:5"],
     boundVariables: {},
   });
-  expect(file.layers.get("I:9;C:5")?.characters).toBe("Sign in");
+  expect(file.layers.get("I:9;C:5")).toEqual({
+    ...SIGN_IN_LABEL,
+    id: "I:9;C:5",
+    boundVariables: {},
+  });
   expect([file.layers.get("1:2")?.visible, file.layers.get("1:4")?.visible]).toEqual([
     false,
     false,
@@ -621,15 +634,48 @@ test("Given a frame without Auto Layout of two buttons, when the server asks a s
 
   await changedOf(file.figma, [component("primary", "Button", "1:2"), use("1:4", "primary")]);
 
-  expect(file.layers.get("I:4")).toMatchObject({
+  expect(file.layers.get("I:4")).toEqual({
+    ...START,
+    id: "I:4",
+    type: "INSTANCE",
+    componentId: "K:3",
     name: "Sign in",
     x: 300,
     y: 20,
     width: 96,
-    layoutPositioning: "AUTO",
+    children: ["I:4;C:2"],
+    boundVariables: {},
   });
-  expect(file.layers.get("I:4;C:2")?.characters).toBe("Sign in");
+  expect(file.layers.get("I:4;C:2")).toEqual({
+    ...START_LABEL,
+    id: "I:4;C:2",
+    characters: "Sign in",
+    boundVariables: {},
+  });
   expect(file.commits()).toBe(2);
+});
+
+test("Given a hidden button, rotated, that fills its row and keeps to its right and center, when the server asks a step that puts a use of a component of a shown button in its place, then the plugin main gives the use the button's rotation, sizing, constraints, and hidden state", async () => {
+  const turned: Layer = {
+    ...SIGN_IN,
+    rotation: 90,
+    layoutSizingHorizontal: "FILL",
+    layoutSizingVertical: "FILL",
+    constraints: { horizontal: "MAX", vertical: "CENTER" },
+    visible: false,
+  };
+  const file = changedFileOf({ layers: [ROW, START, START_LABEL, turned, SIGN_IN_LABEL] });
+
+  await changedOf(file.figma, [component("primary", "Button", "1:2"), use("1:4", "primary")]);
+
+  expect(file.layers.get("I:4")).toEqual({
+    ...turned,
+    id: "I:4",
+    type: "INSTANCE",
+    componentId: "K:3",
+    children: ["I:4;C:2"],
+    boundVariables: {},
+  });
 });
 
 test("Given a button that a kept components step hid, when the server asks the last part of the step that removes it, then the plugin main removes it with its label and closes Figma's undo once", async () => {

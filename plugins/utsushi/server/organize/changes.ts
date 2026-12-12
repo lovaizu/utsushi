@@ -189,11 +189,9 @@ const READERS: Record<Step, Record<string, Reader>> = {
   components: { component: readComponent, variants: readVariants, instance: readInstance },
 };
 
-/**
- * The form of the id of a component of the file, as Figma gives the id of a layer that lies in no
- * use of a component, such as 4:2.
- */
-export const COMPONENT_ID = /^\d+:\d+$/;
+// The form of the id of a component of the file, as Figma gives the id of a layer that lies in no
+// use of a component, such as 4:2.
+const COMPONENT_ID = /^\d+:\d+$/;
 
 // A variant's name, as Figma writes it: each property and its value, such as "Size=Large,
 // State=Hover".

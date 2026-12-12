@@ -593,7 +593,9 @@ test("Given a components step whose frame looks otherwise after it, when Claude 
   );
 
   await expect(takeStep(plugins, new Order(), COMPONENTS_STEP)).rejects.toThrow(
-    /^the components step was taken back in the Figma file "Landing page", as the frames 1:1 looked otherwise after it/,
+    new Unstepped(
+      'the components step was taken back in the Figma file "Landing page", as the frames 1:1 looked otherwise after it; read the frames that looked otherwise again, and take the step again without the change that altered their look',
+    ),
   );
   await Bun.sleep(0);
   expect(plugin.asks.at(-1)).toEqual({
@@ -630,6 +632,8 @@ test("Given a plugin that stops answering as the buttons of a kept components st
   openPlugin(plugins, FILE, answers([PNG, PNG], [COMPONENTS_MADE, undefined], BUTTONS));
 
   await expect(takeStep(plugins, new Order(), COMPONENTS_STEP)).rejects.toThrow(
-    /stay there hidden, as removing them failed: the Utsushi plugin .* didn't answer within 0.02 seconds.*; don't take the step again/,
+    new Unstepped(
+      'the components step is kept in the Figma file "Landing page", as its frames look the same before and after it, but the layers 1:2, 1:3, in whose place it put uses of components, stay there hidden, as removing them failed: the Utsushi plugin in the Figma file "Landing page" didn\'t answer within 0.02 seconds; ask the designer to keep the plugin open in that file, and try again; don\'t take the step again, and tell the designer that they may delete those hidden layers',
+    ),
   );
 });

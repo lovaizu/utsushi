@@ -301,24 +301,12 @@ function checkApply(
 }
 
 /**
- * Gives the ids of the layers at the top of their pages that `changes` touch, once each, in the
- * order of the changes, where every change keeps each value that the look rests on, as `captured`,
- * the capture of the layers that layersToCapture() gives, holds it: each `bind` ties a variable
- * whose value is the one that its field holds; each `text-style` takes a text whose characters
- * share their values, and ties each field to a variable of the value that the text holds there;
- * each `effect-style` takes a layer of shadows alone; each `apply` gives a layer a style of the
- * values that it holds; each `component` copies a frame; and each `instance` puts in place of a
- * layer inside a frame a use of a component that gives each of its values, but those that the use
- * takes from the layer, as components.ts's unkeptByUse() says. `changes` name each variable and
- * style of the file by its id, as withIds() gives them. Throws Altering, naming the change by its
- * place and the value, where a field holds no value to keep, where the file doesn't hold the value
- * of a variable that a change names, as it stands for a variable of another file or for itself, or
- * lies in a collection that the file doesn't hold, where a variable's value isn't the one that its
- * field holds, where a text style's text isn't a text whose characters share their values, where an
- * effect style's layer holds an effect other than a shadow, or none, where a style gives a value
- * other than the one that its layer holds, where a component copies a layer other than a frame,
- * where a use of a component names a layer of the file that isn't a component, takes the place of
- * a frame at the top of its page, or gives a value other than the one that its layer holds.
+ * Gives the ids of the layers at the top of their pages that `changes` touch, where every change
+ * keeps each value that the look rests on, as `captured`, the capture of the layers that
+ * layersToCapture() gives, holds it, so that a step whose look would change is refused before
+ * Figma makes it. `changes` name each variable and style of the file by its id, as withIds() gives
+ * them. Throws Altering where a change wouldn't keep a value; the check of each kind of change,
+ * such as checkInstance(), says which it refuses.
  */
 export function framesOf(changes: Change[], captured: Captured): string[] {
   changes.forEach((change, at) => {

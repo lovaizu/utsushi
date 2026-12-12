@@ -269,16 +269,19 @@ test("Given a component set that names a component that the step doesn't make, w
 });
 
 test.each([
-  ["twice in one set", [PRIMARY, SECONDARY, variants("primary", "primary")]],
+  ["twice in one set", [PRIMARY, SECONDARY, variants("primary", "primary")], 3],
   [
     "in two sets",
     [PRIMARY, SECONDARY, variants("primary"), { ...variants("primary", "secondary"), ref: "b" }],
+    4,
   ],
 ])(
-  "Given a component %s, when the organizer reads the step, then it refuses, naming the component",
-  (_, changes) => {
+  "Given a component %s, when the organizer reads the step, then it refuses, naming the change and the component",
+  (_, changes, at) => {
     expect(() => changesOf("components", changes)).toThrow(
-      'the component "primary" takes more than one place in the component sets; put each component in one',
+      new WrongChange(
+        `change ${at} of the components step: the component "primary" takes more than one place in the component sets; put each component in one`,
+      ),
     );
   },
 );

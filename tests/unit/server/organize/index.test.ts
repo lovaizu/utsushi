@@ -903,11 +903,13 @@ function use(layer: string, component: string, ref = `use/${layer}`): Change {
   return { change: "instance", ref, layer, component };
 }
 
-test("Given a component made of a button, when the organizer checks uses of it in place of that button and of another of the same values but its place, its name, its size, and the characters of its label, then it lets them through, giving the frame once", () => {
+test("Given a component made of a button, when the organizer checks uses of it in place of that button and of another of the same values but its place, its name, its size, its rotation, its sizing, its constraints, whether it shows, and the characters of its label, then it lets them through, giving the frame once", () => {
   const other = {
     ...button("1:3", "Sign in", 200),
+    rotation: 0.5,
     constraints: { vertical: "BOTTOM", horizontal: "RIGHT" },
     layoutSizingHorizontal: "FIXED",
+    layoutSizingVertical: "FILL",
     visible: false,
   };
 
@@ -938,7 +940,9 @@ test("Given a button whose label holds a stroke that a component's doesn't, when
   expect(() =>
     framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), stroked)),
   ).toThrow(
-    "change 2 would change strokeWeight of the layer 1:3/label from 1 to none, as a use of the component",
+    new Altering(
+      'change 2 would change strokeWeight of the layer 1:3/label from 1 to none, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
   );
 });
 
@@ -949,7 +953,9 @@ test("Given a button of the same label as a component's, placed 4 pixels lower i
   expect(() =>
     framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), lower)),
   ).toThrow(
-    'change 2 would change absoluteBoundingBox of the layer 1:3/label from {"height":20,"width":40,"x":16,"y":14} to {"height":20,"width":40,"x":16,"y":10}',
+    new Altering(
+      'change 2 would change absoluteBoundingBox of the layer 1:3/label from {"height":20,"width":40,"x":16,"y":14} to {"height":20,"width":40,"x":16,"y":10}, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
   );
 });
 
@@ -961,7 +967,72 @@ test("Given a button whose label Figma's export draws in a box that a component'
   expect(() =>
     framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), drawn)),
   ).toThrow(
-    'change 2 would change absoluteRenderBounds of the layer 1:3/label from {"height":20,"width":40,"x":16,"y":10} to none',
+    new Altering(
+      'change 2 would change absoluteRenderBounds of the layer 1:3/label from {"height":20,"width":40,"x":16,"y":10} to none, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
+  );
+});
+
+// A button of the label "Start" whose label holds `own`, a value of its place in the button that
+// the label of the button 1:2 lacks.
+function withLabelOf(own: Record<string, unknown>) {
+  const held = button("1:3", "Start", 200);
+  held.children[0] = { ...held.children[0]!, ...own } as never;
+  return held;
+}
+
+test("Given a button whose label is hidden, when the organizer checks a use in its place of a component whose label shows, then it refuses, naming the label and both values", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:3", "primary")],
+      captured(button("1:2", "Start", 0), withLabelOf({ visible: false })),
+    ),
+  ).toThrow(
+    new Altering(
+      'change 2 would change visible of the layer 1:3/label from false to none, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
+  );
+});
+
+test("Given a button whose label is rotated, when the organizer checks a use in its place of a component whose label isn't, then it refuses, naming the label and both values", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:3", "primary")],
+      captured(button("1:2", "Start", 0), withLabelOf({ rotation: 0.5 })),
+    ),
+  ).toThrow(
+    new Altering(
+      'change 2 would change rotation of the layer 1:3/label from 0.5 to none, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
+  );
+});
+
+test("Given a button whose label keeps to its bottom right, when the organizer checks a use in its place of a component whose label keeps to Figma's default, then it refuses, naming the label and both constraints", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:3", "primary")],
+      captured(
+        button("1:2", "Start", 0),
+        withLabelOf({ constraints: { vertical: "BOTTOM", horizontal: "RIGHT" } }),
+      ),
+    ),
+  ).toThrow(
+    new Altering(
+      'change 2 would change constraints of the layer 1:3/label from {"horizontal":"RIGHT","vertical":"BOTTOM"} to none, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
+  );
+});
+
+test("Given a button whose label fills its height, when the organizer checks a use in its place of a component whose label is sized by Figma's default, then it refuses, naming the label and both vertical sizings", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:3", "primary")],
+      captured(button("1:2", "Start", 0), withLabelOf({ layoutSizingVertical: "FILL" })),
+    ),
+  ).toThrow(
+    new Altering(
+      'change 2 would change layoutSizingVertical of the layer 1:3/label from "FILL" to none, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
   );
 });
 
@@ -972,7 +1043,9 @@ test("Given a button of two labels, when the organizer checks a use of a compone
   expect(() =>
     framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), two)),
   ).toThrow(
-    "change 2 would change children of the layer 1:3 from 2 layers to 1 layer, as a use of the component",
+    new Altering(
+      'change 2 would change children of the layer 1:3 from 2 layers to 1 layer, as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
   );
 });
 
@@ -981,7 +1054,11 @@ test("Given a group of a button's values, when the organizer checks a use of a c
 
   expect(() =>
     framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), group)),
-  ).toThrow('change 2 would change type of the layer 1:3 from "GROUP" to "FRAME"');
+  ).toThrow(
+    new Altering(
+      'change 2 would change type of the layer 1:3 from "GROUP" to "FRAME", as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
+  );
 });
 
 test("Given a component of the file whose values are a button's, but its properties and how they reach its label, when the organizer checks a use of it in place of the button, then it lets it through, giving the button's frame alone", () => {
