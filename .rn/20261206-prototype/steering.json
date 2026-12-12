@@ -60,7 +60,8 @@
       "task": "Fill the organizer, the plugin main, and the organizing guide with the components step, each component made once with every variant, as docs/architecture.md gives it.",
       "kind": "code",
       "evaluated": 1,
-      "next": "generator"
+      "next": "generator",
+      "entry": "02-content"
     }
   ],
   "decisions": [
