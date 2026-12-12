@@ -60,7 +60,8 @@
       "id": "021",
       "task": "Let a components step add the components it makes to a component set that the file already holds, named by its id as the design read gives it, each a variant with the same properties as the set's and none the same as one it holds, taken back with the step where the look check refuses it.",
       "kind": "code",
-      "next": "fixer"
+      "next": "fixer",
+      "entry": "01-fix"
     }
   ],
   "decisions": [
