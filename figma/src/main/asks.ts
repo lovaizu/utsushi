@@ -50,7 +50,7 @@ function madeOf(figma: Figma, ask: FileAsk): Promise<Answer["answer"]> {
   if (ask.ask === "capture") return captureOf(figma, ask.layers);
   if (ask.ask === "images") return drawnOf(figma, ask.layers, ask.pictures);
   if (ask.ask === "look") return looksOf(figma, ask.layers);
-  return changedOf(figma, ask.changes);
+  return changedOf(figma, ask.changes, ask.undo);
 }
 
 /**

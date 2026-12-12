@@ -1,7 +1,7 @@
 // How the plugin main makes a step's changes to the file: each change as Figma's Plugin API makes
-// it, all of them as one step of Figma's undo, or none of them where Figma fails at one or lacks a
+// it, all of them in one step of Figma's undo, or none of them where Figma fails at one or lacks a
 // font that one needs.
-import type { Answers, Change, Color } from "../../../plugins/utsushi/protocol";
+import type { Answers, Change, Color, UndoPart } from "../../../plugins/utsushi/protocol";
 
 /** The part of Figma's Plugin API that a step's changes read and write. */
 export type ChangeFigma = Pick<
@@ -13,6 +13,8 @@ export type ChangeFigma = Pick<
   | "getStyleByIdAsync"
   | "listAvailableFontsAsync"
   | "loadFontAsync"
+  | "createComponentFromNode"
+  | "combineAsVariants"
 > & {
   variables: Pick<
     VariablesAPI,
@@ -42,12 +44,16 @@ async function variableOf(figma: ChangeFigma, made: Made, name: string): Promise
   return variable;
 }
 
-async function layerOf(figma: ChangeFigma, id: string): Promise<SceneNode> {
+// The layer of the id `id`, where the file holds one.
+async function layerIfAny(figma: ChangeFigma, id: string): Promise<SceneNode | null> {
   const node = await figma.getNodeByIdAsync(id);
-  if (node === null || node.type === "PAGE" || node.type === "DOCUMENT") {
-    throw new Error(`the file holds no layer of the id ${id}`);
-  }
-  return node as SceneNode;
+  return node === null || node.type === "PAGE" || node.type === "DOCUMENT" ? null : node;
+}
+
+async function layerOf(figma: ChangeFigma, id: string): Promise<SceneNode> {
+  const node = await layerIfAny(figma, id);
+  if (node === null) throw new Error(`the file holds no layer of the id ${id}`);
+  return node;
 }
 
 // Has `write` give the paint of `layer` at `field` its new form, and gives what puts it back.
@@ -221,13 +227,123 @@ async function apply(figma: ChangeFigma, made: Made, change: Extract<Change, { c
   return restyle(layer, style.type === "TEXT" ? "TEXT" : "EFFECT", style.id);
 }
 
+// The space between the layers of a page and a component made beside them, in pixels.
+const BESIDE = 100;
+
+// The page that holds `layer`, and the layer at the top of that page that holds it.
+function placeOf(layer: SceneNode): { page: PageNode; top: SceneNode } {
+  let top: BaseNode = layer;
+  while (top.parent !== null && top.parent.type !== "PAGE") top = top.parent;
+  return { page: top.parent as PageNode, top: top as SceneNode };
+}
+
+async function makeComponent(
+  figma: ChangeFigma,
+  made: Made,
+  change: Extract<Change, { change: "component" }>,
+): Promise<Undo> {
+  const layer = await layerOf(figma, change.layer);
+  const { page, top } = placeOf(layer);
+  const right = Math.max(...page.children.map((each) => each.x + each.width));
+  const copy = layer.clone();
+  page.appendChild(copy);
+  copy.x = right + BESIDE;
+  copy.y = top.y;
+  const component = figma.createComponentFromNode(copy);
+  component.name = change.name;
+  made.set(change.ref, component.id);
+  return () => {
+    // A component set that a later change made and took back removed the component with it.
+    if (!component.removed) component.remove();
+  };
+}
+
+async function componentOf(figma: ChangeFigma, made: Made, name: string): Promise<ComponentNode> {
+  const node = await figma.getNodeByIdAsync(made.get(name) ?? name);
+  if (node?.type !== "COMPONENT") throw new Error(`no component is made or held under "${name}"`);
+  return node;
+}
+
+async function makeVariants(
+  figma: ChangeFigma,
+  made: Made,
+  change: Extract<Change, { change: "variants" }>,
+): Promise<Undo> {
+  const components = await Promise.all(
+    change.components.map((name) => componentOf(figma, made, name)),
+  );
+  const set = figma.combineAsVariants(components, placeOf(components[0]!).page);
+  set.name = change.name;
+  made.set(change.ref, set.id);
+  return () => set.remove();
+}
+
+// Gives `used` the place of `layer` in its parent `parent`: its name, its rotation, its position
+// where Auto Layout doesn't place it, its size, its sizing, its constraints, and whether it shows.
+function placed(used: InstanceNode, layer: FrameNode, parent: BaseNode & ChildrenMixin): void {
+  const isAutoLayout = "layoutMode" in parent && parent.layoutMode !== "NONE";
+  used.name = layer.name;
+  if (isAutoLayout) used.layoutPositioning = layer.layoutPositioning;
+  used.rotation = layer.rotation;
+  if (!isAutoLayout || layer.layoutPositioning === "ABSOLUTE") {
+    used.x = layer.x;
+    used.y = layer.y;
+  }
+  used.resize(layer.width, layer.height);
+  used.layoutSizingHorizontal = layer.layoutSizingHorizontal;
+  used.layoutSizingVertical = layer.layoutSizingVertical;
+  used.constraints = layer.constraints;
+  used.visible = layer.visible;
+}
+
+// Gives each text in `used` the characters of the text in the same place in `layer`.
+function retyped(layer: SceneNode, used: SceneNode): void {
+  if (layer.type === "TEXT" && used.type === "TEXT") {
+    if (used.characters !== layer.characters) used.characters = layer.characters;
+    return;
+  }
+  if (!("children" in layer) || !("children" in used)) return;
+  layer.children.forEach((child, at) => retyped(child, used.children[at]!));
+}
+
+async function makeInstance(
+  figma: ChangeFigma,
+  made: Made,
+  change: Extract<Change, { change: "instance" }>,
+): Promise<Undo> {
+  const layer = (await layerOf(figma, change.layer)) as FrameNode;
+  const component = await componentOf(figma, made, change.component);
+  const parent = layer.parent as BaseNode & ChildrenMixin;
+  const used = component.createInstance();
+  parent.insertChild(
+    parent.children.findIndex((child) => child.id === layer.id),
+    used,
+  );
+  const shows = layer.visible;
+  try {
+    placed(used, layer, parent);
+    retyped(layer, used);
+  } catch (error) {
+    used.remove();
+    throw error;
+  }
+  // The layer stays, hidden, until the step is kept, so that a step taken back shows it again.
+  layer.visible = false;
+  made.set(change.ref, used.id);
+  return () => {
+    used.remove();
+    layer.visible = shows;
+  };
+}
+
 async function remove(figma: ChangeFigma, id: string): Promise<Undo> {
   const found =
     (await figma.variables.getVariableByIdAsync(id)) ??
     (await figma.variables.getVariableCollectionByIdAsync(id)) ??
-    (await figma.getStyleByIdAsync(id));
+    (await figma.getStyleByIdAsync(id)) ??
+    (await layerIfAny(figma, id));
   if (found === null) {
-    throw new Error(`the file holds no variable, collection, or style of the id ${id}`);
+    throw new Error(`the file holds no variable, collection, style, or layer of the id ${id}`);
   }
   found.remove();
   // Figma makes nothing removed again; a step that removes takes back a step that made it.
@@ -248,6 +364,9 @@ async function make(figma: ChangeFigma, made: Made, change: Change): Promise<Und
   if (change.change === "apply") return apply(figma, made, change);
   if (change.change === "detach")
     return restyle(await layerOf(figma, change.layer), change.type, "");
+  if (change.change === "component") return makeComponent(figma, made, change);
+  if (change.change === "variants") return makeVariants(figma, made, change);
+  if (change.change === "instance") return makeInstance(figma, made, change);
   return remove(figma, change.id);
 }
 
@@ -281,13 +400,28 @@ function fontsIn(text: TextNode): FontName[] {
   return text.getRangeAllFontNames(0, text.characters.length);
 }
 
+// Each text in the layer of the id `id`, the layer itself included, none where the file holds no
+// such layer.
+async function textsIn(figma: ChangeFigma, id: string): Promise<TextNode[]> {
+  const node = await figma.getNodeByIdAsync(id);
+  if (node?.type === "TEXT") return [node];
+  return node !== null && "findAllWithCriteria" in node
+    ? node.findAllWithCriteria({ types: ["TEXT"] })
+    : [];
+}
+
 // The fonts that `changes` need loaded, as Figma changes a text only with each of its fonts loaded:
-// those of each text that a text style is made of, given, or taken from, and of each text style of
-// the file that a text is given.
+// those of each text that a text style is made of, given, or taken from, of each text style of the
+// file that a text is given, and of each text in a layer in whose place a use of a component takes
+// the text's characters.
 async function fontsOf(figma: ChangeFigma, changes: Change[]): Promise<FontName[]> {
   const fonts: FontName[] = [];
   const madeText = new Map<string, boolean>();
   for (const change of changes) {
+    if (change.change === "instance") {
+      fonts.push(...(await textsIn(figma, change.layer)).flatMap(fontsIn));
+      continue;
+    }
     if (change.change === "text-style" || change.change === "effect-style") {
       madeText.set(change.ref, change.change === "text-style");
     }
@@ -320,29 +454,32 @@ async function fontsMissingIn(figma: ChangeFigma, fonts: FontName[]): Promise<st
 
 /**
  * Makes `changes` in their order, as protocol's Change gives each, and gives the id of each
- * collection, variable, and style made, by its ref: a ref that a change of the same step made names
- * what it made, and any other names the id of a collection, a variable, or a style of the file.
- * Closes Figma's undo before the first change and after the last, so that the designer takes the
- * step back with one undo. Where Figma lacks a font that a change needs, makes no change and gives
- * each such font by its family and style. Where Figma throws at a change, or a change names a
- * layer, a collection, a variable, or a style that isn't there, takes back each change made before
- * it, last first, but a removal, which Figma can't make again, and throws that error.
+ * collection, variable, style, component, component set, and use of a component made, by its ref:
+ * a ref that a change of the same step made names what it made, and any other names the id of what
+ * the file holds. Closes Figma's undo before the first change and after the last, so that the
+ * designer takes the step back with one undo, but before the first where `undo` is `close`, and
+ * after the last where it's `open`, as another ask makes the rest of the step. Where Figma lacks a
+ * font that a change needs, makes no change and gives each such font by its family and style. Where
+ * Figma throws at a change, or a change names a layer, a collection, a variable, a style, or a
+ * component that isn't there, takes back each change made before it, last first, but a removal,
+ * which Figma can't make again, and throws that error.
  */
 export async function changedOf(
   figma: ChangeFigma,
   changes: Change[],
+  undo?: UndoPart,
 ): Promise<Extract<Answers["change"], { made: unknown } | { fontsMissing: unknown }>> {
   const fontsMissing = await fontsMissingIn(figma, await fontsOf(figma, changes));
   if (fontsMissing.length > 0) return { fontsMissing };
   const made: Made = new Map();
   const undos: Undo[] = [];
-  figma.commitUndo();
+  if (undo !== "close") figma.commitUndo();
   try {
     for (const change of changes) undos.push(await make(figma, made, change));
   } catch (error) {
-    for (const undo of undos.reverse()) await undo();
+    for (const each of undos.reverse()) await each();
     throw error;
   }
-  figma.commitUndo();
+  if (undo !== "open") figma.commitUndo();
   return { made: Object.fromEntries(made) };
 }

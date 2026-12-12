@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 7;
+export const VERSION = 8;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -147,16 +147,23 @@ export const TEXT_FIELDS = [
  *   `fills/<index>` or `strokes/<index>`, or a number, by Figma's name of the field, such as
  *   `itemSpacing`.
  * - `set` unties `field` of the layer `layer` from any variable and gives it `value`: a paint's
- *   color with its opacity as `a`, or a number.
+ *   color with its opacity as `a`, a number, or, for `visible`, whether the layer shows.
  * - `text-style` makes a text style of the text values of the text `layer`, each field of
  *   `variables`, one of TEXT_FIELDS, tied to the variable it names.
  * - `effect-style` makes an effect style of the effects of the layer `layer`.
  * - `apply` gives the layer `layer` the text style or the effect style `style`.
  * - `detach` leaves the layer `layer` with no style of the `type` TEXT or EFFECT, its values kept.
- * - `remove` removes the variable, the collection, or the style of the id `id`.
+ * - `component` makes a component named `name` of a copy of the frame `layer`, on the frame's page
+ *   to the right of its other layers, so that the frame stays as drawn.
+ * - `variants` puts the components that `components` name into one component set named `name`,
+ *   each component's name giving its variant, as `<property>=<value>, ...`.
+ * - `instance` puts a use of the component `component` in the place of the layer `layer`, with the
+ *   layer's name, its place and size in its parent, and the characters of its texts, and hides the
+ *   layer, which a later `remove` removes once the step is kept.
+ * - `remove` removes the variable, the collection, the style, or the layer of the id `id`.
  *
- * A style's change takes its values from a layer, not from Claude Code, so that the style holds the
- * values that the layer shows.
+ * A style's or a component's change takes its values from a layer, not from Claude Code, so that
+ * it holds the values that the layer shows.
  */
 export type Change =
   | { change: "collection"; ref: string; name: string }
@@ -170,7 +177,7 @@ export type Change =
       scopes: string[];
     }
   | { change: "bind"; layer: string; field: string; variable: string }
-  | { change: "set"; layer: string; field: string; value: Color | number }
+  | { change: "set"; layer: string; field: string; value: Color | number | boolean }
   | {
       change: "text-style";
       ref: string;
@@ -181,7 +188,17 @@ export type Change =
   | { change: "effect-style"; ref: string; name: string; layer: string }
   | { change: "apply"; layer: string; style: string }
   | { change: "detach"; layer: string; type: "TEXT" | "EFFECT" }
+  | { change: "component"; ref: string; name: string; layer: string }
+  | { change: "variants"; ref: string; name: string; components: string[] }
+  | { change: "instance"; ref: string; layer: string; component: string }
   | { change: "remove"; id: string };
+
+/**
+ * How the changes of one ask `change` stand in Figma's undo: `open`, as the first part of a step
+ * whose last part a later ask makes, and `close`, as that last part, so that the designer takes
+ * the whole step back with one undo; with neither, the ask makes a whole step.
+ */
+export type UndoPart = "open" | "close";
 
 /**
  * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
@@ -189,13 +206,14 @@ export type Change =
  * the layers selected now where `layers` is empty; `images`, for the image that Figma draws of each
  * layer of the ids `layers`, and the picture of each image hash of `pictures`; `look`, for the
  * image that Figma draws of each layer of the ids `layers` as PNG, by which the look check compares
- * a frame before and after a step; and `change`, to make the changes `changes` of a step, in order.
+ * a frame before and after a step; and `change`, to make the changes `changes` of a step, in order,
+ * as the part of the step that `undo` names, where it names one.
  */
 export type ServerAsks = {
   capture: { layers: string[] };
   images: { layers: string[]; pictures: string[] };
   look: { layers: string[] };
-  change: { changes: Change[] };
+  change: { changes: Change[]; undo?: UndoPart };
 };
 
 /** An ask of the server, with the id that its answer comes back under. */
@@ -370,10 +388,10 @@ export type Answers = {
    */
   look: { layers: Array<{ id: string; png: string | null }> } | Failed;
   /**
-   * The id of each collection, variable, and style made, by the ref of the change that made it,
-   * once Figma made every change, as one step of Figma's undo; or, with no change made, each font
-   * that the changes need and Figma lacks, by its family and style, such as "Inter Bold", or what
-   * Figma said where it failed at a change.
+   * The id of each collection, variable, style, component, component set, and use of a component
+   * made, by the ref of the change that made it, once Figma made every change; or, with no change
+   * made, each font that the changes need and Figma lacks, by its family and style, such as "Inter
+   * Bold", or what Figma said where it failed at a change.
    */
   change: { made: Record<string, string> } | { fontsMissing: string[] } | Failed;
 };

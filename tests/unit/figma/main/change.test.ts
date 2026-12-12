@@ -227,9 +227,19 @@ test.each([
     'no collection is made or held under "colors"',
   ],
   [
+    "a removal of the page",
+    { change: "remove", id: "0:1" },
+    "the file holds no variable, collection, style, or layer of the id 0:1",
+  ],
+  [
+    "a layer that the file doesn't hold, for a use of a component to take its place",
+    { change: "instance", ref: "use", layer: "9:8", component: "9:9" },
+    "the file holds no layer of the id 9:8",
+  ],
+  [
     "a removal of what the file doesn't hold",
     { change: "remove", id: "VariableID:8:8" },
-    "the file holds no variable, collection, or style of the id VariableID:8:8",
+    "the file holds no variable, collection, style, or layer of the id VariableID:8:8",
   ],
   [
     "a style that's neither made nor held",
@@ -254,7 +264,9 @@ test("Given a step that removes a variable, then what the file doesn't hold, whe
       { change: "remove", id: "VariableID:3:1" },
       { change: "remove", id: "VariableID:8:8" },
     ]),
-  ).rejects.toThrow("the file holds no variable, collection, or style of the id VariableID:8:8");
+  ).rejects.toThrow(
+    "the file holds no variable, collection, style, or layer of the id VariableID:8:8",
+  );
   expect([...file.variables.keys()]).toEqual([]);
 });
 
@@ -473,4 +485,252 @@ test("Given a text style made of a layer that the file doesn't hold, when the se
     "the file holds no layer of the id 9:9",
   );
   expect([...file.styles.keys()]).toEqual([]);
+});
+
+// A row of Auto Layout at the top of the page, holding a button of the label "Start" and one of
+// "Sign in" that it places absolutely, each label of Inter Bold.
+const ROW: Layer = {
+  id: "1:1",
+  type: "FRAME",
+  layoutMode: "HORIZONTAL",
+  x: 0,
+  y: 50,
+  width: 400,
+  height: 100,
+  children: ["1:2", "1:4"],
+};
+const START: Layer = {
+  id: "1:2",
+  type: "FRAME",
+  name: "Start",
+  x: 0,
+  y: 0,
+  width: 80,
+  height: 40,
+  rotation: 0,
+  layoutPositioning: "AUTO",
+  layoutSizingHorizontal: "HUG",
+  layoutSizingVertical: "FIXED",
+  constraints: { horizontal: "MIN", vertical: "MIN" },
+  visible: true,
+  children: ["1:3"],
+};
+const START_LABEL: Layer = { id: "1:3", type: "TEXT", characters: "Start", fontName: BOLD };
+const SIGN_IN: Layer = {
+  ...START,
+  id: "1:4",
+  name: "Sign in",
+  x: 300,
+  y: 20,
+  width: 96,
+  layoutPositioning: "ABSOLUTE",
+  children: ["1:5"],
+};
+const SIGN_IN_LABEL: Layer = { ...START_LABEL, id: "1:5", characters: "Sign in" };
+const BUTTONS = [ROW, START, START_LABEL, SIGN_IN, SIGN_IN_LABEL];
+
+function component(ref: string, name: string, layer: string): Change {
+  return { change: "component", ref, name, layer };
+}
+
+function use(layer: string, component: string, ref = `use/${layer}`): Change {
+  return { change: "instance", ref, layer, component };
+}
+
+const VARIANTS: Change = {
+  change: "variants",
+  ref: "button",
+  name: "Button",
+  components: ["primary", "secondary"],
+};
+
+test("Given a row of two buttons, when the server asks the first part of a components step that makes a component of each, puts them into one set, and puts a use of each in place of its button, then the plugin main makes each beside the page's layers, places each use where its button was, hides each button, and leaves Figma's undo open", async () => {
+  const file = changedFileOf({ layers: BUTTONS });
+
+  const made = await changedOf(
+    file.figma,
+    [
+      component("primary", "Kind=Primary", "1:2"),
+      component("secondary", "Kind=Secondary", "1:4"),
+      VARIANTS,
+      use("1:2", "primary"),
+      use("1:4", "secondary"),
+    ],
+    "open",
+  );
+
+  expect(made).toEqual({
+    made: {
+      primary: "K:3",
+      secondary: "K:6",
+      button: "V:7",
+      "use/1:2": "I:8",
+      "use/1:4": "I:9",
+    },
+  });
+  expect(file.page).toEqual(["1:1", "V:7"]);
+  expect(file.layers.get("V:7")).toEqual({
+    id: "V:7",
+    type: "COMPONENT_SET",
+    name: "Button",
+    children: ["K:3", "K:6"],
+    boundVariables: {},
+  });
+  expect(file.layers.get("K:3")).toEqual({
+    ...START,
+    id: "K:3",
+    type: "COMPONENT",
+    name: "Kind=Primary",
+    x: 500,
+    y: 50,
+    children: ["C:2"],
+    boundVariables: {},
+  });
+  expect(file.layers.get("K:6")).toMatchObject({ name: "Kind=Secondary", x: 680, y: 50 });
+  expect(file.layers.get("1:1")?.children).toEqual(["I:8", "1:2", "I:9", "1:4"]);
+  expect(file.layers.get("I:8")).toEqual({
+    ...START,
+    id: "I:8",
+    type: "INSTANCE",
+    componentId: "K:3",
+    x: 500,
+    y: 50,
+    children: ["I:8;C:2"],
+    boundVariables: {},
+  });
+  expect(file.layers.get("I:9")).toEqual({
+    ...SIGN_IN,
+    id: "I:9",
+    type: "INSTANCE",
+    componentId: "K:6",
+    children: ["I:9;C:5"],
+    boundVariables: {},
+  });
+  expect(file.layers.get("I:9;C:5")?.characters).toBe("Sign in");
+  expect([file.layers.get("1:2")?.visible, file.layers.get("1:4")?.visible]).toEqual([
+    false,
+    false,
+  ]);
+  expect(file.loaded).toEqual([BOLD]);
+  expect(file.commits()).toBe(1);
+});
+
+test("Given a frame without Auto Layout of two buttons, when the server asks a step that makes a component of the first and puts a use of it in place of the second, then the plugin main places the use where the second was, with the second's label", async () => {
+  const frame: Layer = { ...ROW, layoutMode: "NONE" };
+  const file = changedFileOf({ layers: [frame, START, START_LABEL, SIGN_IN, SIGN_IN_LABEL] });
+
+  await changedOf(file.figma, [component("primary", "Button", "1:2"), use("1:4", "primary")]);
+
+  expect(file.layers.get("I:4")).toMatchObject({
+    name: "Sign in",
+    x: 300,
+    y: 20,
+    width: 96,
+    layoutPositioning: "AUTO",
+  });
+  expect(file.layers.get("I:4;C:2")?.characters).toBe("Sign in");
+  expect(file.commits()).toBe(2);
+});
+
+test("Given a button that a kept components step hid, when the server asks the last part of the step that removes it, then the plugin main removes it with its label and closes Figma's undo once", async () => {
+  const file = changedFileOf({ layers: BUTTONS });
+
+  expect(await changedOf(file.figma, [{ change: "remove", id: "1:2" }], "close")).toEqual({
+    made: {},
+  });
+  expect(file.layers.get("1:1")?.children).toEqual(["1:4"]);
+  expect([file.layers.has("1:2"), file.layers.has("1:3")]).toEqual([false, false]);
+  expect(file.commits()).toBe(1);
+});
+
+test("Given a button hidden in place of a use of a component, when the server asks the changes that take the use back, then the plugin main removes the use and shows the button again", async () => {
+  const hidden: Layer = { ...START, visible: false };
+  const instance: Layer = { ...START, id: "I:8", type: "INSTANCE", children: [] };
+  const row: Layer = { ...ROW, children: ["I:8", "1:2", "1:4"] };
+  const file = changedFileOf({ layers: [row, instance, hidden, START_LABEL, SIGN_IN] });
+
+  await changedOf(
+    file.figma,
+    [
+      { change: "remove", id: "I:8" },
+      { change: "set", layer: "1:2", field: "visible", value: true },
+    ],
+    "close",
+  );
+
+  expect(file.layers.get("1:1")?.children).toEqual(["1:2", "1:4"]);
+  expect(file.layers.get("1:2")?.visible).toBe(true);
+});
+
+test("Given a row of two buttons, when Figma fails at a later change of a components step, then the plugin main removes each use, shows each button again, and removes each set and component it made", async () => {
+  const file = changedFileOf({ layers: BUTTONS });
+
+  await expect(
+    changedOf(file.figma, [
+      component("primary", "Kind=Primary", "1:2"),
+      component("chip", "Chip", "1:4"),
+      { ...VARIANTS, components: ["primary"] },
+      use("1:2", "primary"),
+      use("1:4", "1:3"),
+    ]),
+  ).rejects.toThrow('no component is made or held under "1:3"');
+  expect(file.page).toEqual(["1:1"]);
+  expect(file.layers.get("1:1")?.children).toEqual(["1:2", "1:4"]);
+  expect(file.layers.get("1:2")?.visible).toBe(true);
+  expect([...file.layers.keys()].filter((id) => !/^1:/.test(id))).toEqual([]);
+});
+
+test("Given a label that Figma refuses to give other characters, when the server asks a use of a component of another label in place of its button, then the plugin main removes the use, takes back the component, and throws what Figma said", async () => {
+  const file = changedFileOf({ layers: BUTTONS, refuses: "characters" });
+
+  await expect(
+    changedOf(file.figma, [component("primary", "Button", "1:2"), use("1:4", "primary")]),
+  ).rejects.toThrow("in characters: can't set characters");
+  expect(file.page).toEqual(["1:1"]);
+  expect(file.layers.get("1:1")?.children).toEqual(["1:2", "1:4"]);
+  expect(file.layers.get("1:4")?.visible).toBe(true);
+});
+
+test("Given a button whose label is of a font that Figma lacks, when the server asks a use of a component in its place, then the plugin main answers the font, with nothing made", async () => {
+  const file = changedFileOf({ layers: BUTTONS, fonts: [REGULAR] });
+
+  expect(
+    await changedOf(file.figma, [component("primary", "Button", "1:2"), use("1:4", "primary")]),
+  ).toEqual({ fontsMissing: ["Inter Bold"] });
+  expect(file.page).toEqual(["1:1"]);
+});
+
+test("Given a text, when the server asks a use of a component in its place, then the plugin main loads the text's own font before it finds the component missing", async () => {
+  const file = changedFileOf({ layers: BUTTONS });
+
+  await expect(changedOf(file.figma, [use("1:3", "9:9")])).rejects.toThrow(
+    'no component is made or held under "9:9"',
+  );
+  expect(file.loaded).toEqual([BOLD]);
+});
+
+test("Given an icon that holds no text, when the server asks a use of a component in its place, then the plugin main loads no font", async () => {
+  const icon: Layer = { id: "1:6", type: "RECTANGLE" };
+  const file = changedFileOf({ layers: [...BUTTONS, icon] });
+
+  await expect(changedOf(file.figma, [use("1:6", "9:9")])).rejects.toThrow(
+    'no component is made or held under "9:9"',
+  );
+  expect(file.loaded).toEqual([]);
+});
+
+test("Given a button of an icon and a label, when the server asks a use of a component of it in place of another such button, then the plugin main gives the use the other's label and leaves its icon as the component gives it", async () => {
+  const icon: Layer = { id: "1:6", type: "RECTANGLE", fills: [FILL] };
+  const otherIcon: Layer = { ...icon, id: "1:7" };
+  const start: Layer = { ...START, children: ["1:6", "1:3"] };
+  const signIn: Layer = { ...SIGN_IN, children: ["1:7", "1:5"] };
+  const file = changedFileOf({
+    layers: [ROW, start, START_LABEL, icon, signIn, SIGN_IN_LABEL, otherIcon],
+  });
+
+  await changedOf(file.figma, [component("primary", "Button", "1:2"), use("1:4", "primary")]);
+
+  expect(file.layers.get("I:5")?.children).toEqual(["I:5;C:2", "I:5;C:3"]);
+  expect(file.layers.get("I:5;C:2")).toEqual({ ...icon, id: "I:5;C:2", boundVariables: {} });
+  expect(file.layers.get("I:5;C:3")?.characters).toBe("Sign in");
 });

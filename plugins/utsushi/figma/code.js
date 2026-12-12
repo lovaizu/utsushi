@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 7;
+  var VERSION = 8;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -140,11 +140,14 @@
       throw new Error(`no variable is made or held under "${name}"`);
     return variable;
   }
-  async function layerOf(figma2, id) {
+  async function layerIfAny(figma2, id) {
     const node = await figma2.getNodeByIdAsync(id);
-    if (node === null || node.type === "PAGE" || node.type === "DOCUMENT") {
+    return node === null || node.type === "PAGE" || node.type === "DOCUMENT" ? null : node;
+  }
+  async function layerOf(figma2, id) {
+    const node = await layerIfAny(figma2, id);
+    if (node === null)
       throw new Error(`the file holds no layer of the id ${id}`);
-    }
     return node;
   }
   function repaint(layer, field, write) {
@@ -275,10 +278,93 @@
     const style = await styleOf(figma2, made, change.style);
     return restyle(layer, style.type === "TEXT" ? "TEXT" : "EFFECT", style.id);
   }
+  var BESIDE = 100;
+  function placeOf2(layer) {
+    let top = layer;
+    while (top.parent !== null && top.parent.type !== "PAGE")
+      top = top.parent;
+    return { page: top.parent, top };
+  }
+  async function makeComponent(figma2, made, change) {
+    const layer = await layerOf(figma2, change.layer);
+    const { page, top } = placeOf2(layer);
+    const right = Math.max(...page.children.map((each) => each.x + each.width));
+    const copy = layer.clone();
+    page.appendChild(copy);
+    copy.x = right + BESIDE;
+    copy.y = top.y;
+    const component = figma2.createComponentFromNode(copy);
+    component.name = change.name;
+    made.set(change.ref, component.id);
+    return () => {
+      if (!component.removed)
+        component.remove();
+    };
+  }
+  async function componentOf(figma2, made, name) {
+    const node = await figma2.getNodeByIdAsync(made.get(name) ?? name);
+    if (node?.type !== "COMPONENT")
+      throw new Error(`no component is made or held under "${name}"`);
+    return node;
+  }
+  async function makeVariants(figma2, made, change) {
+    const components = await Promise.all(change.components.map((name) => componentOf(figma2, made, name)));
+    const set = figma2.combineAsVariants(components, placeOf2(components[0]).page);
+    set.name = change.name;
+    made.set(change.ref, set.id);
+    return () => set.remove();
+  }
+  function placed(used, layer, parent) {
+    const isAutoLayout = "layoutMode" in parent && parent.layoutMode !== "NONE";
+    used.name = layer.name;
+    if (isAutoLayout)
+      used.layoutPositioning = layer.layoutPositioning;
+    used.rotation = layer.rotation;
+    if (!isAutoLayout || layer.layoutPositioning === "ABSOLUTE") {
+      used.x = layer.x;
+      used.y = layer.y;
+    }
+    used.resize(layer.width, layer.height);
+    used.layoutSizingHorizontal = layer.layoutSizingHorizontal;
+    used.layoutSizingVertical = layer.layoutSizingVertical;
+    used.constraints = layer.constraints;
+    used.visible = layer.visible;
+  }
+  function retyped(layer, used) {
+    if (layer.type === "TEXT" && used.type === "TEXT") {
+      if (used.characters !== layer.characters)
+        used.characters = layer.characters;
+      return;
+    }
+    if (!("children" in layer) || !("children" in used))
+      return;
+    layer.children.forEach((child, at) => retyped(child, used.children[at]));
+  }
+  async function makeInstance(figma2, made, change) {
+    const layer = await layerOf(figma2, change.layer);
+    const component = await componentOf(figma2, made, change.component);
+    const parent = layer.parent;
+    const used = component.createInstance();
+    parent.insertChild(parent.children.findIndex((child) => child.id === layer.id), used);
+    const shows = layer.visible;
+    try {
+      placed(used, layer, parent);
+      retyped(layer, used);
+    } catch (error) {
+      used.remove();
+      throw error;
+    }
+    layer.visible = false;
+    made.set(change.ref, used.id);
+    return () => {
+      used.remove();
+      layer.visible = shows;
+    };
+  }
   async function remove(figma2, id) {
-    const found = await figma2.variables.getVariableByIdAsync(id) ?? await figma2.variables.getVariableCollectionByIdAsync(id) ?? await figma2.getStyleByIdAsync(id);
+    const found = await figma2.variables.getVariableByIdAsync(id) ?? await figma2.variables.getVariableCollectionByIdAsync(id) ?? await figma2.getStyleByIdAsync(id) ?? await layerIfAny(figma2, id);
     if (found === null) {
-      throw new Error(`the file holds no variable, collection, or style of the id ${id}`);
+      throw new Error(`the file holds no variable, collection, style, or layer of the id ${id}`);
     }
     found.remove();
     return () => {
@@ -305,6 +391,12 @@
       return apply(figma2, made, change);
     if (change.change === "detach")
       return restyle(await layerOf(figma2, change.layer), change.type, "");
+    if (change.change === "component")
+      return makeComponent(figma2, made, change);
+    if (change.change === "variants")
+      return makeVariants(figma2, made, change);
+    if (change.change === "instance")
+      return makeInstance(figma2, made, change);
     return remove(figma2, change.id);
   }
   async function textOf(figma2, id) {
@@ -330,10 +422,20 @@
       return [text.fontName];
     return text.getRangeAllFontNames(0, text.characters.length);
   }
+  async function textsIn(figma2, id) {
+    const node = await figma2.getNodeByIdAsync(id);
+    if (node?.type === "TEXT")
+      return [node];
+    return node !== null && "findAllWithCriteria" in node ? node.findAllWithCriteria({ types: ["TEXT"] }) : [];
+  }
   async function fontsOf(figma2, changes) {
     const fonts = [];
     const madeText = new Map;
     for (const change of changes) {
+      if (change.change === "instance") {
+        fonts.push(...(await textsIn(figma2, change.layer)).flatMap(fontsIn));
+        continue;
+      }
       if (change.change === "text-style" || change.change === "effect-style") {
         madeText.set(change.ref, change.change === "text-style");
       }
@@ -360,22 +462,24 @@
     }
     return missing;
   }
-  async function changedOf(figma2, changes) {
+  async function changedOf(figma2, changes, undo) {
     const fontsMissing = await fontsMissingIn(figma2, await fontsOf(figma2, changes));
     if (fontsMissing.length > 0)
       return { fontsMissing };
     const made = new Map;
     const undos = [];
-    figma2.commitUndo();
+    if (undo !== "close")
+      figma2.commitUndo();
     try {
       for (const change of changes)
         undos.push(await make(figma2, made, change));
     } catch (error) {
-      for (const undo of undos.reverse())
-        await undo();
+      for (const each of undos.reverse())
+        await each();
       throw error;
     }
-    figma2.commitUndo();
+    if (undo !== "open")
+      figma2.commitUndo();
     return { made: Object.fromEntries(made) };
   }
 
@@ -425,7 +529,7 @@
       return drawnOf(figma2, ask.layers, ask.pictures);
     if (ask.ask === "look")
       return looksOf(figma2, ask.layers);
-    return changedOf(figma2, ask.changes);
+    return changedOf(figma2, ask.changes, ask.undo);
   }
   async function answerOf(figma2, ask) {
     if (isFileAsk(ask)) {

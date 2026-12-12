@@ -308,7 +308,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 7. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 8. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
 

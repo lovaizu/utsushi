@@ -92,8 +92,26 @@ components. Utsushi refuses a step of a kind that comes before one that the requ
    Utsushi refuses a style whose values differ from those of the layer, and names the change and
    both values. Where Utsushi says that Figma lacks a font, take the step again without the texts
    of that font, and tell the designer which fonts to install.
-3. TODO(rn@ccpm): take the components step, which makes each component once with every variant and
-   ties its uses to it, as task 019 makes it.
+3. Take the components step: call `mcp__utsushi__organize` with `"step": "components"`, and
+   changes that make the components and their sets, then put a use of a component in the place of
+   each layer that it stands for:
+   - `component` makes a component of a copy of a layer of the type `FRAME`, beside the page's
+     frames, so that the layer stays as drawn. Make it of one of the layers that the component
+     stands for.
+   - `variants` puts the components of one part into one component set, such as a button's states
+     or kinds. Name each of its components by its variant, with the same properties in each, such
+     as `State=Default` and `State=Hover`.
+   - `instance` puts a use of a component in the place of a layer inside a frame, the layer that
+     the component copies among them. The use keeps the layer's name, its place and size, and the
+     characters of its texts, and Utsushi removes the layer once the step is kept.
+
+   Make a component of a part that the frames repeat, or that names a role of the design, such as
+   a button or a card, and make each component once: layers that differ only in the characters of
+   their texts take one component, and layers that differ in another value take a variant each.
+   Where the read's `components` holds a component of those values, put a use of it, by its id,
+   in place of each layer instead of making another. Utsushi refuses a use whose component differs
+   from the layer in any other value, and names the change, the layer, and both values. Where
+   Utsushi says that Figma lacks a font, take the step again without the layers of that font.
 
 When Utsushi refuses a step or takes it back, its result says why and what to do. Mend the changes
 as it says, and take the step again. After two more tries, tell the designer what Utsushi still
@@ -101,8 +119,7 @@ refuses.
 
 ## Reply
 
-End the turn with what you organized: the collections, the tokens, and the styles that you made,
-with the frames whose layers you tied to them, and each step that Utsushi refused or took back,
-with why. Where
-the result says that a step stands unchecked, tell the designer that Figma's undo takes it back as
-one step.
+End the turn with what you organized: the collections, the tokens, the styles, and the components
+that you made, with the frames whose layers you tied to them, and each step that Utsushi refused or
+took back, with why. Where the result says that a step stands unchecked, tell the designer that
+Figma's undo takes it back as one step.

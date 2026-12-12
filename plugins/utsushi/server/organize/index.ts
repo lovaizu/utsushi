@@ -12,6 +12,7 @@ import {
 } from "../../protocol";
 import { isJson, type Captured, type Export, type Json } from "../design/capture";
 import { isSameLook, WrongImage } from "../look";
+import { unkeptByUse } from "./components";
 import {
   changedText,
   effectsIn,
@@ -62,10 +63,34 @@ export class Order {
   }
 }
 
-/** Gives the ids of the layers whose fields `changes` tie or set, once each, in their order. */
+/**
+ * Gives the ids of the layers that `changes` change or take values from, once each, in their
+ * order.
+ */
 export function layersOf(changes: Change[]): string[] {
   const layers = changes.flatMap((change) => ("layer" in change ? [change.layer] : []));
   return [...new Set(layers)];
+}
+
+// The component change of `changes` that makes the ref `ref`, where one does.
+function componentMade(ref: string, changes: Change[]) {
+  return changes.find(
+    (change): change is Extract<Change, { change: "component" }> =>
+      change.change === "component" && change.ref === ref,
+  );
+}
+
+/**
+ * Gives the ids of the layers whose capture the organizer checks `changes` against, once each: the
+ * layers of layersOf(), then each component of the file that a use of a component names.
+ */
+export function layersToCapture(changes: Change[]): string[] {
+  const components = changes.flatMap((change) =>
+    change.change === "instance" && componentMade(change.component, changes) === undefined
+      ? [change.component]
+      : [],
+  );
+  return [...new Set([...layersOf(changes), ...components])];
 }
 
 function textOf(value: Value): string {
@@ -174,6 +199,57 @@ function checkMade(
   }
 }
 
+// Throws Altering where the change `component`, the `at`th of its step, makes a component of a
+// layer other than a frame.
+function checkComponent(
+  component: Extract<Change, { change: "component" }>,
+  at: number,
+  captured: Captured,
+): void {
+  const { type } = layerIn(captured, component.layer).document;
+  if (type === "FRAME") return;
+  throw new Altering(
+    `change ${at} makes a component of the layer ${component.layer}, a ${String(type)}; make a component of a frame, whose look a component keeps whole`,
+  );
+}
+
+// The layer, as Figma's export holds it, whose values a use of the component `name`, which the
+// `at`th change of its step names, gives: the layer that a component change of the step copies, or
+// the component of the file of that id; throws Altering where the file's layer of that id isn't a
+// component.
+function componentLayerOf(name: string, at: number, captured: Captured, changes: Change[]): Json {
+  const made = componentMade(name, changes);
+  if (made !== undefined) return layerIn(captured, made.layer).document;
+  const { document } = layerIn(captured, name);
+  if (document.type === "COMPONENT") return document;
+  throw new Altering(
+    `change ${at} puts a use of the layer ${name} in place of a layer, but the layer ${name} is a ${String(document.type)}, not a component; name a component as the design read gives it, or make one in this step`,
+  );
+}
+
+// Throws Altering where the change `instance`, the `at`th of its step, puts a use of a component
+// in place of a frame at the top of its page, or of a layer whose values the component doesn't
+// give.
+function checkInstance(
+  instance: Extract<Change, { change: "instance" }>,
+  at: number,
+  captured: Captured,
+  changes: Change[],
+): void {
+  const { layer, component } = instance;
+  const { top, document } = layerIn(captured, layer);
+  if (top === layer) {
+    throw new Altering(
+      `change ${at} puts a use of a component in place of the frame ${layer} at the top of its page, whose look the check compares before and after the step; put uses of components in place of layers inside a frame`,
+    );
+  }
+  const unkept = unkeptByUse(document, componentLayerOf(component, at, captured, changes));
+  if (unkept === undefined) return;
+  throw new Altering(
+    `change ${at} would change ${unkept.field} of the layer ${unkept.layer} from ${unkept.held} to ${unkept.given}, as a use of the component "${component}" gives it; put in its place a use of a component of the same values`,
+  );
+}
+
 /** A style that a change names: one that a change of its step makes, or one of the file. */
 type Named =
   | { made: Extract<Change, { change: "text-style" | "effect-style" }> }
@@ -227,18 +303,22 @@ function checkApply(
 /**
  * Gives the ids of the layers at the top of their pages that `changes` touch, once each, in the
  * order of the changes, where every change keeps each value that the look rests on, as `captured`,
- * the capture of the layers that layersOf() gives, holds it: each `bind` ties a variable whose value
- * is the one that its field holds; each `text-style` takes a text whose characters share their
- * values, and ties each field to a variable of the value that the text holds there; each
- * `effect-style` takes a layer of shadows alone; and each `apply` gives a layer a style of the
- * values that it holds. `changes` name each variable and style of the file by its id, as withIds()
- * gives them. Throws Altering, naming the change by its place and the value, where a field holds no
- * value to keep, where the file doesn't hold the value of a variable that a change names, as it
- * stands for a variable of another file or for itself, or lies in a collection that the file doesn't
- * hold, where a variable's value isn't the one that its field holds, where a text style's text
- * isn't a text whose characters share their values, where an effect style's layer holds an effect
- * other than a shadow, or none, or where a style gives a value other than the one that its layer
- * holds.
+ * the capture of the layers that layersToCapture() gives, holds it: each `bind` ties a variable
+ * whose value is the one that its field holds; each `text-style` takes a text whose characters
+ * share their values, and ties each field to a variable of the value that the text holds there;
+ * each `effect-style` takes a layer of shadows alone; each `apply` gives a layer a style of the
+ * values that it holds; each `component` copies a frame; and each `instance` puts in place of a
+ * layer inside a frame a use of a component that gives each of its values, but those that the use
+ * takes from the layer, as components.ts's unkeptByUse() says. `changes` name each variable and
+ * style of the file by its id, as withIds() gives them. Throws Altering, naming the change by its
+ * place and the value, where a field holds no value to keep, where the file doesn't hold the value
+ * of a variable that a change names, as it stands for a variable of another file or for itself, or
+ * lies in a collection that the file doesn't hold, where a variable's value isn't the one that its
+ * field holds, where a text style's text isn't a text whose characters share their values, where an
+ * effect style's layer holds an effect other than a shadow, or none, where a style gives a value
+ * other than the one that its layer holds, where a component copies a layer other than a frame,
+ * where a use of a component names a layer of the file that isn't a component, takes the place of
+ * a frame at the top of its page, or gives a value other than the one that its layer holds.
  */
 export function framesOf(changes: Change[], captured: Captured): string[] {
   changes.forEach((change, at) => {
@@ -246,6 +326,8 @@ export function framesOf(changes: Change[], captured: Captured): string[] {
     if (change.change === "text-style" || change.change === "effect-style") {
       checkMade(change, at + 1, captured, changes);
     }
+    if (change.change === "component") checkComponent(change, at + 1, captured);
+    if (change.change === "instance") checkInstance(change, at + 1, captured, changes);
   });
   changes.forEach((change, at) => {
     if (change.change === "apply") checkApply(change, at + 1, captured, changes);
@@ -313,11 +395,32 @@ function styleBackOf(
   return { change: "apply", layer, style: before.id };
 }
 
+// The changes that take back the use of a component that `instance` put in place of its layer,
+// which `made` gives by its ref: the use removed, and the layer shown or hidden again, as `captured`
+// holds it, tied again to the variable that it was tied to, where it was.
+function useBackOf(
+  instance: Extract<Change, { change: "instance" }>,
+  captured: Captured,
+  made: Record<string, string>,
+): Change[] {
+  const { layer } = instance;
+  const { document } = layerIn(captured, layer);
+  const tied = tiedIn(document, "visible");
+  return [
+    { change: "remove", id: made[instance.ref]! },
+    tied === undefined
+      ? { change: "set", layer, field: "visible", value: document.visible !== false }
+      : { change: "bind", layer, field: "visible", variable: tied },
+  ];
+}
+
 /**
  * Gives the changes that take back the step of `changes`, which framesOf() let through against
- * `captured`, and which made what `made` names by each ref: each field that it tied and each style
- * that it gave set back, as `captured` holds it, in the reverse order of the changes, then each
- * style that it made removed, then each variable, then each collection.
+ * `captured`, and which made what `made` names by each ref: each field that it tied, each style
+ * that it gave, and each layer whose place a use of a component took, set back, as `captured` holds
+ * it, in the reverse order of the changes, with each such use removed; then each component set that
+ * it made removed, with the components in it, then each other component, then each style, then
+ * each variable, then each collection.
  */
 export function undoOf(
   changes: Change[],
@@ -325,20 +428,36 @@ export function undoOf(
   made: Record<string, string>,
 ): Change[] {
   const backward = [...changes].reverse();
+  const inSets = new Set(
+    changes.flatMap((change) => (change.change === "variants" ? change.components : [])),
+  );
   const removed = (...kinds: Array<Change["change"]>): Change[] =>
     backward.flatMap((change) =>
-      kinds.includes(change.change) && "ref" in change
+      kinds.includes(change.change) && "ref" in change && !inSets.has(change.ref)
         ? [{ change: "remove", id: made[change.ref]! } as Change]
         : [],
     );
   const back = (change: Change): Change[] => {
     if (change.change === "bind") return [backOf(change, captured)];
+    if (change.change === "instance") return useBackOf(change, captured, made);
     return change.change === "apply" ? [styleBackOf(change, captured, changes)] : [];
   };
   return [
     ...backward.flatMap(back),
+    ...removed("variants"),
+    ...removed("component"),
     ...removed("text-style", "effect-style"),
     ...removed("variable"),
     ...removed("collection"),
   ];
+}
+
+/**
+ * Gives the changes that end the step of `changes` once it's kept: each layer removed whose place a
+ * use of a component took, none where no use did.
+ */
+export function finishOf(changes: Change[]): Change[] {
+  return changes.flatMap((change) =>
+    change.change === "instance" ? [{ change: "remove", id: change.layer } as Change] : [],
+  );
 }

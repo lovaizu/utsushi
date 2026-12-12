@@ -151,26 +151,142 @@ const readApply: Reader = (given, wrong) => ({
   style: textOf(given, "style", wrong),
 });
 
+const readComponent: Reader = (given, wrong) => ({
+  change: "component",
+  ref: textOf(given, "ref", wrong),
+  name: textOf(given, "name", wrong),
+  layer: textOf(given, "layer", wrong),
+});
+
+const readVariants: Reader = (given, wrong) => {
+  const { components } = given;
+  if (
+    !Array.isArray(components) ||
+    components.length === 0 ||
+    !components.every((each) => typeof each === "string" && each !== "")
+  ) {
+    throw wrong(`its "components" must be a list of the refs of the components it puts together`);
+  }
+  return {
+    change: "variants",
+    ref: textOf(given, "ref", wrong),
+    name: textOf(given, "name", wrong),
+    components,
+  };
+};
+
+const readInstance: Reader = (given, wrong) => ({
+  change: "instance",
+  ref: textOf(given, "ref", wrong),
+  layer: textOf(given, "layer", wrong),
+  component: textOf(given, "component", wrong),
+});
+
 // The changes that each kind of step takes, by the name in their field "change".
 const READERS: Record<Step, Record<string, Reader>> = {
   variables: { collection: readCollection, variable: readVariable, bind: readBind },
   styles: { "text-style": readTextStyle, "effect-style": readEffectStyle, apply: readApply },
-  // TODO(rn@ccpm): the changes of a components step, which make each component once with every
-  // variant and tie its uses to it, as task 019 makes them.
-  components: {},
+  components: { component: readComponent, variants: readVariants, instance: readInstance },
 };
+
+/**
+ * The form of the id of a component of the file, as Figma gives the id of a layer that lies in no
+ * use of a component, such as 4:2.
+ */
+export const COMPONENT_ID = /^\d+:\d+$/;
+
+// A variant's name, as Figma writes it: each property and its value, such as "Size=Large,
+// State=Hover".
+const VARIANT_NAME = /^[^=,]+=[^=,]+(,[^=,]+=[^=,]+)*$/;
 
 function refOf(change: Change): string | undefined {
   return "ref" in change ? change.ref : undefined;
 }
 
+// The variant that the name `name` gives, each property by its name, or undefined where the name
+// doesn't take the form of a variant's.
+function variantOf(name: string): Map<string, string> | undefined {
+  if (!VARIANT_NAME.test(name)) return undefined;
+  const pairs = name.split(",").map((pair) => pair.split("=").map((part) => part.trim()));
+  return new Map(pairs as Array<[string, string]>);
+}
+
+// Why the variants that the names `names` give can't share one component set, or undefined where
+// they can.
+function variantsWrong(names: string[]): string | undefined {
+  const variants = names.map(variantOf);
+  const unnamed = names.find((_, at) => variants[at] === undefined);
+  if (unnamed !== undefined) {
+    return `the component name "${unnamed}" gives no variant; name each component of a set by its variant, such as "Size=Large, State=Hover"`;
+  }
+  const properties = variants.map((variant) => [...variant!.keys()].toSorted().join(", "));
+  const other = names.find((_, at) => properties[at] !== properties[0]);
+  if (other !== undefined) {
+    return `the component names "${names[0]}" and "${other}" give other properties; give each component of a set the same properties`;
+  }
+  const values = variants.map((variant) => [...variant!.entries()].toSorted().join(";"));
+  const same = names.find((_, at) => values.indexOf(values[at]!) !== at);
+  if (same !== undefined) {
+    return `two components of the set give the variant "${same}"; give each its own values`;
+  }
+  return undefined;
+}
+
+// Why the components that the change `variants` names can't be one component set of `made`, the
+// component changes of the step by their refs, where `taken` holds the components that an earlier
+// set took; or undefined where they can.
+function setWrong(
+  variants: Extract<Change, { change: "variants" }>,
+  made: Map<string, Extract<Change, { change: "component" }>>,
+  taken: Set<string>,
+): string | undefined {
+  const named = variants.components;
+  const unmade = named.find((ref) => !made.has(ref));
+  if (unmade !== undefined) {
+    return `its "components" names "${unmade}", which no component change of this step makes; put together only components that the step makes`;
+  }
+  const twice = named.find((ref, at) => taken.has(ref) || named.indexOf(ref) !== at);
+  if (twice !== undefined) {
+    return `the component "${twice}" takes more than one place in the component sets; put each component in one`;
+  }
+  return variantsWrong(named.map((ref) => made.get(ref)!.name));
+}
+
+// Throws WrongChange where a use of a component names neither a component that the step makes nor
+// the id of one, or where a set can't be made of the components it names.
+function checkComponents(changes: Change[]): void {
+  const made = new Map(
+    changes.flatMap((change) => (change.change === "component" ? [[change.ref, change]] : [])),
+  );
+  const taken = new Set<string>();
+  changes.forEach((change, at) => {
+    const wrong = (what: string) =>
+      new WrongChange(`change ${at + 1} of the components step: ${what}`);
+    if (change.change === "instance") {
+      if (made.has(change.component) || COMPONENT_ID.test(change.component)) return;
+      throw wrong(
+        `its "component" must be the ref of a component that this step makes, or the id of a component of the file, such as 4:2, as the design read gives it`,
+      );
+    }
+    if (change.change !== "variants") return;
+    const why = setWrong(change, made, taken);
+    if (why !== undefined) throw wrong(why);
+    for (const ref of change.components) taken.add(ref);
+  });
+}
+
 /**
  * Gives the changes `given` of a step of the kind `step`, as Claude Code gave them, in their order:
- * for a variables step, each a `collection`, a `variable`, or a `bind` of the protocol's Change,
- * and for a styles step, each a `text-style`, an `effect-style`, or an `apply`, with no field
- * besides, a `text-style` that ties no variable holding `variables` as an empty map. Throws WrongChange, naming the change by its place and the form that it
- * takes, where a change isn't one that the step takes, where a field of it is missing or out of
- * its form, or where two changes make what one ref names.
+ * for a variables step, each a `collection`, a `variable`, or a `bind` of the protocol's Change;
+ * for a styles step, each a `text-style`, an `effect-style`, or an `apply`; and for a components
+ * step, each a `component`, a `variants`, or an `instance`; with no field besides, a `text-style`
+ * that ties no variable holding `variables` as an empty map. Throws WrongChange, naming the change
+ * by its place and the form that it takes, where a change isn't one that the step takes, where a
+ * field of it is missing or out of its form, where two changes make what one ref names, where a use
+ * of a component names neither a component that the step makes nor the id of one, or where a
+ * component set names a component that the step doesn't make, takes a component that another place
+ * of a set takes, or takes components whose names give no variant, other properties, or the same
+ * values.
  */
 export function changesOf(step: Step, given: unknown[]): Change[] {
   const readers = READERS[step];
@@ -181,13 +297,7 @@ export function changesOf(step: Step, given: unknown[]): Change[] {
     const kind = isJson(each) ? each.change : undefined;
     const reader =
       typeof kind === "string" && Object.hasOwn(readers, kind) ? readers[kind] : undefined;
-    if (reader === undefined) {
-      throw wrong(
-        kinds.length === 0
-          ? `a ${step} step takes no change yet`
-          : `its "change" must be one of ${kinds.join(", ")}`,
-      );
-    }
+    if (reader === undefined) throw wrong(`its "change" must be one of ${kinds.join(", ")}`);
     return reader(each as Json, wrong);
   });
   const refs = changes.map(refOf).filter((ref) => ref !== undefined);
@@ -197,5 +307,6 @@ export function changesOf(step: Step, given: unknown[]): Change[] {
       `two changes of the ${step} step make the ref "${twice}"; give each its own`,
     );
   }
+  checkComponents(changes);
   return changes;
 }

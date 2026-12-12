@@ -517,3 +517,119 @@ test("Given a plugin that stops answering as a step that differs is taken back, 
     /and taking the step back failed: the Utsushi plugin .* didn't answer within 0.02 seconds/,
   );
 });
+
+// A button of the id `id` inside the frame 1:1, as Figma's export holds it.
+function button(id: string) {
+  return { id, name: "Button", type: "FRAME", fills: [{ type: "SOLID", color: WHITE }] };
+}
+
+// A capture of the buttons 1:2 and 1:3 inside the frame 1:1, and of the file's component 4:2 of
+// the same values.
+const BUTTONS = {
+  capture: {
+    ...capture().capture,
+    layers: [button("1:2"), button("1:3"), { ...button("4:2"), type: "COMPONENT" }].map(
+      (document) => ({
+        id: document.id,
+        top: document.id === "4:2" ? "4:1" : "1:1",
+        json: { document },
+      }),
+    ),
+  },
+};
+
+const COMPONENTS_STEP = {
+  file: FILE,
+  step: "components" as const,
+  changes: [
+    { change: "component", ref: "button", name: "Button", layer: "1:2" },
+    { change: "instance", ref: "use/1", layer: "1:2", component: "button" },
+    { change: "instance", ref: "use/2", layer: "1:3", component: "4:2" },
+  ],
+};
+const COMPONENTS_MADE = { made: { button: "K:1", "use/1": "I:2", "use/2": "I:3" } };
+
+test("Given a plugin open in the file, when Claude Code takes a components step that makes a component and puts uses of it and of one of the file in place of two buttons, then the server captures the buttons and the file's component, leaves Figma's undo open while it judges the step, and closes it as it removes the buttons", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(
+    plugins,
+    FILE,
+    answers([PNG, PNG], [COMPONENTS_MADE, { made: {} }], BUTTONS),
+  );
+
+  const told = await takeStep(plugins, new Order(), COMPONENTS_STEP);
+
+  const id = expect.any(String);
+  expect(plugin.asks).toEqual([
+    { id, ask: "capture", layers: ["1:2", "1:3", "4:2"] },
+    { id, ask: "look", layers: ["1:1"] },
+    { id, ask: "change", changes: COMPONENTS_STEP.changes as Change[], undo: "open" },
+    { id, ask: "look", layers: ["1:1"] },
+    {
+      id,
+      ask: "change",
+      changes: [
+        { change: "remove", id: "1:2" },
+        { change: "remove", id: "1:3" },
+      ],
+      undo: "close",
+    },
+  ]);
+  expect(told).toBe(
+    [
+      'The components step is made and kept in the Figma file "Landing page", as one step of Figma\'s undo.',
+      "The frames 1:1 look the same before and after it, by every pixel.",
+      "It made, by each ref: button: K:1, use/1: I:2, use/2: I:3.",
+    ].join("\n"),
+  );
+});
+
+test("Given a components step whose frame looks otherwise after it, when Claude Code takes it, then the server takes it back as the last part of its step of Figma's undo, and removes no button", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(
+    plugins,
+    FILE,
+    answers([PNG, OTHER], [COMPONENTS_MADE, { made: {} }], BUTTONS),
+  );
+
+  await expect(takeStep(plugins, new Order(), COMPONENTS_STEP)).rejects.toThrow(
+    /^the components step was taken back in the Figma file "Landing page", as the frames 1:1 looked otherwise after it/,
+  );
+  await Bun.sleep(0);
+  expect(plugin.asks.at(-1)).toEqual({
+    id: expect.any(String),
+    ask: "change",
+    changes: [
+      { change: "remove", id: "I:3" },
+      { change: "set", layer: "1:3", field: "visible", value: true },
+      { change: "remove", id: "I:2" },
+      { change: "set", layer: "1:2", field: "visible", value: true },
+      { change: "remove", id: "K:1" },
+    ],
+    undo: "close",
+  });
+});
+
+test("Given Figma failing to remove the buttons of a kept components step, when Claude Code takes it, then the server says that the step is kept and that the buttons stay hidden, naming each", async () => {
+  const plugins = new Plugins();
+  openPlugin(
+    plugins,
+    FILE,
+    answers([PNG, PNG], [COMPONENTS_MADE, { failed: "Error: locked" }], BUTTONS),
+  );
+
+  await expect(takeStep(plugins, new Order(), COMPONENTS_STEP)).rejects.toThrow(
+    new Unstepped(
+      `the components step is kept in the Figma file "Landing page", as its frames look the same before and after it, but the layers 1:2, 1:3, in whose place it put uses of components, stay there hidden, as removing them failed: Figma said: Error: locked; don't take the step again, and tell the designer that they may delete those hidden layers`,
+    ),
+  );
+});
+
+test("Given a plugin that stops answering as the buttons of a kept components step are removed, when Claude Code takes it, then the server says that the buttons stay hidden, naming why", async () => {
+  const plugins = new Plugins(20);
+  openPlugin(plugins, FILE, answers([PNG, PNG], [COMPONENTS_MADE, undefined], BUTTONS));
+
+  await expect(takeStep(plugins, new Order(), COMPONENTS_STEP)).rejects.toThrow(
+    /stay there hidden, as removing them failed: the Utsushi plugin .* didn't answer within 0.02 seconds.*; don't take the step again/,
+  );
+});

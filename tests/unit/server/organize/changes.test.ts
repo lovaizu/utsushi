@@ -78,12 +78,13 @@ test("Given a change that isn't an object, when the organizer reads it, then it 
   );
 });
 
-test("Given a components step with a change, when the organizer reads it, then it refuses, saying that a components step takes no change yet", () => {
+test("Given a change of a kind that a components step doesn't take, when the organizer reads it, then it refuses, naming the kinds it takes", () => {
   expect(() => changesOf("components", [COLLECTION])).toThrow(
-    new WrongChange("change 1 of the components step: a components step takes no change yet"),
+    new WrongChange(
+      'change 1 of the components step: its "change" must be one of component, variants, instance',
+    ),
   );
 });
-
 const TEXT_STYLE = {
   change: "text-style",
   ref: "heading",
@@ -203,6 +204,115 @@ test("Given two changes that make the same ref, when the organizer reads them, t
   expect(() => changesOf("variables", [COLLECTION, { ...WHITE, ref: "primitives" }])).toThrow(
     new WrongChange(
       'two changes of the variables step make the ref "primitives"; give each its own',
+    ),
+  );
+});
+
+// A component that a components step makes of the layer `layer`, under the ref `ref`, named `name`.
+function component(ref: string, name: string, layer = "1:2") {
+  return { change: "component", ref, name, layer };
+}
+
+function variants(...components: string[]) {
+  return { change: "variants", ref: "button", name: "Button", components };
+}
+
+const PRIMARY = component("primary", "Kind=Primary, State=Default");
+const SECONDARY = component("secondary", "State=Default, Kind=Secondary", "1:4");
+
+test("Given a components step that makes two components, puts them into one set, and puts uses of one and of a component of the file in place of layers, when the organizer reads it, then it gives the changes as they came, in order", () => {
+  const changes = [
+    PRIMARY,
+    SECONDARY,
+    variants("primary", "secondary"),
+    { change: "instance", ref: "use/1", layer: "1:2", component: "primary" },
+    { change: "instance", ref: "use/2", layer: "1:6", component: "4:2" },
+  ];
+
+  expect(changesOf("components", changes)).toEqual(changes as never);
+});
+
+test.each([
+  ["a list of no component", []],
+  ["a component that isn't a ref", [1]],
+  ["a ref that is empty", [""]],
+])(
+  "Given a component set of %s, when the organizer reads it, then it refuses, naming the field",
+  (_, components) => {
+    expect(() => changesOf("components", [{ ...variants(), components } as unknown])).toThrow(
+      new WrongChange(
+        'change 1 of the components step: its "components" must be a list of the refs of the components it puts together',
+      ),
+    );
+  },
+);
+
+test("Given a use of a component that names neither a component of the step nor the id of one, when the organizer reads it, then it refuses, naming the field and what it takes", () => {
+  expect(() =>
+    changesOf("components", [
+      PRIMARY,
+      { change: "instance", ref: "use", layer: "1:6", component: "Button" },
+    ]),
+  ).toThrow(
+    new WrongChange(
+      'change 2 of the components step: its "component" must be the ref of a component that this step makes, or the id of a component of the file, such as 4:2, as the design read gives it',
+    ),
+  );
+});
+
+test("Given a component set that names a component that the step doesn't make, when the organizer reads it, then it refuses, naming the component", () => {
+  expect(() => changesOf("components", [PRIMARY, variants("primary", "4:2")])).toThrow(
+    new WrongChange(
+      'change 2 of the components step: its "components" names "4:2", which no component change of this step makes; put together only components that the step makes',
+    ),
+  );
+});
+
+test.each([
+  ["twice in one set", [PRIMARY, SECONDARY, variants("primary", "primary")]],
+  [
+    "in two sets",
+    [PRIMARY, SECONDARY, variants("primary"), { ...variants("primary", "secondary"), ref: "b" }],
+  ],
+])(
+  "Given a component %s, when the organizer reads the step, then it refuses, naming the component",
+  (_, changes) => {
+    expect(() => changesOf("components", changes)).toThrow(
+      'the component "primary" takes more than one place in the component sets; put each component in one',
+    );
+  },
+);
+
+test("Given a component set of a component whose name gives no variant, when the organizer reads it, then it refuses, naming the name", () => {
+  expect(() =>
+    changesOf("components", [PRIMARY, component("plain", "Button"), variants("primary", "plain")]),
+  ).toThrow(
+    new WrongChange(
+      'change 3 of the components step: the component name "Button" gives no variant; name each component of a set by its variant, such as "Size=Large, State=Hover"',
+    ),
+  );
+});
+
+test("Given a component set of components whose names give other properties, when the organizer reads it, then it refuses, naming both names", () => {
+  expect(() =>
+    changesOf("components", [
+      PRIMARY,
+      component("small", "Size=Small"),
+      variants("primary", "small"),
+    ]),
+  ).toThrow(
+    new WrongChange(
+      'change 3 of the components step: the component names "Kind=Primary, State=Default" and "Size=Small" give other properties; give each component of a set the same properties',
+    ),
+  );
+});
+
+test("Given a component set of two components whose names give the same values in another order, when the organizer reads it, then it refuses, naming the variant", () => {
+  const again = component("again", "State=Default, Kind=Primary");
+
+  expect(() => changesOf("components", [PRIMARY, again, variants("primary", "again")])).toThrow(
+    new WrongChange(
+      'change 3 of the components step: two components of the set give the variant "State=Default, Kind=Primary"; give each its own values',
     ),
   );
 });

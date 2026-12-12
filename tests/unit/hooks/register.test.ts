@@ -82,7 +82,7 @@ test("Given a session that starts, when Claude Code raises its start, then the m
       {
         name: "organize",
         description:
-          "Takes one step of organizing a Figma file through the Utsushi plugin open in it, as the skill utsushi:organize leads: makes the step's changes as one step of Figma's undo, where each keeps every value that the file's look rests on, and keeps the step only where Figma's images of each frame it touches are the same before and after it, by every pixel, taking it back otherwise. Gives the frames compared and the id of each collection, variable, and style made, by its ref, or the refusal, naming why and what to do.",
+          "Takes one step of organizing a Figma file through the Utsushi plugin open in it, as the skill utsushi:organize leads: makes the step's changes as one step of Figma's undo, where each keeps every value that the file's look rests on, and keeps the step only where Figma's images of each frame it touches are the same before and after it, by every pixel, taking it back otherwise. Gives the frames compared and the id of each collection, variable, style, component, component set, and use of a component made, by its ref, or the refusal, naming why and what to do.",
         inputSchema: expect.objectContaining({
           required: ["file", "step", "changes"],
           properties: expect.objectContaining({

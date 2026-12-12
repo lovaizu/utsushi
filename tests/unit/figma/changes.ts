@@ -1,13 +1,15 @@
 // A Figma file as a step's changes write it, a double of the part of Figma's Plugin API that
-// figma/src/main/change.ts reads and writes: its layers, with their paints, their numbers, the
-// variables tied to them, and their styles; its variables and collections, each variable removed
-// with its collection; its text and effect styles; the fonts that Figma has and those it loaded;
-// and the step that Figma's undo closed.
+// figma/src/main/change.ts reads and writes: its page of layers, with their paints, their numbers,
+// the variables tied to them, their styles, and the layers in each, which Figma copies, makes
+// components of and uses of components from, and removes; its variables and collections, each
+// variable removed with its collection; its text and effect styles; the fonts that Figma has and
+// those it loaded; and the step that Figma's undo closed.
 import type { ChangeFigma } from "../../../figma/src/main/change";
 
 /**
  * A layer of a test's file: its id and type, its paints, its numbers by Figma's names of the fields,
- * and the variable tied to each number, by the field's name.
+ * the variable tied to each number, by the field's name, and the ids of the layers in it, in order.
+ * A layer that no other layer holds lies at the top of the page 0:1.
  */
 export type Layer = {
   id: string;
@@ -15,6 +17,7 @@ export type Layer = {
   fills?: object[];
   strokes?: object[];
   boundVariables?: Record<string, { type: "VARIABLE_ALIAS"; id: string }>;
+  children?: string[];
   [field: string]: unknown;
 };
 
@@ -50,8 +53,8 @@ export type HeldStyle = {
 /**
  * What a test's file holds: its layers, variables, collections, and styles, each as the case names
  * them; the fonts that Figma has, or, where the case names none, every font that a layer or a style
- * of the file uses; and the field that Figma refuses to tie, where the case has Figma fail at a
- * change.
+ * of the file uses; and the field of a layer that Figma refuses to tie or to set, where the case
+ * has Figma fail at a change.
  */
 export type ChangedFile = {
   layers: Layer[];
@@ -63,12 +66,13 @@ export type ChangedFile = {
 };
 
 /**
- * The file as a test reads it after the changes, the fonts that Figma loaded, and how often Figma's
- * undo was closed.
+ * The file as a test reads it after the changes, the ids of the layers at the top of its page, in
+ * order, the fonts that Figma loaded, and how often Figma's undo was closed.
  */
 export type Changed = {
   figma: ChangeFigma;
   layers: Map<string, Layer>;
+  page: string[];
   variables: Map<string, HeldVariable>;
   collections: Map<string, HeldCollection>;
   styles: Map<string, HeldStyle>;
@@ -80,7 +84,9 @@ const alias = (id: string) => ({ type: "VARIABLE_ALIAS" as const, id });
 
 /** Gives the Plugin API of the file `file`, which keeps each change that the plugin main makes. */
 export function changedFileOf(file: ChangedFile): Changed {
-  const layers = new Map(file.layers.map((layer) => [layer.id, { boundVariables: {}, ...layer }]));
+  const layers = new Map<string, Layer>(
+    file.layers.map((layer) => [layer.id, { boundVariables: {}, ...structuredClone(layer) }]),
+  );
   const variables = new Map((file.variables ?? []).map((each) => [each.id, each]));
   const collections = new Map((file.collections ?? []).map((each) => [each.id, each]));
   const styles = new Map((file.styles ?? []).map((each) => [each.id, each]));
@@ -147,9 +153,104 @@ export function changedFileOf(file: ChangedFile): Changed {
       }
     },
   });
-  const layerApi = (layer: Layer) =>
+  // The page and each layer hold the ids of the layers in them, in order.
+  const page: string[] = file.layers
+    .filter((layer) => !file.layers.some((other) => other.children?.includes(layer.id)))
+    .map((layer) => layer.id);
+  const listHolding = (id: string): string[] | undefined =>
+    page.includes(id)
+      ? page
+      : [...layers.values()].find((layer) => layer.children?.includes(id))?.children;
+  const holderOf = (id: string) => {
+    const holder = [...layers.values()].find((layer) => layer.children?.includes(id));
+    return holder === undefined ? pageApi : layerApi(holder);
+  };
+  const detached = (id: string) => {
+    const list = listHolding(id);
+    if (list !== undefined) list.splice(list.indexOf(id), 1);
+  };
+  const removed = (id: string) => {
+    const layer = layers.get(id)!;
+    for (const child of layer.children ?? []) removed(child);
+    layers.delete(id);
+  };
+  // A copy of the layer `id` and of each layer in it, each under an id that `idOf` gives.
+  const copied = (id: string, idOf: (id: string) => string): string => {
+    const { children, boundVariables, ...rest } = structuredClone(layers.get(id)!);
+    const copy: Layer = { ...rest, id: idOf(id), boundVariables: boundVariables ?? {} };
+    if (children !== undefined) copy.children = children.map((child) => copied(child, idOf));
+    layers.set(copy.id, copy);
+    return copy.id;
+  };
+  // As in Figma, a new layer lies at the top of the page until it's put elsewhere.
+  const onPage = (id: string) => {
+    page.push(id);
+    return layerApi(layers.get(id)!);
+  };
+  // The layers in the list `list` of ids, and how a layer is put among them, as a layer or the page
+  // that holds layers gives them.
+  const holding = (list: string[]) => ({
+    get children() {
+      return list.map((id) => layerApi(layers.get(id)!));
+    },
+    appendChild: (node: { id: string }) => {
+      detached(node.id);
+      list.push(node.id);
+    },
+    insertChild: (at: number, node: { id: string }) => {
+      detached(node.id);
+      list.splice(at, 0, node.id);
+    },
+    findAllWithCriteria: () => list.flatMap((id) => textsIn(layers.get(id)!)).map(layerApi),
+  });
+  // Each text in `layer`, the layer itself included.
+  const textsIn = (layer: Layer): Layer[] => [
+    ...(layer.type === "TEXT" ? [layer] : []),
+    ...(layer.children ?? []).flatMap((id) => textsIn(layers.get(id)!)),
+  ];
+  // `acts` with what `list` holds, as holding() gives it, each child read as the test asks for it.
+  const withLayers = <T extends object>(acts: T, list: string[] | undefined): T =>
+    list === undefined
+      ? acts
+      : Object.defineProperties(acts, Object.getOwnPropertyDescriptors(holding(list)));
+  const pageApi = withLayers({ id: "0:1", type: "PAGE", parent: null }, page);
+  // What each layer does of the Plugin API beyond its fields; a layer that holds layers, by its
+  // field children, holds them as the page does.
+  const actsOf = (target: Layer) =>
+    withLayers(
+      {
+        get parent() {
+          return holderOf(target.id);
+        },
+        get removed() {
+          return !layers.has(target.id);
+        },
+        clone: () => onPage(copied(target.id, () => `C:${++last}`)),
+        createInstance: () => {
+          const id = `I:${++last}`;
+          const instance = copied(target.id, (each) => (each === target.id ? id : `${id};${each}`));
+          Object.assign(layers.get(instance)!, { type: "INSTANCE", componentId: target.id });
+          return onPage(instance);
+        },
+        remove: () => {
+          detached(target.id);
+          removed(target.id);
+        },
+        resize: (width: number, height: number) => Object.assign(target, { width, height }),
+      },
+      target.children,
+    );
+  const layerApi = (layer: Layer): Layer =>
     new Proxy(layer, {
+      set(target, key, value) {
+        if (key === file.refuses) throw new Error(`in ${String(key)}: can't set ${String(key)}`);
+        target[key as string] = value;
+        return true;
+      },
+      has: (target, key) => key in target || key in actsOf(target),
       get(target, key) {
+        const acts = actsOf(target);
+        if (key in acts) return acts[key as keyof typeof acts];
         if (key === "setTextStyleIdAsync" || key === "setEffectStyleIdAsync") {
           const field = key === "setTextStyleIdAsync" ? "textStyleId" : "effectStyleId";
           return async (id: string) => void (target[field] = id);
@@ -175,9 +276,36 @@ export function changedFileOf(file: ChangedFile): Changed {
     listAvailableFontsAsync: async () => available().map((fontName) => ({ fontName })),
     loadFontAsync: async (font: FontName) => void loaded.push(font),
     getNodeByIdAsync: async (id: string) => {
-      if (id === "0:1") return { id, type: "PAGE" };
+      if (id === "0:1") return pageApi;
       const layer = layers.get(id);
       return layer === undefined ? null : layerApi(layer);
+    },
+    // As in Figma, the component takes the place of the layer, under an id of its own.
+    createComponentFromNode: (node: { id: string }) => {
+      const component = copied(node.id, (each) => (each === node.id ? `K:${++last}` : each));
+      layers.get(component)!.type = "COMPONENT";
+      const list = listHolding(node.id)!;
+      list.splice(list.indexOf(node.id), 1, component);
+      layers.delete(node.id);
+      return layerApi(layers.get(component)!);
+    },
+    combineAsVariants: (
+      components: Array<{ id: string }>,
+      parent: { appendChild: (node: { id: string }) => void },
+    ) => {
+      const set: Layer = {
+        id: `V:${++last}`,
+        type: "COMPONENT_SET",
+        children: [],
+        boundVariables: {},
+      };
+      layers.set(set.id, set);
+      parent.appendChild(set);
+      for (const { id } of components) {
+        detached(id);
+        set.children!.push(id);
+      }
+      return layerApi(set);
     },
     variables: {
       createVariableCollection: (name: string) => {
@@ -223,6 +351,7 @@ export function changedFileOf(file: ChangedFile): Changed {
   return {
     figma: figma as unknown as ChangeFigma,
     layers,
+    page,
     variables,
     collections,
     styles,

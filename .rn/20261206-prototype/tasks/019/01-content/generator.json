@@ -1,0 +1,29 @@
+{
+  "result": "made",
+  "files": [
+    "figma/src/main/asks.ts",
+    "figma/src/main/change.ts",
+    "plugins/utsushi/figma/code.js",
+    "plugins/utsushi/hooks/register.ts",
+    "plugins/utsushi/protocol/index.ts",
+    "plugins/utsushi/server/organize/changes.ts",
+    "plugins/utsushi/server/organize/components.ts",
+    "plugins/utsushi/server/organize/index.ts",
+    "plugins/utsushi/server/step.ts",
+    "plugins/utsushi/skills/organize/SKILL.md",
+    "tests/security/server.test.ts",
+    "tests/unit/figma/changes.ts",
+    "tests/unit/figma/main/asks.test.ts",
+    "tests/unit/figma/main/change.test.ts",
+    "tests/unit/figma/main/index.test.ts",
+    "tests/unit/figma/ui/App.test.ts",
+    "tests/unit/figma/ui/api/server.test.ts",
+    "tests/unit/figma/ui/state/conversation.test.ts",
+    "tests/unit/hooks/register.test.ts",
+    "tests/unit/server/guard.test.ts",
+    "tests/unit/server/organize/changes.test.ts",
+    "tests/unit/server/organize/index.test.ts",
+    "tests/unit/server/serve.test.ts",
+    "tests/unit/server/step.test.ts"
+  ]
+}

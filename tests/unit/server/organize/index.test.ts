@@ -6,9 +6,11 @@ import type { CapturedStyle, Change } from "../../../../plugins/utsushi/protocol
 import type { Captured } from "../../../../plugins/utsushi/server/design/capture";
 import {
   Altering,
+  finishOf,
   framesOf,
   judged,
   layersOf,
+  layersToCapture,
   Order,
   OutOfOrder,
   undoOf,
@@ -865,4 +867,225 @@ test("Given a step that made a text style and an effect style and gave them to a
     { change: "remove", id: "S:r,9:2" },
     { change: "remove", id: "S:h,9:1" },
   ]);
+});
+
+// A button of the id `id` at `x` in its frame, as Figma's export holds it: a frame of Auto Layout
+// that hugs a label of the characters `label`, each character 8 pixels wide.
+function button(id: string, label: string, x: number) {
+  return {
+    id,
+    name: `Button ${label}`,
+    type: "FRAME",
+    layoutMode: "HORIZONTAL",
+    paddingLeft: 16,
+    paddingRight: 16,
+    fills: [{ type: "SOLID", color: BLUE }],
+    constraints: { vertical: "TOP", horizontal: "LEFT" },
+    layoutSizingHorizontal: "HUG",
+    absoluteBoundingBox: { x, y: 100, width: 32 + label.length * 8, height: 40 },
+    children: [
+      {
+        id: `${id}/label`,
+        name: "Label",
+        type: "TEXT",
+        characters: label,
+        style: { fontFamily: "Inter", fontStyle: "Bold", fontWeight: 700, fontSize: 16 },
+        fills: [{ type: "SOLID", color: WHITE }],
+        absoluteBoundingBox: { x: x + 16, y: 110, width: label.length * 8, height: 20 },
+      },
+    ],
+  };
+}
+
+const PRIMARY: Change = { change: "component", ref: "primary", name: "Button", layer: "1:2" };
+
+function use(layer: string, component: string, ref = `use/${layer}`): Change {
+  return { change: "instance", ref, layer, component };
+}
+
+test("Given a component made of a button, when the organizer checks uses of it in place of that button and of another of the same values but its place, its name, its size, and the characters of its label, then it lets them through, giving the frame once", () => {
+  const other = {
+    ...button("1:3", "Sign in", 200),
+    constraints: { vertical: "BOTTOM", horizontal: "RIGHT" },
+    layoutSizingHorizontal: "FIXED",
+    visible: false,
+  };
+
+  expect(
+    framesOf(
+      [PRIMARY, use("1:2", "primary"), use("1:3", "primary")],
+      captured(button("1:2", "Start", 0), other),
+    ),
+  ).toEqual(["1:1"]);
+});
+
+test("Given a button whose fill differs from a component's, when the organizer checks a use of the component in its place, then it refuses, naming the change, the layer, and both values", () => {
+  const white = { ...button("1:3", "Start", 200), fills: [{ type: "SOLID", color: WHITE }] };
+
+  expect(() =>
+    framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), white)),
+  ).toThrow(
+    new Altering(
+      'change 2 would change fills of the layer 1:3 from [{"color":{"a":1,"b":1,"g":1,"r":1},"type":"SOLID"}] to [{"color":{"a":1,"b":0.8,"g":0.4,"r":0.2},"type":"SOLID"}], as a use of the component "primary" gives it; put in its place a use of a component of the same values',
+    ),
+  );
+});
+
+test("Given a button whose label holds a stroke that a component's doesn't, when the organizer checks a use of the component in its place, then it refuses, naming the label and that the component gives none", () => {
+  const stroked = button("1:3", "Start", 200);
+  stroked.children[0] = { ...stroked.children[0]!, strokeWeight: 1 } as never;
+
+  expect(() =>
+    framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), stroked)),
+  ).toThrow(
+    "change 2 would change strokeWeight of the layer 1:3/label from 1 to none, as a use of the component",
+  );
+});
+
+test("Given a button of the same label as a component's, placed 4 pixels lower in it, when the organizer checks a use of the component in its place, then it refuses, naming the label's box in the button's place", () => {
+  const lower = button("1:3", "Start", 200);
+  lower.children[0]!.absoluteBoundingBox.y += 4;
+
+  expect(() =>
+    framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), lower)),
+  ).toThrow(
+    'change 2 would change absoluteBoundingBox of the layer 1:3/label from {"height":20,"width":40,"x":16,"y":14} to {"height":20,"width":40,"x":16,"y":10}',
+  );
+});
+
+test("Given a button whose label Figma's export draws in a box that a component's doesn't, when the organizer checks a use of the component in its place, then it refuses, naming that box", () => {
+  const drawn = button("1:3", "Start", 200);
+  const label = drawn.children[0]!;
+  drawn.children[0] = { ...label, absoluteRenderBounds: label.absoluteBoundingBox } as never;
+
+  expect(() =>
+    framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), drawn)),
+  ).toThrow(
+    'change 2 would change absoluteRenderBounds of the layer 1:3/label from {"height":20,"width":40,"x":16,"y":10} to none',
+  );
+});
+
+test("Given a button of two labels, when the organizer checks a use of a component of one label in its place, then it refuses, naming the number of layers of each", () => {
+  const two = button("1:3", "Start", 200);
+  two.children.push({ ...two.children[0]!, id: "1:3/more", characters: "More" });
+
+  expect(() =>
+    framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), two)),
+  ).toThrow(
+    "change 2 would change children of the layer 1:3 from 2 layers to 1 layer, as a use of the component",
+  );
+});
+
+test("Given a group of a button's values, when the organizer checks a use of a component of the button in its place, then it refuses, naming the type", () => {
+  const group = { ...button("1:3", "Start", 200), type: "GROUP" };
+
+  expect(() =>
+    framesOf([PRIMARY, use("1:3", "primary")], captured(button("1:2", "Start", 0), group)),
+  ).toThrow('change 2 would change type of the layer 1:3 from "GROUP" to "FRAME"');
+});
+
+test("Given a component of the file whose values are a button's, but its properties and how they reach its label, when the organizer checks a use of it in place of the button, then it lets it through, giving the button's frame alone", () => {
+  const held = button("4:2", "Start", 900);
+  const component = {
+    ...held,
+    type: "COMPONENT",
+    componentPropertyDefinitions: { "Label#1:0": { type: "TEXT", defaultValue: "Start" } },
+    children: [{ ...held.children[0]!, componentPropertyReferences: { characters: "Label#1:0" } }],
+  };
+
+  expect(framesOf([use("1:3", "4:2")], captured(button("1:3", "Go", 0), component))).toEqual([
+    "1:1",
+  ]);
+});
+
+test("Given a text of the file, when the organizer checks a use of it as a component in place of a button, then it refuses, naming the layer and its type", () => {
+  expect(() => framesOf([use("1:3", "1:2")], captured(TITLE, button("1:3", "Go", 0)))).toThrow(
+    new Altering(
+      "change 1 puts a use of the layer 1:2 in place of a layer, but the layer 1:2 is a TEXT, not a component; name a component as the design read gives it, or make one in this step",
+    ),
+  );
+});
+
+test("Given a frame at the top of the page, when the organizer checks a use of a component in its place, then it refuses, naming the frame", () => {
+  expect(() =>
+    framesOf([PRIMARY, use("1:1", "primary")], captured(button("1:2", "Start", 0), HERO)),
+  ).toThrow(
+    new Altering(
+      "change 2 puts a use of a component in place of the frame 1:1 at the top of its page, whose look the check compares before and after the step; put uses of components in place of layers inside a frame",
+    ),
+  );
+});
+
+test("Given a text, when the organizer checks a component made of it, then it refuses, naming the layer and its type", () => {
+  expect(() => framesOf([{ ...PRIMARY, layer: "1:2" }], captured(TITLE))).toThrow(
+    new Altering(
+      "change 1 makes a component of the layer 1:2, a TEXT; make a component of a frame, whose look a component keeps whole",
+    ),
+  );
+});
+
+test("Given uses of a component that the step makes and of two of the file, one named twice, when the organizer lists the layers to capture, then it gives the layers, then each component of the file once", () => {
+  expect(
+    layersToCapture([
+      PRIMARY,
+      use("1:3", "primary"),
+      use("1:4", "4:2"),
+      use("1:5", "4:3"),
+      use("1:6", "4:2"),
+    ]),
+  ).toEqual(["1:2", "1:3", "1:4", "1:5", "1:6", "4:2", "4:3"]);
+});
+
+test("Given a step that made two components, a set of them, a lone component, and uses in place of a shown layer and of a layer whose showing a variable gave, when the organizer takes it back, then it removes each use and shows each layer again as it was, last first, then removes the set, then the lone component", () => {
+  const tied = {
+    ...button("1:4", "Go", 200),
+    boundVariables: { visible: { type: "VARIABLE_ALIAS", id: "VariableID:5:1" } },
+  };
+  const changes: Change[] = [
+    { change: "component", ref: "on", name: "State=On", layer: "1:2" },
+    { change: "component", ref: "off", name: "State=Off", layer: "1:2" },
+    { change: "variants", ref: "switch", name: "Switch", components: ["on", "off"] },
+    { change: "component", ref: "chip", name: "Chip", layer: "1:4" },
+    use("1:3", "on", "use/1"),
+    use("1:4", "chip", "use/2"),
+  ];
+  const made = {
+    on: "K:1",
+    off: "K:2",
+    switch: "V:3",
+    chip: "K:4",
+    "use/1": "I:5",
+    "use/2": "I:6",
+  };
+
+  expect(
+    undoOf(changes, captured(button("1:2", "On", 0), button("1:3", "On", 100), tied), made),
+  ).toEqual([
+    { change: "remove", id: "I:6" },
+    { change: "bind", layer: "1:4", field: "visible", variable: "VariableID:5:1" },
+    { change: "remove", id: "I:5" },
+    { change: "set", layer: "1:3", field: "visible", value: true },
+    { change: "remove", id: "V:3" },
+    { change: "remove", id: "K:4" },
+  ]);
+});
+
+test("Given a step that put a use of a component in place of a hidden layer, when the organizer takes it back, then it leaves the layer hidden", () => {
+  const hidden = { ...button("1:3", "On", 100), visible: false };
+
+  expect(undoOf([use("1:3", "4:2", "use")], captured(hidden), { use: "I:5" })).toEqual([
+    { change: "remove", id: "I:5" },
+    { change: "set", layer: "1:3", field: "visible", value: false },
+  ]);
+});
+
+test("Given a kept step that put uses of components in place of two layers, when the organizer ends it, then it removes each layer, in order", () => {
+  expect(finishOf([PRIMARY, use("1:3", "primary"), use("1:4", "4:2")])).toEqual([
+    { change: "remove", id: "1:3" },
+    { change: "remove", id: "1:4" },
+  ]);
+});
+
+test("Given a kept step that put no use of a component in place of a layer, when the organizer ends it, then it gives no change", () => {
+  expect(finishOf([PRIMARY])).toEqual([]);
 });

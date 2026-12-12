@@ -3,13 +3,14 @@
 // that it names, the images of their frames before it, its changes, the images after it, and the
 // changes that take it back where its look changed, each asked of the plugin open in the file; and
 // what the session hears of each end of a step.
-import type { Answers, Change, StepAsk } from "../protocol";
+import type { Answers, Change, StepAsk, UndoPart } from "../protocol";
 import { capturedOf, type Captured } from "./design/capture";
 import {
   changesOf,
+  finishOf,
   framesOf,
   judged,
-  layersOf,
+  layersToCapture,
   namesFileOwn,
   undoOf,
   withIds,
@@ -22,10 +23,12 @@ import { Unanswered, type Plugins } from "./plugins";
 /** A step that isn't kept, named with what Claude Code does next. */
 export class Unstepped extends Error {}
 
-// The ids of what the changes made, by each ref, where Figma made them all; or the refusal, where
-// Figma lacks a font that they need, or failed, and made none.
-async function madeIn(plugins: Plugins, file: string, changes: Change[]) {
-  const answer = (await plugins.ask(file, "change", { changes })) as Answers["change"];
+// The ids of what the changes made, as the part `undo` of a step of Figma's undo, where it names
+// one, by each ref, where Figma made them all; or the refusal, where Figma lacks a font that they
+// need, or failed, and made none.
+async function madeIn(plugins: Plugins, file: string, changes: Change[], undo?: UndoPart) {
+  const asked = undo === undefined ? { changes } : { changes, undo };
+  const answer = (await plugins.ask(file, "change", asked)) as Answers["change"];
   if ("fontsMissing" in answer) {
     const fonts = answer.fontsMissing.map((font) => `"${font}"`).join(", ");
     throw new Unstepped(
@@ -89,18 +92,18 @@ function reasonsOf(judgement: Judged): { why: string; next: string } {
   };
 }
 
-// Takes the step back where `judgement` names a frame, and throws what the session hears.
+// Takes the step back where `judgement` names a frame, as the part `undo` of a step of Figma's
+// undo, where it names one, and throws what the session hears.
 async function takenBack(
   plugins: Plugins,
   ask: StepAsk,
-  changes: Change[],
-  captured: Captured,
-  made: Record<string, string>,
+  taken: { changes: Change[]; captured: Captured; made: Record<string, string> },
   judgement: Judged,
+  undo?: UndoPart,
 ): Promise<never> {
   const { why, next } = reasonsOf(judgement);
   try {
-    await madeIn(plugins, ask.file, undoOf(changes, captured, made));
+    await madeIn(plugins, ask.file, undoOf(taken.changes, taken.captured, taken.made), undo);
   } catch (error) {
     /* istanbul ignore if -- madeIn() refuses with Unstepped and Plugins's Unanswered alone; any other is a fault of the code */
     if (!(error instanceof Unstepped || error instanceof Unanswered)) throw error;
@@ -155,22 +158,45 @@ async function afterIn(plugins: Plugins, file: string, frames: string[]): Promis
 
 // The changes made, as madeIn() gives them; or, where the plugin doesn't answer, what the session
 // hears of changes that may stand unchecked.
-async function changedIn(plugins: Plugins, file: string, changes: Change[]) {
+async function changedIn(plugins: Plugins, file: string, changes: Change[], undo?: UndoPart) {
   try {
-    return await madeIn(plugins, file, changes);
+    return await madeIn(plugins, file, changes, undo);
   } catch (error) {
     if (!(error instanceof Unanswered)) throw error;
     throw standsUnchecked(file, `the plugin didn't answer whether it made them: ${error.message}`);
   }
 }
 
+// Ends the step of `ask`, which is kept, by the changes `finish`, as the last part of its step of
+// Figma's undo; or throws what the session hears where the plugin doesn't make them.
+async function finished(plugins: Plugins, ask: StepAsk, finish: Change[]): Promise<void> {
+  let why: string;
+  try {
+    const asked = { changes: finish, undo: "close" as const };
+    const answer = (await plugins.ask(ask.file, "change", asked)) as Answers["change"];
+    if (!("failed" in answer)) return;
+    why = `Figma said: ${answer.failed}`;
+  } catch (error) {
+    /* istanbul ignore if -- Plugins's ask() refuses with Unanswered alone; any other is a fault of the code */
+    if (!(error instanceof Unanswered)) throw error;
+    why = error.message;
+  }
+  const layers = finish.map((change) => (change as { id: string }).id).join(", ");
+  throw new Unstepped(
+    `the ${ask.step} step is kept in the Figma file "${ask.file}", as its frames look the same before and after it, but the layers ${layers}, in whose place it put uses of components, stay there hidden, as removing them failed: ${why}; don't take the step again, and tell the designer that they may delete those hidden layers`,
+  );
+}
+
 /**
  * Takes the step that `ask` names in its file through the plugin open in it, as docs/architecture.md's
  * sequence S2 gives it, and gives what the session hears of the step kept: the frames compared and
- * the id of each collection, variable, and style made, by its ref. Takes the step's kind in `order` once it
- * asks the changes, as they may stand from then on. A step of no change is kept with nothing asked
- * of the plugin, a step that ties no layer with no image asked, and a step that also names no
- * variable, collection, or style of the file with no capture asked.
+ * the id of each collection, variable, style, component, component set, and use of a component
+ * made, by its ref. Takes the step's kind in `order` once it asks the changes, as they may stand
+ * from then on. A step of no change is kept with nothing asked of the plugin, a step that ties no
+ * layer with no image asked, and a step that also names no variable, collection, or style of the
+ * file with no capture asked. A step that puts uses of components in place of layers leaves its
+ * step of Figma's undo open while it's judged, and closes it as it removes those layers, once kept,
+ * or as it takes the step back.
  *
  * Throws organize's OutOfOrder where the step comes before a kind that the turn took; organize's
  * WrongChange where a change isn't of the step's form; organize's Unnamed where a change names a
@@ -179,14 +205,14 @@ async function changedIn(plugins: Plugins, file: string, changes: Change[]) {
  * that the look rests on; Unstepped, naming why and what to do, where Figma can't capture the
  * layers, draw their frames, or make the changes, where it lacks a font that the changes need,
  * naming each, where the step was taken back as the images of a frame differ or can't be compared,
- * or where the step's changes may stand unchecked; and Plugins's Unanswered where the plugin can't
- * be asked before the changes are asked. Each refusal before the changes are asked leaves the file
- * as it was.
+ * where the step's changes may stand unchecked, or where the layers in whose place a kept step put
+ * uses of components stay hidden; and Plugins's Unanswered where the plugin can't be asked before
+ * the changes are asked. Each refusal before the changes are asked leaves the file as it was.
  */
 export async function takeStep(plugins: Plugins, order: Order, ask: StepAsk): Promise<string> {
   order.check(ask.step);
   const given = changesOf(ask.step, ask.changes);
-  const layers = layersOf(given);
+  const layers = layersToCapture(given);
   const captured =
     layers.length === 0 && !namesFileOwn(given)
       ? undefined
@@ -196,10 +222,14 @@ export async function takeStep(plugins: Plugins, order: Order, ask: StepAsk): Pr
   const before = await beforeIn(plugins, ask.file, frames);
   // From here on, the step's changes may stand, so the turn has taken its kind.
   order.take(ask.step);
-  const made = changes.length === 0 ? {} : await changedIn(plugins, ask.file, changes);
+  const finish = finishOf(changes);
+  const undo = finish.length === 0 ? undefined : "open";
+  const made = changes.length === 0 ? {} : await changedIn(plugins, ask.file, changes, undo);
   const judgement = judged(before, await afterIn(plugins, ask.file, frames));
   if (judgement.differ.length > 0 || judgement.unchecked.length > 0) {
-    await takenBack(plugins, ask, changes, captured!, made, judgement);
+    const close = undo === undefined ? undefined : "close";
+    await takenBack(plugins, ask, { changes, captured: captured!, made }, judgement, close);
   }
+  if (finish.length > 0) await finished(plugins, ask, finish);
   return doneText(ask, made, frames);
 }
