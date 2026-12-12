@@ -1101,6 +1101,37 @@ test("Given a text, when the organizer checks a component made of it, then it re
   );
 });
 
+// A card of the id 1:4 holding the button 1:5.
+const CARD = { id: "1:4", name: "Card", type: "FRAME", children: [button("1:5", "Buy", 0)] };
+
+const CARD_COMPONENT: Change = { change: "component", ref: "card", name: "Card", layer: "1:4" };
+
+test("Given a use of a component in place of a button inside a card, when the organizer checks a component made of the card after it, then it refuses, naming both changes and to make the card's component in a later step", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:5", "primary"), CARD_COMPONENT],
+      captured(button("1:2", "Start", 0), CARD, button("1:5", "Buy", 0)),
+    ),
+  ).toThrow(
+    new Altering(
+      "change 3 makes a component of the layer 1:4, which holds the layer 1:5 whose place change 2 gives a use of a component, so the component would hold a copy of that layer rather than the use; leave the component of the layer 1:4 and each use of it out of this step, and make them in a later components step, once Utsushi keeps this one",
+    ),
+  );
+});
+
+test("Given a component made of a card, when the organizer checks a use of a component in place of a button inside the card after it, then it refuses, naming both changes and to make the card's component in a later step", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, CARD_COMPONENT, use("1:5", "primary")],
+      captured(button("1:2", "Start", 0), CARD, button("1:5", "Buy", 0)),
+    ),
+  ).toThrow(
+    new Altering(
+      "change 2 makes a component of the layer 1:4, which holds the layer 1:5 whose place change 3 gives a use of a component, so the component would hold a copy of that layer rather than the use; leave the component of the layer 1:4 and each use of it out of this step, and make them in a later components step, once Utsushi keeps this one",
+    ),
+  );
+});
+
 test("Given uses of a component that the step makes and of two of the file, one named twice, when the organizer lists the layers to capture, then it gives the layers, then each component of the file once", () => {
   expect(
     layersToCapture([

@@ -97,7 +97,9 @@ components. Utsushi refuses a step of a kind that comes before one that the requ
    each layer that it stands for:
    - `component` makes a component of a copy of a layer of the type `FRAME`, beside the page's
      frames, so that the layer stays as drawn. Make it of one of the layers that the component
-     stands for.
+     stands for. Where the layer holds another part, such as a card holding a button, put a use in
+     place of that part first, and make the outer component in a later components step, once
+     Utsushi keeps this one, so that its component holds the use.
    - `variants` puts the components of one part into one component set, such as a button's states
      or kinds. Name each of its components by its variant, with the same properties in each, such
      as `State=Default` and `State=Hover`.

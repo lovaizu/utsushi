@@ -11,6 +11,7 @@ import {
   type TextOfPluginApi,
 } from "../../protocol";
 import { isJson, type Captured, type Export, type Json } from "../design/capture";
+import { childrenOf } from "../design/layers";
 import { isSameLook, WrongImage } from "../look";
 import { unkeptByUse } from "./components";
 import {
@@ -199,17 +200,35 @@ function checkMade(
   }
 }
 
+// Whether the layer `id` lies inside `node`, the node itself left out.
+function isInside(id: string, node: Json): boolean {
+  return childrenOf(node).some((child) => child.id === id || isInside(id, child));
+}
+
 // Throws Altering where the change `component`, the `at`th of its step, makes a component of a
-// layer other than a frame.
+// layer other than a frame, or of a layer that holds one whose place a use of a component takes in
+// the same step, as the component would copy that layer, not the use, in whichever order the step
+// gives them.
 function checkComponent(
   component: Extract<Change, { change: "component" }>,
   at: number,
   captured: Captured,
+  changes: Change[],
 ): void {
-  const { type } = layerIn(captured, component.layer).document;
-  if (type === "FRAME") return;
+  const { layer } = component;
+  const { document } = layerIn(captured, layer);
+  if (document.type !== "FRAME") {
+    throw new Altering(
+      `change ${at} makes a component of the layer ${layer}, a ${String(document.type)}; make a component of a frame, whose look a component keeps whole`,
+    );
+  }
+  const replaced = changes.findIndex(
+    (change) => change.change === "instance" && isInside(change.layer, document),
+  );
+  if (replaced === -1) return;
+  const inner = (changes[replaced] as Extract<Change, { change: "instance" }>).layer;
   throw new Altering(
-    `change ${at} makes a component of the layer ${component.layer}, a ${String(type)}; make a component of a frame, whose look a component keeps whole`,
+    `change ${at} makes a component of the layer ${layer}, which holds the layer ${inner} whose place change ${replaced + 1} gives a use of a component, so the component would hold a copy of that layer rather than the use; leave the component of the layer ${layer} and each use of it out of this step, and make them in a later components step, once Utsushi keeps this one`,
   );
 }
 
@@ -314,7 +333,7 @@ export function framesOf(changes: Change[], captured: Captured): string[] {
     if (change.change === "text-style" || change.change === "effect-style") {
       checkMade(change, at + 1, captured, changes);
     }
-    if (change.change === "component") checkComponent(change, at + 1, captured);
+    if (change.change === "component") checkComponent(change, at + 1, captured, changes);
     if (change.change === "instance") checkInstance(change, at + 1, captured, changes);
   });
   changes.forEach((change, at) => {
