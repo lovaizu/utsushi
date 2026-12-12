@@ -25,7 +25,8 @@
               "The refactoring works through the Plugin API on a file on the free plan.",
               "An image of each frame, exported from Figma before and after, shows that the look stayed the same."
             ],
-            "target": true
+            "target": true,
+            "stage": "trying"
           }
         ]
       },
