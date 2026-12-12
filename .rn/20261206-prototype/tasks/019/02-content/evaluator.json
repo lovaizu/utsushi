@@ -1,0 +1,76 @@
+{
+  "result": "evaluated",
+  "good": [
+    {
+      "condition": "N1",
+      "lines": [
+        "// Which values of a layer a use of a component keeps in the layer's place, so that the organizer",
+        "// tells whether putting a use of a component in place of a layer keeps its look.",
+        "// The organizer, which answers for the file's look through the organizing: the order of a turn's",
+        "// How the plugin main makes a step's changes to the file: each change as Figma's Plugin API makes"
+      ]
+    },
+    {
+      "condition": "N2",
+      "lines": [
+        "export function unkeptByUse(held: Json, given: Json): Unkept | undefined {",
+        "export function finishOf(changes: Change[]): Change[] {",
+        "export function layersToCapture(changes: Change[]): string[] {",
+        "export type UndoPart = \"open\" | \"close\";",
+        "  | { change: \"instance\"; ref: string; layer: string; component: string }"
+      ]
+    },
+    {
+      "condition": "N4",
+      "lines": [
+        "  // The layer stays, hidden, until the step is kept, so that a step taken back shows it again.",
+        "    // A component set that a later change made and took back removed the component with it.",
+        "// The fields of Figma's export that give no look: the names and ids of layers, what a prototype",
+        "// A variant's name, as Figma writes it: each property and its value, such as \"Size=Large,"
+      ]
+    },
+    {
+      "condition": "N5",
+      "lines": [
+        "test(\"Given a component made of a button, when the organizer checks uses of it in place of that button and of another of the same values but its place, its name, its size, its rotation, its sizing, its constraints, whether it shows, and the characters of its label, then it lets them through, giving the frame once\", () => {",
+        "test(\"Given a button whose label holds a stroke that a component's doesn't, when the organizer checks a use of the component in its place, then it refuses, naming the label and that the component gives none\", () => {",
+        "  \"Given a component %s, when the organizer reads the step, then it refuses, naming the change and the component\",",
+        "test(\"Given a components step whose frame looks otherwise after it, when Claude Code takes it, then the server takes it back as the last part of its step of Figma's undo, and removes no button\", async () => {",
+        "test(\"Given a row of two buttons, when Figma fails at a later change of a components step, then the plugin main removes each use, shows each button again, and removes each set and component it made\", async () => {"
+      ]
+    },
+    {
+      "condition": "N6",
+      "lines": [
+        "import { changedOf } from \"../../../../figma/src/main/change\";",
+        "    framesOf(",
+        "      [PRIMARY, use(\"1:2\", \"primary\"), use(\"1:3\", \"primary\")],",
+        "      captured(button(\"1:2\", \"Start\", 0), other),"
+      ]
+    },
+    {
+      "condition": "N7",
+      "lines": [
+        "  expect(made).toEqual({",
+        "  expect(file.layers.get(\"V:7\")).toEqual({",
+        "  ).toEqual([\"1:1\"]);"
+      ]
+    },
+    {
+      "condition": "N8",
+      "lines": [
+        "    \"test\": \"bun test --isolate --conditions=browser\","
+      ]
+    }
+  ],
+  "more": [
+    {
+      "condition": "N3",
+      "good_when": "A part that sits inside another part, such as a button inside a card, comes out of the components step defined once: the card's component holds the button as a use of the Button component and nothing hidden besides it, or the step is refused, naming the change, before Figma makes it. Now, with the button replaced first and the card made after it, the card's component keeps a hidden copy of the original button beside the use, which the step's end never removes and every use of the card carries; and with the card made first, it holds a plain copy of the button rather than a use of it. The organizer's check of the card's use compares against the card as captured before the step, so it doesn't see either."
+    },
+    {
+      "condition": "N9",
+      "good_when": "Claude Code hears, before Figma changes anything, that a components step is wrong, with what to mend: a use that names a component which a later change of the step makes, two uses in place of one layer, or a use in place of a layer that lies inside another layer that the step replaces. Now the organizer lets each of these through. Figma then makes the changes and takes them back, saying only 'no component is made or held under \"btn\"'. Or, when a use replaces a layer inside a card that another use replaces, the step is kept but then reported as failed. The report says the layers 'stay there hidden' and tells the designer to delete them, although none remain. Figma's undo also stays open, so the designer's next edit falls into the same undo step."
+    }
+  ]
+}

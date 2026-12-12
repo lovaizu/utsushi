@@ -59,9 +59,14 @@
       "id": "019",
       "task": "Fill the organizer, the plugin main, and the organizing guide with the components step, each component made once with every variant, as docs/architecture.md gives it.",
       "kind": "code",
-      "evaluated": 1,
-      "next": "evaluator",
-      "entry": "02-content"
+      "evaluated": 2,
+      "next": "fixer"
+    },
+    {
+      "id": "020",
+      "task": "Refuse, before Figma changes anything and naming what to mend, a components step with a use that names a component which a later change of the step makes, two uses in place of one layer, or a use in place of a layer inside another layer that the step replaces.",
+      "kind": "code",
+      "next": "fixer"
     }
   ],
   "decisions": [
@@ -133,7 +138,8 @@
     "Task 017 had its two evaluated Rounds; a fixer mends what keeps the designer from reusing what the file already has: the design read lists every local variable and collection of the file, not only those its layers use, each by the name a change gives it, and a change adds to a collection that the file holds by its name, as a variable goes by its name; a refusal names its real reason, such as a collection the file does not hold. S2 stays as it is, as it gives the principle and these are its means.",
     "Round 1 of task 018 is made again on the evaluator's finding: the organizer compares a text's vertical trim with the style's, as with every other text value, and refuses a style that would change it, naming the change and both values; and the plugin main checks the fonts of an empty text without asking Figma for an empty range, which throws, so an empty text never stops a step with Figma's error, with a test double that throws as Figma does.",
     "Task 018 had its two evaluated Rounds; a fixer mends the text values a text style carries that the organizer and the plugin main leave out: list spacing, hanging punctuation, hanging list, and text wrap, such as a balanced heading, are copied into a style made from a text and compared like every other text value, as a designer's balanced heading or list would otherwise be taken back naming only its frame. A refusal that names a style's ref among a text style's variables waits, as Claude Code meets it only by a name that a style and a variable share.",
-    "Round 1 of task 019 is made again on the evaluator's findings: tests fail where the plugin main's use of a component drops the layer's rotation, constraints, vertical sizing, or visibility, and where the organizer skips those fields on inner layers as well as the outermost; each refusal test and each test of a layer the plugin main makes checks the whole result; the doc comment of framesOf() points to the refusals instead of listing them again, and COMPONENT_ID is no longer exported where nothing else uses it."
+    "Round 1 of task 019 is made again on the evaluator's findings: tests fail where the plugin main's use of a component drops the layer's rotation, constraints, vertical sizing, or visibility, and where the organizer skips those fields on inner layers as well as the outermost; each refusal test and each test of a layer the plugin main makes checks the whole result; the doc comment of framesOf() points to the refusals instead of listing them again, and COMPONENT_ID is no longer exported where nothing else uses it.",
+    "Task 019 had its two evaluated Rounds; a fixer mends a part inside another part, such as a button inside a card, so that it comes out defined once: the card's component holds the button as a use of the Button component and nothing hidden beside it, or the step is refused, naming the change, before Figma acts. Another fixer then mends the wrong components steps that the organizer lets through to Figma: a use naming a component that a later change makes, two uses in place of one layer, and a use in place of a layer inside another replaced layer, which leaves a wrong report and Figma's undo open."
   ],
   "rn": "0.16.0"
 }
