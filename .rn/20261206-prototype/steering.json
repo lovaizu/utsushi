@@ -59,9 +59,8 @@
       "id": "017",
       "task": "Organize a file's variables with its look kept, end to end, as docs/architecture.md's S2 and P5 give it: the organizing tool that the mod gives Claude Code, the organizer in the server that refuses a step out of order and a change that alters a value the look rests on, the plugin main applying a step's changes as one step of Figma's undo, the look check comparing Figma's images of each touched frame before and after and undoing a step whose images differ, and the organizing guide in plugins/utsushi/skills/organize/ that the Refactor button has Claude Code follow; variables first, with styles and components marked TODO(rn@ccpm): in the organizer and the guide.",
       "kind": "code",
-      "entry": "01-content",
-      "next": "orchestrator",
-      "evaluated": 1
+      "evaluated": 1,
+      "next": "generator"
     },
     {
       "id": "018",
@@ -138,7 +137,8 @@
     "The inspector's third findings of PR #3 are weighed: setup.sh's put writes into any folder inside a shared folder, overwriting a folder of the designer's own, against the architecture's promise, so put refuses a folder that exists and that the plugin setup didn't make; /utsushi:up's allowed-tools lets the skill run the plugin setup, so that the designer meets no permission prompt the skill doesn't name; the description names the conformance check; comments left unwrapped leave no reader at a loss.",
     "The inspector's fourth findings of PR #3 are weighed: the server's refusal of a port that another program holds names 127.0.0.1 even inside sbx, where the server listens on every address and the plugin reaches it through the port published on the host, so it names the port alone; docs/architecture.md says that the second deployment figure shows the data folder inside the sandbox, which it doesn't, so the text and the figure agree; the description names the interim answer that a tool-less fork of the session gives before each reply, at the cost of the designer's usage, and the English check turned off for the bundled license texts. The fixer's own run showed that Claude Code fills in ${CLAUDE_PLUGIN_ROOT} in a skill's allowed-tools.",
     "The user takes the prototype as one pass through the whole product, in this pull request: the file organized (S2), the design built in HTML and CSS (S3), and the designer's way to get the plugin into Figma (README.md and docs/guide.md); the order is the orchestrator's: S2 first, as it rests on the read and the plugin main that exist, then S3, then the documents, as Issue #2 gives them their content once the prototype runs. This replaces the decision that the organizer, the look check, the fidelity check, the targets, README.md, and docs/guide.md wait for later works.",
-    "Each part of the pass follows docs/architecture.md as the user approved it, with the checks that it rests on code, the least that runs through each step; the user checks each by running it in the Figma desktop app, with the Refactor and Implement buttons."
+    "Each part of the pass follows docs/architecture.md as the user approved it, with the checks that it rests on code, the least that runs through each step; the user checks each by running it in the Figma desktop app, with the Refactor and Implement buttons.",
+    "Round 1 of task 017 is made again on the evaluator's findings: a change ties a layer to a variable that the file already holds by the name that the design read gives it, as the read gives no id and the guide tells Claude Code to reuse those variables; a test fails where the plugin main undoes the earlier changes of a refused step in any order but last first; the order of the organizing steps starts anew with each request of the designer, whether it comes from the plugin or is typed in Claude Code, as the refusal promises; and where a frame couldn't be compared, the take-back says so, not that a change altered its look."
   ],
-  "rn": "0.15.0"
+  "rn": "0.16.0"
 }
