@@ -12,7 +12,7 @@
     {
      "id": "N2",
      "about": "Interface",
-     "what": "Does each name that a module offers state everything a caller needs to call it without reading its body?"
+     "what": "Does each name that a module offers tell its caller how to call it by its name and its types, with no doc comment except for the purpose, the intent, the reason for a choice, a policy, or a unit or a base that the name can't carry?"
     },
     {
      "id": "N3",
@@ -22,7 +22,7 @@
     {
      "id": "N4",
      "about": "Body, Tests",
-     "what": "Does each comment in the code say only what the code can't, such as the reason for a choice, a measured fact, or a step to take by hand?"
+     "what": "Does each comment in the code hold only the purpose, the intent, the reason for a choice, a policy, or, in a doc comment, a unit or a base that the name can't carry, which stay true as the code changes?"
     }
    ]
   },
