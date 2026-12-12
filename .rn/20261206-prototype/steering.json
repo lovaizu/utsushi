@@ -59,9 +59,9 @@
       "id": "018",
       "task": "Fill the organizer, the plugin main, and the organizing guide with the styles step, text styles and effect styles as docs/architecture.md gives them, the plugin main refusing a step with nothing changed where a font it needs isn't in Figma, naming the font.",
       "kind": "code",
-      "entry": "01-content",
-      "next": "orchestrator",
-      "evaluated": 1
+      "evaluated": 1,
+      "next": "generator",
+      "entry": "02-content"
     },
     {
       "id": "019",
@@ -135,7 +135,8 @@
     "The user takes the prototype as one pass through the whole product, in this pull request: the file organized (S2), the design built in HTML and CSS (S3), and the designer's way to get the plugin into Figma (README.md and docs/guide.md); the order is the orchestrator's: S2 first, as it rests on the read and the plugin main that exist, then S3, then the documents, as Issue #2 gives them their content once the prototype runs. This replaces the decision that the organizer, the look check, the fidelity check, the targets, README.md, and docs/guide.md wait for later works.",
     "Each part of the pass follows docs/architecture.md as the user approved it, with the checks that it rests on code, the least that runs through each step; the user checks each by running it in the Figma desktop app, with the Refactor and Implement buttons.",
     "Round 1 of task 017 is made again on the evaluator's findings: a change ties a layer to a variable that the file already holds by the name that the design read gives it, as the read gives no id and the guide tells Claude Code to reuse those variables; a test fails where the plugin main undoes the earlier changes of a refused step in any order but last first; the order of the organizing steps starts anew with each request of the designer, whether it comes from the plugin or is typed in Claude Code, as the refusal promises; and where a frame couldn't be compared, the take-back says so, not that a change altered its look.",
-    "Task 017 had its two evaluated Rounds; a fixer mends what keeps the designer from reusing what the file already has: the design read lists every local variable and collection of the file, not only those its layers use, each by the name a change gives it, and a change adds to a collection that the file holds by its name, as a variable goes by its name; a refusal names its real reason, such as a collection the file does not hold. S2 stays as it is, as it gives the principle and these are its means."
+    "Task 017 had its two evaluated Rounds; a fixer mends what keeps the designer from reusing what the file already has: the design read lists every local variable and collection of the file, not only those its layers use, each by the name a change gives it, and a change adds to a collection that the file holds by its name, as a variable goes by its name; a refusal names its real reason, such as a collection the file does not hold. S2 stays as it is, as it gives the principle and these are its means.",
+    "Round 1 of task 018 is made again on the evaluator's finding: the organizer compares a text's vertical trim with the style's, as with every other text value, and refuses a style that would change it, naming the change and both values; and the plugin main checks the fonts of an empty text without asking Figma for an empty range, which throws, so an empty text never stops a step with Figma's error, with a test double that throws as Figma does."
   ],
   "rn": "0.16.0"
 }
