@@ -245,6 +245,30 @@ function memberOf(
   return { variable, token: variable.name, collection: collection.name };
 }
 
+// The variable as a member of its token: under its own name where its collection has several Figma
+// modes, which give its values in each width and theme, or else as memberOf() gives it.
+function memberIn(
+  variable: CapturedVariable,
+  collection: CapturedCollection,
+  modes: Mode[],
+): Member {
+  return collection.modes.length > 1
+    ? { variable, token: variable.name, collection: collection.name }
+    : memberOf(variable, collection, modes);
+}
+
+/**
+ * Gives the name of the token that the variable `variable` of `collection` gives its value to, as
+ * the design read names it, where it goes as a token.
+ */
+export function tokenNameOf(
+  variable: CapturedVariable,
+  collection: CapturedCollection,
+  modes: Mode[],
+): string {
+  return memberIn(variable, collection, modes).token;
+}
+
 // Which width or theme each Figma mode of `collections` stands for, where the file keeps none of
 // its name, once for each mode of each collection, in the order of the collections and their modes.
 function modeLacksIn(collections: CapturedCollection[], modes: Mode[]): string[] {
@@ -290,10 +314,7 @@ export function tokensOf(
       names.set(variable.id, { variable: variable.name });
       continue;
     }
-    const member =
-      collection.modes.length > 1
-        ? { variable, token: variable.name, collection: collection.name }
-        : memberOf(variable, collection, modes);
+    const member = memberIn(variable, collection, modes);
     names.set(variable.id, { token: member.token });
     members.set(member.token, [...(members.get(member.token) ?? []), member]);
   }

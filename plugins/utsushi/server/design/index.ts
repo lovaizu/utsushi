@@ -113,9 +113,12 @@ function goneOf(others: Other[], gone: string[], page: string): Unread[] {
     }));
 }
 
-// The widths and themes that the plugin data `kept` holds, or none, with why added to `unread`,
-// where it holds them in a form other than modes.ts's.
-function keptModesOf(kept: string, unread: Unread[]): Mode[] {
+/**
+ * Gives the widths and themes that the plugin data `kept` holds, or none, with why added to
+ * `unread`, where it holds them in a form other than modes.ts's, so that each reader of a capture
+ * takes the same widths and themes as the design read.
+ */
+export function keptModesOf(kept: string, unread: Unread[]): Mode[] {
   try {
     return modesOf(kept);
   } catch (error) {

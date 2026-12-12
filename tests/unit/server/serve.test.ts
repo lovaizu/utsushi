@@ -582,15 +582,14 @@ test("Given a turn that took a styles step, when the mod asks a variables step, 
   });
 });
 
-test("Given a turn that took a styles step, when the mod posts the turn's reply and then asks a variables step, then the server takes it", async () => {
+test("Given a turn that took a styles step, when the mod posts the start of the designer's next request, then the server answers 204, and takes a variables step", async () => {
   const served = started();
-  const id = await posted(served);
   await stepped(served, "styles");
 
-  await served.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Done" }) });
+  const turn = await served.tell("/turns", { method: "POST", body: "{}" });
   const response = await stepped(served, "variables");
 
-  expect(response.status).toBe(200);
+  expect([turn.status, response.status]).toEqual([204, 200]);
 });
 
 test("Given the server, when the mod asks a step with a change out of its form, then it answers 400, naming the change", async () => {

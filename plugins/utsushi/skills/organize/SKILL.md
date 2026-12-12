@@ -45,7 +45,7 @@ Make each token in one of two tiers:
 
 - A primitive token holds the value itself, takes no scope, and has a name that says what the value
   is, such as `blue/500` or `space/16`.
-- A semantic token stands for a primitive token by `{ "alias": <its ref or id> }`, takes the scopes
+- A semantic token stands for a primitive token by `{ "alias": <its ref or name> }`, takes the scopes
   of its category that fit its use, and has a name that says what the value is for, such as
   `surface/page` or `gap/section`.
 
@@ -53,17 +53,21 @@ Tie a layer only to a semantic token. Keep the primitive tokens in collections o
 from the semantic ones.
 
 Use the variables that the read already names where they fit, rather than making new ones of the
-same value. A value that differs by width or theme takes a collection for each width and each
-theme. End the name of each such collection with the suffix that the read's modes give its width or
-theme, and give a token the same name in each of them.
+same value. A change names each of them by the name that the read gives it, and a variable that you
+make in the step by its ref. Utsushi refuses a name that several variables of the file take. Its
+refusal lists the id of each, so name the one you mean by its id.
+
+A value that differs by width or theme takes a collection for each width and each theme. End the
+name of each such collection with the suffix that the read's modes give its width or theme, and
+give a token the same name in each of them.
 
 Make a token only of a value that the frames use more than once or that names a role of the design.
 A value used once, for no role, stays as Figma holds it.
 
 ## Take the steps
 
-Take the steps in this order within your turn: variables, then styles, then components. Utsushi
-refuses a step of a kind that comes before one that the turn already took.
+Take the steps in this order within each request of the designer: variables, then styles, then
+components. Utsushi refuses a step of a kind that comes before one that the request already took.
 
 1. Take the variables step: call `mcp__utsushi__organize` with `"step": "variables"`, and changes
    that make the collections and the variables, then tie each layer's value to its semantic token.

@@ -1,6 +1,7 @@
 // A Figma file as a step's changes write it, a double of the part of Figma's Plugin API that
 // figma/src/main/change.ts reads and writes: its layers, with their paints, their numbers, and the
-// variables tied to them; its variables and collections; and the step that Figma's undo closed.
+// variables tied to them; its variables and collections, each variable removed with its collection;
+// and the step that Figma's undo closed.
 import type { ChangeFigma } from "../../../figma/src/main/change";
 
 /**
@@ -69,11 +70,19 @@ export function changedFileOf(file: ChangedFile): Changed {
     set scopes(scopes: string[]) {
       held.scopes = scopes;
     },
-    remove: () => void variables.delete(held.id),
+    remove: () => {
+      if (!variables.delete(held.id)) throw new Error(`in remove: the variable ${held.id} is gone`);
+    },
   });
+  // As in Figma, removing a collection removes each variable in it.
   const collectionApi = (held: HeldCollection) => ({
     ...held,
-    remove: () => void collections.delete(held.id),
+    remove: () => {
+      collections.delete(held.id);
+      for (const variable of [...variables.values()]) {
+        if (variable.collection === held.id) variables.delete(variable.id);
+      }
+    },
   });
   const layerApi = (layer: Layer) =>
     new Proxy(layer, {

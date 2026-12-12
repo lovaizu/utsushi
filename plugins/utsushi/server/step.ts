@@ -1,7 +1,8 @@
 // The order of an organizing step, as docs/architecture.md's sequence S2 gives it: the step's place
-// in the turn, the capture of the layers that it touches, the images of their frames before it, its
-// changes, the images after it, and the changes that take it back where its look changed, each asked
-// of the plugin open in the file; and what the session hears of each end of a step.
+// in the turn, the capture of the layers that it touches and of the file's variables that it names,
+// the images of their frames before it, its changes, the images after it, and the changes that take
+// it back where its look changed, each asked of the plugin open in the file; and what the session
+// hears of each end of a step.
 import type { Answers, Change, StepAsk } from "../protocol";
 import { capturedOf, type Captured } from "./design/capture";
 import {
@@ -9,7 +10,9 @@ import {
   framesOf,
   judged,
   layersOf,
+  namesFileVariable,
   undoOf,
+  withIds,
   type Judged,
   type Looks,
   type Order,
@@ -60,10 +63,24 @@ function standsUnchecked(file: string, why: string): Unstepped {
   );
 }
 
-function listOf(judgement: Judged): string {
-  const differ = judgement.differ.map((id) => `${id} looked otherwise after it`);
-  const unchecked = judgement.unchecked.map((id) => `${id} couldn't be compared`);
-  return [...differ, ...unchecked].join(", ");
+// Why the frames that `judgement` names took the step back, and what Claude Code does next.
+function reasonsOf(judgement: Judged): { why: string; next: string } {
+  const { differ, unchecked } = judgement;
+  const whys = [
+    ...(differ.length === 0 ? [] : [`the frames ${differ.join(", ")} looked otherwise after it`]),
+    ...(unchecked.length === 0
+      ? []
+      : [
+          `the frames ${unchecked.join(", ")} couldn't be compared, as Figma gave no image of them before or after it that the look check reads`,
+        ]),
+  ];
+  return {
+    why: whys.join(", and "),
+    next:
+      differ.length === 0
+        ? "no change is known to alter their look, so take the step again as it was"
+        : "read the frames that looked otherwise again, and take the step again without the change that altered their look",
+  };
 }
 
 // Takes the step back where `judgement` names a frame, and throws what the session hears.
@@ -75,19 +92,16 @@ async function takenBack(
   made: Record<string, string>,
   judgement: Judged,
 ): Promise<never> {
-  const frames = listOf(judgement);
+  const { why, next } = reasonsOf(judgement);
   try {
     await madeIn(plugins, ask.file, undoOf(changes, captured, made));
   } catch (error) {
     /* istanbul ignore if -- madeIn() refuses with Unstepped and Plugins's Unanswered alone; any other is a fault of the code */
     if (!(error instanceof Unstepped || error instanceof Unanswered)) throw error;
-    throw standsUnchecked(
-      ask.file,
-      `the frames ${frames}, and taking the step back failed: ${error.message}`,
-    );
+    throw standsUnchecked(ask.file, `${why}, and taking the step back failed: ${error.message}`);
   }
   throw new Unstepped(
-    `the ${ask.step} step was taken back in the Figma file "${ask.file}", as the frames ${frames}; read those frames again, and take the step again without the change that altered their look`,
+    `the ${ask.step} step was taken back in the Figma file "${ask.file}", as ${why}; ${next}`,
   );
 }
 
@@ -148,11 +162,14 @@ async function changedIn(plugins: Plugins, file: string, changes: Change[]) {
  * Takes the step that `ask` names in its file through the plugin open in it, as docs/architecture.md's
  * sequence S2 gives it, and gives what the session hears of the step kept: the frames compared and
  * the id of each collection and variable made, by its ref. Takes the step's kind in `order` once it
- * asks the changes, as they may stand from then on. A step of no change is kept with nothing asked of the plugin, and a step
- * that ties no layer with no image asked.
+ * asks the changes, as they may stand from then on. A step of no change is kept with nothing asked
+ * of the plugin, a step that ties no layer with no image asked, and a step that also names no
+ * variable of the file with no capture asked.
  *
  * Throws organize's OutOfOrder where the step comes before a kind that the turn took; organize's
- * WrongChange where a change isn't of the step's form; organize's Altering where a change would
+ * WrongChange where a change isn't of the step's form; organize's Unnamed where a change names a
+ * variable that neither the step makes nor the file holds, or one that several variables of the
+ * file take as their name; organize's Altering where a change would
  * alter a value that the look rests on; Unstepped, naming why and what to do, where Figma can't
  * capture the layers, draw their frames, or make the changes, where the step was taken back as the
  * images of a frame differ or can't be compared, or where the step's changes may stand unchecked;
@@ -161,9 +178,13 @@ async function changedIn(plugins: Plugins, file: string, changes: Change[]) {
  */
 export async function takeStep(plugins: Plugins, order: Order, ask: StepAsk): Promise<string> {
   order.check(ask.step);
-  const changes = changesOf(ask.step, ask.changes);
-  const layers = layersOf(changes);
-  const captured = layers.length === 0 ? undefined : await capturedIn(plugins, ask.file, layers);
+  const given = changesOf(ask.step, ask.changes);
+  const layers = layersOf(given);
+  const captured =
+    layers.length === 0 && !namesFileVariable(given)
+      ? undefined
+      : await capturedIn(plugins, ask.file, layers);
+  const changes = captured === undefined ? given : withIds(given, captured);
   const frames = captured === undefined ? [] : framesOf(changes, captured);
   const before = await beforeIn(plugins, ask.file, frames);
   // From here on, the step's changes may stand, so the turn has taken its kind.

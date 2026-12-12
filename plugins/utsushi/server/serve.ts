@@ -23,7 +23,7 @@ import {
 import { Conversation } from "./conversation";
 import { refusalOf } from "./guard";
 import { keysOf } from "./keys";
-import { Altering, Order, OutOfOrder, WrongChange } from "./organize";
+import { Altering, Order, OutOfOrder, Unnamed, WrongChange } from "./organize";
 import { Plugins, Unanswered } from "./plugins";
 import { PROBE_PATH, proofOf } from "./probe";
 import { readLayers, Unreadable } from "./read";
@@ -163,7 +163,7 @@ async function read(settings: Settings, plugins: Plugins, ask: ReadAsk): Promise
 }
 
 // The errors that refuse a step, each named with what Claude Code does next.
-const STEP_REFUSALS = [OutOfOrder, Altering, Unstepped, Unanswered];
+const STEP_REFUSALS = [OutOfOrder, Unnamed, Altering, Unstepped, Unanswered];
 
 async function step(plugins: Plugins, order: Order, ask: StepAsk): Promise<Response> {
   try {
@@ -178,44 +178,41 @@ async function step(plugins: Plugins, order: Order, ask: StepAsk): Promise<Respo
   }
 }
 
+// Gives 204, once `heard` took what the mod told.
+function noContent(heard: () => void): Response {
+  heard();
+  return new Response(null, { status: 204 });
+}
+
 function serveMod(settings: Settings, conversation: Conversation, plugins: Plugins): void {
-  // The order of the steps runs within the turn that a reply ends.
+  // The order of the steps runs within the turn of each request of the designer.
   const order = new Order();
+  // The answer to each request of the mod, by its method and path.
+  const routes: Record<string, (request: Request) => Response | Promise<Response>> = {
+    "POST /reads": (request) =>
+      answerMessage(request, readAskOf, (ask) => read(settings, plugins, ask)),
+    "POST /steps": (request) =>
+      answerMessage(request, stepAskOf, (ask) => step(plugins, order, ask)),
+    "GET /messages": () => Response.json(conversation.take()),
+    "GET /commands": () => Response.json(conversation.takeCommands()),
+    "POST /turns": () => noContent(() => order.startTurn()),
+    "POST /session": async (request) => {
+      const news = (await request.json()) as SessionNews;
+      return noContent(() => conversation.news(news));
+    },
+    "POST /interims": (request) =>
+      answerMessage(request, interimOf, (interim) =>
+        noContent(() => conversation.interim(interim)),
+      ),
+    "POST /replies": (request) =>
+      answerMessage(request, replyOf, (reply) => noContent(() => conversation.reply(reply))),
+  };
   rmSync(settings.socket, { force: true });
   Bun.serve({
     unix: settings.socket,
-    async fetch(request) {
-      const { pathname } = new URL(request.url);
-      if (pathname === "/reads" && request.method === "POST") {
-        return answerMessage(request, readAskOf, (ask) => read(settings, plugins, ask));
-      }
-      if (pathname === "/steps" && request.method === "POST") {
-        return answerMessage(request, stepAskOf, (ask) => step(plugins, order, ask));
-      }
-      if (pathname === "/messages" && request.method === "GET") {
-        return Response.json(conversation.take());
-      }
-      if (pathname === "/commands" && request.method === "GET") {
-        return Response.json(conversation.takeCommands());
-      }
-      if (pathname === "/session" && request.method === "POST") {
-        conversation.news((await request.json()) as SessionNews);
-        return new Response(null, { status: 204 });
-      }
-      if (pathname === "/interims" && request.method === "POST") {
-        return answerMessage(request, interimOf, (interim) => {
-          conversation.interim(interim);
-          return new Response(null, { status: 204 });
-        });
-      }
-      if (pathname === "/replies" && request.method === "POST") {
-        return answerMessage(request, replyOf, (reply) => {
-          conversation.reply(reply);
-          order.endTurn();
-          return new Response(null, { status: 204 });
-        });
-      }
-      return noSuchRequest();
+    fetch(request) {
+      const route = routes[`${request.method} ${new URL(request.url).pathname}`];
+      return route === undefined ? noSuchRequest() : route(request);
     },
   });
   // Only the designer's user reaches the side that puts words into the session.
@@ -240,11 +237,11 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * 404, as does a path that names no file of the page or doesn't decode.
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and at GET /commands, the
- * commands held, holding none after either; takes, at POST /session, what the mod tells of the
- * session, as SessionNews, giving 204; takes,
+ * commands held, holding none after either; takes, at POST /turns, the start of a turn of the
+ * designer's request, which starts the order of steps anew, giving 204; at POST /session, what the
+ * mod tells of the session, as SessionNews, giving 204; takes,
  * at POST /interims, what Claude Code said at once of a message, and at POST /replies, a reply,
- * each of the protocol's form, giving 204, or 400 naming what it takes, a reply ending the turn's
- * order of steps; at POST /reads, reads
+ * each of the protocol's form, giving 204, or 400 naming what it takes; at POST /reads, reads
  * the layers of a read of the protocol's form as read.ts's readLayers() does, giving `{ "path":
  * <read.json's path>, "read": <the design read> }` as JSON; 422 where readLayers() refuses, naming
  * why and what to do; or 400 naming what a read takes; and, at POST /steps, takes a step of the

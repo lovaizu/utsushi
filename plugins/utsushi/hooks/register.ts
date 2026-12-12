@@ -69,7 +69,7 @@ const ORGANIZE_INPUT = {
     changes: {
       type: "array",
       description:
-        "The step's changes, in the order to make them. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id; a change may name a collection or a variable that the file holds by its id instead.",
+        "The step's changes, in the order to make them. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id. A change names a variable that the file holds by its name as the design read gives it, or by its id, and a collection that the file holds by its id.",
       items: {
         oneOf: [
           {
@@ -86,7 +86,7 @@ const ORGANIZE_INPUT = {
           {
             type: "object",
             description:
-              "Makes a variable in a collection, holding its value in each Figma mode of the collection, or standing for another variable by { alias: <its ref or id> }, and offered for its scopes.",
+              "Makes a variable in a collection, holding its value in each Figma mode of the collection, or standing for another variable by { alias: <its ref, or its name or id in the file> }, and offered for its scopes.",
             properties: {
               change: { const: "variable" },
               ref: { type: "string" },
@@ -515,7 +515,8 @@ function replyOfTurn(e: TurnCompleteInput): string {
  * says at once of it, as interim.ts asks, and the reply that ends the turn
  * that the message started, or the session's refusal of its prompt; posts how much of the context
  * the session uses and whether a turn runs, once the server starts and as each turn of the main
- * loop starts and ends; and runs
+ * loop starts and ends; posts the start of each turn of the main loop, as the start of a request
+ * of the designer; and runs
  * each command of the designer, as its slash command.
  */
 export const register: Register = (on) => {
@@ -550,9 +551,12 @@ export const register: Register = (on) => {
   on("tool.run", { tool: "mcp__utsushi__organize" }, ($, e) => runOrganize($, state, e));
 
   // A turn of the main loop that a message started names the message's id in its prompt. Each turn
-  // of the main loop keeps the session busy until it ends, and fills the context.
-  on("turn.start", ($, e, next) => {
+  // of the main loop is a request of the designer, from the plugin or typed in Claude Code, which
+  // starts the order of the organizing steps anew before any step of it reaches the server; it keeps
+  // the session busy until it ends, and fills the context.
+  on("turn.start", async ($, e, next) => {
     if (e.agentId !== undefined) return next(e);
+    await postToServer($, state, "/turns", {});
     state.isBusy = true;
     void postSession($, state);
     const id = idOfPrompt(e.text);

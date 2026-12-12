@@ -152,6 +152,41 @@ test("Given a gap tied to a variable of the file, when Figma refuses a later cha
   expect([...file.collections.keys()]).toEqual([]);
 });
 
+test("Given a gap that a step ties to a variable of the file, then to one that it makes, when Figma refuses a later change of the step, then the plugin main takes back each change last first, the gap tied again to the variable it was tied to before the step", async () => {
+  const tied: Layer = {
+    ...HERO,
+    boundVariables: { itemSpacing: { type: "VARIABLE_ALIAS", id: "VariableID:3:2" } },
+  };
+  const before: HeldVariable = { ...SPACE, id: "VariableID:3:2", name: "space/s" };
+  const file = changedFileOf({
+    layers: [tied],
+    variables: [SPACE, before],
+    collections: [PRIMITIVES],
+    refuses: "paddingTop",
+  });
+
+  await expect(
+    changedOf(file.figma, [
+      { change: "bind", layer: "1:1", field: "itemSpacing", variable: "VariableID:3:1" },
+      {
+        ...WHITE_VARIABLE,
+        ref: "space/l",
+        name: "space/l",
+        collection: "VariableCollectionId:3:0",
+        type: "FLOAT",
+        value: 16,
+      },
+      { change: "bind", layer: "1:1", field: "itemSpacing", variable: "space/l" },
+      { change: "bind", layer: "1:1", field: "paddingTop", variable: "VariableID:3:1" },
+    ]),
+  ).rejects.toThrow("in setBoundVariable: can't tie paddingTop");
+  expect(file.layers.get("1:1")).toEqual({
+    ...HERO,
+    boundVariables: { itemSpacing: { type: "VARIABLE_ALIAS", id: "VariableID:3:2" } },
+  });
+  expect([...file.variables.keys()]).toEqual(["VariableID:3:1", "VariableID:3:2"]);
+});
+
 test("Given a gap tied to no variable, when Figma refuses a later change of the step, then the plugin main unties the gap it tied and gives it its value again", async () => {
   const file = changedFileOf({ layers: [HERO], variables: [SPACE], refuses: "paddingTop" });
 

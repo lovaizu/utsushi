@@ -658,7 +658,16 @@ test("Given the server running, when a turn of the main loop starts and ends, th
   ]);
 });
 
-test("Given the server running, when a subagent's turn starts and ends, then the mod posts no session", async () => {
+test("Given the server running, when a turn of the main loop starts, then the mod posts the start of the designer's request to the server before the turn goes on", async () => {
+  const engine = await started();
+  await up(engine);
+
+  await engine.raise("turn.start", eventOf("turn.start, the user's prompt"));
+
+  expect(postedTo(engine, "/turns")).toEqual([{}]);
+});
+
+test("Given the server running, when a subagent's turn starts and ends, then the mod posts no session and no start of a request", async () => {
   const engine = await started();
   await up(engine);
 
@@ -670,6 +679,7 @@ test("Given the server running, when a subagent's turn starts and ends, then the
   await settle();
 
   expect(postedTo(engine, "/session")).toEqual([{ isBusy: false }]);
+  expect(postedTo(engine, "/turns")).toEqual([]);
 });
 
 test("Given the designer's command to compact, when the mod pulls it, then the mod runs /compact and posts the session with the command ended", async () => {

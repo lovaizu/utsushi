@@ -7,6 +7,7 @@ import { isSameLook, WrongImage } from "../look";
 import { isSameValue, tiedIn, valueIn, valueOfVariable, type Value } from "./values";
 
 export { changesOf, WrongChange } from "./changes";
+export { namesFileVariable, Unnamed, withIds } from "./names";
 
 /** A step of a kind that comes before a kind already taken in the turn, named with the order. */
 export class OutOfOrder extends Error {}
@@ -14,7 +15,10 @@ export class OutOfOrder extends Error {}
 /** A change that would alter a value that the look rests on, named with the change and the value. */
 export class Altering extends Error {}
 
-/** The order of the steps of the turn under way: the kinds of step that it has taken. */
+/**
+ * The order of the steps of the turn under way, which each request of the designer starts: the
+ * kinds of step that it has taken.
+ */
 export class Order {
   #taken = -1;
 
@@ -34,8 +38,8 @@ export class Order {
     this.#taken = Math.max(this.#taken, STEPS.indexOf(step));
   }
 
-  /** Ends the turn, so that the next one may take any kind of step first. */
-  endTurn(): void {
+  /** Starts the turn of a request of the designer, so that it may take any kind of step first. */
+  startTurn(): void {
     this.#taken = -1;
   }
 }
@@ -76,7 +80,7 @@ function checkBind(
   const given = valueOfVariable(variable, { ...captured, changes });
   if (given === undefined) {
     throw new Altering(
-      `change ${at} ties the variable "${variable}", which neither a change of this step makes nor the file holds with a value; name a variable by its ref or its id`,
+      `change ${at} ties the variable "${variable}", whose value the file doesn't hold, as it stands for a variable of another file or, in turn, for itself; tie a variable that holds its value in this file`,
     );
   }
   if (!isSameValue(held, given)) {
@@ -90,9 +94,10 @@ function checkBind(
  * Gives the ids of the layers at the top of their pages that `changes` touch, once each, in the
  * order of the changes, where every change keeps each value that the look rests on, as `captured`,
  * the capture of the layers that layersOf() gives, holds it: each `bind` ties a variable whose value
- * is the one that its field holds. Throws Altering, naming the change by its place and the value,
- * where a field holds no value to keep, where a variable that a change names isn't one that the
- * changes make or the file holds, or where a variable's value isn't the one that its field holds.
+ * is the one that its field holds. `changes` name each variable of the file by its id, as withIds()
+ * gives them. Throws Altering, naming the change by its place and the value, where a field holds no
+ * value to keep, where the file doesn't hold the value of a variable that a change names, or where a
+ * variable's value isn't the one that its field holds.
  */
 export function framesOf(changes: Change[], captured: Captured): string[] {
   changes.forEach((change, at) => {

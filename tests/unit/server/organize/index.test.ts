@@ -1,4 +1,4 @@
-// The unit tests of the organizer: the order of a turn's steps, which changes keep every value that
+// The unit tests of the organizer: the order of the steps of a request's turn, which changes keep every value that
 // the look rests on, the judgement of a step by its frames' images, and the changes that take a
 // step back.
 import { expect, test } from "bun:test";
@@ -117,10 +117,10 @@ test("Given a turn that took a components step and then a variables one, when th
   expect(() => order.check("styles")).toThrow(/after the components step of this turn/);
 });
 
-test("Given a turn that took a styles step and ended, when the organizer checks a variables step of the next turn, then it lets it through", () => {
+test("Given a turn that took a styles step, when the designer's next request starts its turn and the organizer checks a variables step, then it lets it through", () => {
   const order = new Order();
   order.take("styles");
-  order.endTurn();
+  order.startTurn();
 
   expect(() => order.check("variables")).not.toThrow();
 });
@@ -185,17 +185,19 @@ test("Given a layer with no stroke, when the organizer checks a tie of a variabl
   );
 });
 
-test("Given a tie of a variable that neither the step makes nor the file holds, when the organizer checks it, then it refuses, naming the variable", () => {
-  expect(() => framesOf([bind("1:1", "fills/0", "gone")], captured(HERO))).toThrow(
+test("Given a variable of the step that stands for one that the file doesn't hold, such as one of a library, when the organizer checks a tie of it, then it refuses, naming the variable", () => {
+  const changes = [COLLECTION, made("a", { alias: "VariableID:8:8" }), bind("1:1", "fills/0", "a")];
+
+  expect(() => framesOf(changes, captured(HERO))).toThrow(
     new Altering(
-      'change 1 ties the variable "gone", which neither a change of this step makes nor the file holds with a value; name a variable by its ref or its id',
+      'change 3 ties the variable "a", whose value the file doesn\'t hold, as it stands for a variable of another file or, in turn, for itself; tie a variable that holds its value in this file',
     ),
   );
 });
 
 test("Given a variable of the file whose collection the file doesn't hold, when the organizer checks a tie of it, then it refuses, naming the variable", () => {
   expect(() => framesOf([bind("1:1", "fills/0", "VariableID:4:1")], captured(HERO))).toThrow(
-    /^change 1 ties the variable "VariableID:4:1", which neither/,
+    /^change 1 ties the variable "VariableID:4:1", whose value the file doesn't hold/,
   );
 });
 
@@ -208,7 +210,7 @@ test("Given two variables of the step that stand for each other, when the organi
   ];
 
   expect(() => framesOf(changes, captured(HERO))).toThrow(
-    /^change 4 ties the variable "a", which neither/,
+    /^change 4 ties the variable "a", whose value the file doesn't hold/,
   );
 });
 
