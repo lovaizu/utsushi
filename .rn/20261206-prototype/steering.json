@@ -60,7 +60,8 @@
       "task": "Fill the organizer, the plugin main, and the organizing guide with the styles step, text styles and effect styles as docs/architecture.md gives them, the plugin main refusing a step with nothing changed where a font it needs isn't in Figma, naming the font.",
       "kind": "code",
       "entry": "01-content",
-      "next": "evaluator"
+      "next": "orchestrator",
+      "evaluated": 1
     },
     {
       "id": "019",

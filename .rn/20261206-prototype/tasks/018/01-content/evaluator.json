@@ -1,0 +1,69 @@
+{
+  "result": "evaluated",
+  "good": [
+    {
+      "condition": "N1",
+      "lines": [
+        "// The values that a text style or an effect style gives a layer, and those that a layer holds, in",
+        "// one form, so that the organizer tells whether giving a layer a style keeps its look.",
+        "// How the plugin main makes a step's changes to the file: each change as Figma's Plugin API makes",
+        "// it, all of them as one step of Figma's undo, or none of them where Figma fails at one or lacks a",
+        "// font that one needs."
+      ]
+    },
+    {
+      "condition": "N2",
+      "lines": [
+        "export function heldTextIn(document: Json): TextHeld | string {",
+        "export function framesOf(changes: Change[], captured: Captured): string[] {",
+        "  | { change: \"effect-style\"; ref: string; name: string; layer: string }"
+      ]
+    },
+    {
+      "condition": "N3",
+      "lines": [
+        "  if (fontsMissing.length > 0) return { fontsMissing };",
+        "      `Figma lacks the fonts ${fonts}, which the changes need, so it made none of them in the Figma file \"${file}\"; tell the designer to install each font and take the step again, or take the step without the changes of the texts and the text styles of those fonts`,",
+        "  styles: { \"text-style\": readTextStyle, \"effect-style\": readEffectStyle, apply: readApply },"
+      ]
+    },
+    {
+      "condition": "N4",
+      "lines": [
+        "  // Figma makes nothing removed again; a step that removes takes back a step that made it."
+      ]
+    },
+    {
+      "condition": "N5",
+      "lines": [
+        "test(\"Given a title of a font that Figma lacks, when the server asks a step that makes a text style of it, then the plugin main answers the font, with nothing made and Figma's undo untouched\", async () => {",
+        "test(\"Given fonts that Figma lacks, when Claude Code takes a styles step that needs them, then the server refuses, naming each font and what to do\", async () => {",
+        "test(\"Given a text style made of a bold title, when the organizer checks it given to a regular text, then it refuses, naming the first value it would change\", () => {"
+      ]
+    },
+    {
+      "condition": "N6",
+      "lines": [
+        "} from \"../../../../plugins/utsushi/server/organize\";"
+      ]
+    },
+    {
+      "condition": "N7",
+      "lines": [
+        "  expect(file.commits()).toBe(0);"
+      ]
+    },
+    {
+      "condition": "N8",
+      "lines": [
+        "    \"test\": \"bun test --isolate --conditions=browser\","
+      ]
+    }
+  ],
+  "more": [
+    {
+      "condition": "N9",
+      "good_when": "Claude Code hears, before Figma changes anything, which change of a styles step would alter a text and why, in two cases that now get past the checks. Case 1: a text style of the file whose vertical trim differs from the text's trim, such as a cap-height style given to a text with no trim. The organizer now lets this through (a probe of framesOf with such a style returned [\"1:1\"]), so Figma makes the change, the frame's image differs, and the step comes back naming only the frame, not the change or the trim. Case 2: an empty text that a text style is made of or given to. Figma's Plugin API throws for getRangeAllFontNames(0, 0), so the step fails with Figma's message about a range, not the layer. In both cases Claude Code learns from the refusal which change to mend and what to mend it to."
+    }
+  ]
+}
