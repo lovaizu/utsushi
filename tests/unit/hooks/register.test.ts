@@ -58,7 +58,7 @@ test("Given a session that starts, when Claude Code raises its start, then the m
       {
         name: "read",
         description:
-          "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; and, in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
+          "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for; and, in collections, each collection of the file's variables with each variable in it, used or not, by its id and its name. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
         inputSchema: {
           type: "object",
           properties: {

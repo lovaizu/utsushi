@@ -91,6 +91,9 @@ export type Variables = {
   changes: Change[];
 };
 
+/** A variable of the file that lies in a collection that the file doesn't hold. */
+export type Uncollected = { uncollected: CapturedVariable };
+
 // The value that the variable `name` holds, or the variable it stands for, by `{ alias }`: a
 // variable that the step makes, by its ref, or else one of the file, by its id, in its
 // collection's first Figma mode, which Figma takes where a layer names no mode.
@@ -100,7 +103,8 @@ function heldBy(name: string, { variables, collections, changes }: Variables): u
   const variable = variables.find(({ id }) => id === name);
   if (variable === undefined) return undefined;
   const collection = collections.find(({ id }) => id === variable.variableCollectionId);
-  const value = variable.valuesByMode[collection?.modes[0]?.modeId ?? ""];
+  if (collection === undefined) return { uncollected: variable } satisfies Uncollected;
+  const value = variable.valuesByMode[collection.modes[0]!.modeId];
   const alias = aliasOf(value);
   return alias === undefined ? value : { alias };
 }
@@ -108,10 +112,11 @@ function heldBy(name: string, { variables, collections, changes }: Variables): u
 /**
  * Gives the value that the variable `name` gives a layer, following each variable that it stands
  * for: a variable that a change of `known` makes, by its ref, or one of the file, by its id, in its
- * collection's first Figma mode. Gives undefined where no variable of `known` takes the name, or
- * where the variables stand for each other in a loop.
+ * collection's first Figma mode. Gives Uncollected where it or a variable that it stands for lies
+ * in a collection that the file doesn't hold, and undefined where no variable of `known` takes the
+ * name, or where the variables stand for each other in a loop.
  */
-export function valueOfVariable(name: string, known: Variables): Value | undefined {
+export function valueOfVariable(name: string, known: Variables): Value | Uncollected | undefined {
   const seen = new Set<string>();
   let value = heldBy(name, known);
   for (let at = name; isJson(value) && typeof value.alias === "string";) {
@@ -120,7 +125,7 @@ export function valueOfVariable(name: string, known: Variables): Value | undefin
     at = value.alias;
     value = heldBy(at, known);
   }
-  return value as Value | undefined;
+  return value as Value | Uncollected | undefined;
 }
 
 /**

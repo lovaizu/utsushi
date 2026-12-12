@@ -56,13 +56,6 @@
   },
   "tasks": [
     {
-      "id": "017",
-      "task": "Organize a file's variables with its look kept, end to end, as docs/architecture.md's S2 and P5 give it: the organizing tool that the mod gives Claude Code, the organizer in the server that refuses a step out of order and a change that alters a value the look rests on, the plugin main applying a step's changes as one step of Figma's undo, the look check comparing Figma's images of each touched frame before and after and undoing a step whose images differ, and the organizing guide in plugins/utsushi/skills/organize/ that the Refactor button has Claude Code follow; variables first, with styles and components marked TODO(rn@ccpm): in the organizer and the guide.",
-      "kind": "code",
-      "evaluated": 2,
-      "next": "fixer"
-    },
-    {
       "id": "018",
       "task": "Fill the organizer, the plugin main, and the organizing guide with the styles step, text styles and effect styles as docs/architecture.md gives them, the plugin main refusing a step with nothing changed where a font it needs isn't in Figma, naming the font.",
       "kind": "code"

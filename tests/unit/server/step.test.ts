@@ -195,6 +195,24 @@ test("Given a variables step that makes a token standing for a variable of the f
   ]);
 });
 
+test("Given a variables step that makes a token in a collection of the file by its name, and ties no layer, when Claude Code takes it, then the server captures the file with no layer, asks the change with the collection's id, and asks no image", async () => {
+  const plugins = new Plugins();
+  const card = { ...VARIABLE, ref: "card", name: "card", collection: "Semantic" };
+  const plugin = openPlugin(plugins, FILE, answers([], [{ made: { card: "VariableID:7:2" } }]));
+
+  await takeStep(plugins, new Order(), { file: FILE, step: "variables", changes: [card] });
+
+  const id = expect.any(String);
+  expect(plugin.asks).toEqual([
+    { id, ask: "capture", layers: [] },
+    {
+      id,
+      ask: "change",
+      changes: [{ ...card, collection: "VariableCollectionId:3:0" }] as Change[],
+    },
+  ]);
+});
+
 test("Given a tie of a name that no variable of the file takes, when Claude Code takes the step, then the server refuses it after the capture, naming the name, and asks no change", async () => {
   const plugins = new Plugins();
   const plugin = openPlugin(plugins, FILE, answers([], [], withVariables([PAGE], HERO)));

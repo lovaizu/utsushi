@@ -1,8 +1,8 @@
 // The order of an organizing step, as docs/architecture.md's sequence S2 gives it: the step's place
-// in the turn, the capture of the layers that it touches and of the file's variables that it names,
-// the images of their frames before it, its changes, the images after it, and the changes that take
-// it back where its look changed, each asked of the plugin open in the file; and what the session
-// hears of each end of a step.
+// in the turn, the capture of the layers that it touches and of the file's variables and collections
+// that it names, the images of their frames before it, its changes, the images after it, and the
+// changes that take it back where its look changed, each asked of the plugin open in the file; and
+// what the session hears of each end of a step.
 import type { Answers, Change, StepAsk } from "../protocol";
 import { capturedOf, type Captured } from "./design/capture";
 import {
@@ -10,7 +10,7 @@ import {
   framesOf,
   judged,
   layersOf,
-  namesFileVariable,
+  namesFileOwn,
   undoOf,
   withIds,
   type Judged,
@@ -164,13 +164,13 @@ async function changedIn(plugins: Plugins, file: string, changes: Change[]) {
  * the id of each collection and variable made, by its ref. Takes the step's kind in `order` once it
  * asks the changes, as they may stand from then on. A step of no change is kept with nothing asked
  * of the plugin, a step that ties no layer with no image asked, and a step that also names no
- * variable of the file with no capture asked.
+ * variable or collection of the file with no capture asked.
  *
  * Throws organize's OutOfOrder where the step comes before a kind that the turn took; organize's
  * WrongChange where a change isn't of the step's form; organize's Unnamed where a change names a
- * variable that neither the step makes nor the file holds, or one that several variables of the
- * file take as their name; organize's Altering where a change would
- * alter a value that the look rests on; Unstepped, naming why and what to do, where Figma can't
+ * variable or a collection that neither the step makes nor the file holds, or one that several of
+ * the file take as their name; organize's Altering where a change would alter a value that the
+ * look rests on; Unstepped, naming why and what to do, where Figma can't
  * capture the layers, draw their frames, or make the changes, where the step was taken back as the
  * images of a frame differ or can't be compared, or where the step's changes may stand unchecked;
  * and Plugins's Unanswered where the plugin can't be asked before the changes are asked. Each
@@ -181,7 +181,7 @@ export async function takeStep(plugins: Plugins, order: Order, ask: StepAsk): Pr
   const given = changesOf(ask.step, ask.changes);
   const layers = layersOf(given);
   const captured =
-    layers.length === 0 && !namesFileVariable(given)
+    layers.length === 0 && !namesFileOwn(given)
       ? undefined
       : await capturedIn(plugins, ask.file, layers);
   const changes = captured === undefined ? given : withIds(given, captured);

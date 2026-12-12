@@ -1,6 +1,7 @@
 // What of Figma's values Claude Code gets, and in what form: the design read of a capture, in a form
 // that no target depends on, which values go as tokens and which raw, which layers go as images,
-// which frames of the page show the layers read at other widths, and the facts that the file lacks.
+// which frames of the page show the layers read at other widths, the file's variables that a change
+// of an organizing step names, and the facts that the file lacks.
 import type { CapturedStyle } from "../../protocol";
 import { boundIn, boundInStyle, type Bound } from "./bound";
 import { isJson, type Captured, type Export, type Json } from "./capture";
@@ -12,7 +13,7 @@ import { byName, styleTokensOf, tokensOf, type Token, type Unread } from "./toke
  * The form of a design read, whose number grows with each change of the form, which only adds, so
  * that each target keeps reading it.
  */
-export const READ_FORM = 1;
+export const READ_FORM = 2;
 
 /**
  * A design read: the file and the page of the layers read; the widths and themes that the file
@@ -21,8 +22,9 @@ export const READ_FORM = 1;
  * their values use, as tokens.ts's Token gives them, by name; the components that they use, each
  * once, with every variant; each layer that goes as an image that Figma draws, and each picture that
  * the file holds, with the path of its file once the server keeps it; each value that couldn't be
- * read; and each fact that the code needs and the file doesn't hold, which Claude Code asks the
- * designer for.
+ * read; each fact that the code needs and the file doesn't hold, which Claude Code asks the
+ * designer for; and each collection of the file's variables, used or not, as FileCollection gives
+ * it, so that an organizing step reuses what the file holds.
  */
 export type DesignRead = {
   form: typeof READ_FORM;
@@ -37,7 +39,52 @@ export type DesignRead = {
   pictures: Array<{ hash: string; file?: string }>;
   unread: Unread[];
   lacks: string[];
+  collections: FileCollection[];
 };
+
+/**
+ * A collection of the file's variables, by the id and the name that a change of an organizing step
+ * names it by, with the names of its Figma modes, and each variable in it, as FileVariable gives it.
+ */
+export type FileCollection = {
+  id: string;
+  name: string;
+  modes: string[];
+  variables: FileVariable[];
+};
+
+/**
+ * A variable of the file, by the id and the name that a change of an organizing step names it by:
+ * Figma's type and scopes of it, and its value in each Figma mode of its collection, by the mode's
+ * name, as Figma gives it, `{ type: "VARIABLE_ALIAS", id }` where it stands for another variable.
+ */
+export type FileVariable = {
+  id: string;
+  name: string;
+  type: string;
+  scopes: string[];
+  values: Record<string, unknown>;
+};
+
+// Each collection of the capture's file, with each variable in it.
+function collectionsOf(capture: Captured): FileCollection[] {
+  return capture.collections.map(({ id, name, modes }) => ({
+    id,
+    name,
+    modes: modes.map((mode) => mode.name),
+    variables: capture.variables
+      .filter((variable) => variable.variableCollectionId === id)
+      .map((variable) => ({
+        id: variable.id,
+        name: variable.name,
+        type: variable.resolvedType,
+        scopes: variable.scopes,
+        values: Object.fromEntries(
+          modes.map((mode) => [mode.name, variable.valuesByMode[mode.modeId]]),
+        ),
+      })),
+  }));
+}
 
 // Each node of the export's layer, its own and its children's at any depth.
 function nodesOf(node: Json): Json[] {
@@ -189,6 +236,7 @@ export function readOf(capture: Captured, others?: Others): { read: DesignRead; 
       pictures: [...pictures].map((hash) => ({ hash })),
       unread: [...unread, ...gone, ...variables.unread],
       lacks: [...modeLacksOf(modes), ...ofWidths.lacks, ...variables.lacks],
+      collections: collectionsOf(capture),
     },
     more: others === undefined ? [...new Set(ofWidths.others.map(({ id }) => id))] : [],
   };

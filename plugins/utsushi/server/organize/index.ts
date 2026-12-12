@@ -7,7 +7,7 @@ import { isSameLook, WrongImage } from "../look";
 import { isSameValue, tiedIn, valueIn, valueOfVariable, type Value } from "./values";
 
 export { changesOf, WrongChange } from "./changes";
-export { namesFileVariable, Unnamed, withIds } from "./names";
+export { namesFileOwn, Unnamed, withIds } from "./names";
 
 /** A step of a kind that comes before a kind already taken in the turn, named with the order. */
 export class OutOfOrder extends Error {}
@@ -83,6 +83,12 @@ function checkBind(
       `change ${at} ties the variable "${variable}", whose value the file doesn't hold, as it stands for a variable of another file or, in turn, for itself; tie a variable that holds its value in this file`,
     );
   }
+  if (typeof given === "object" && "uncollected" in given) {
+    const { id, name, variableCollectionId } = given.uncollected;
+    throw new Altering(
+      `change ${at} ties the variable "${variable}", whose value the file doesn't hold, as the variable "${name}" of the id ${id}, which gives it its value, lies in the collection ${variableCollectionId}, which the file doesn't hold; tie a variable of a collection that the file holds`,
+    );
+  }
   if (!isSameValue(held, given)) {
     throw new Altering(
       `change ${at} would change ${field} of the layer ${layer} from ${textOf(held)} to ${textOf(given)}, the value of the variable "${variable}"; tie a variable of the same value`,
@@ -96,8 +102,9 @@ function checkBind(
  * the capture of the layers that layersOf() gives, holds it: each `bind` ties a variable whose value
  * is the one that its field holds. `changes` name each variable of the file by its id, as withIds()
  * gives them. Throws Altering, naming the change by its place and the value, where a field holds no
- * value to keep, where the file doesn't hold the value of a variable that a change names, or where a
- * variable's value isn't the one that its field holds.
+ * value to keep, where the file doesn't hold the value of a variable that a change names, as it
+ * stands for a variable of another file or for itself, or lies in a collection that the file doesn't
+ * hold, or where a variable's value isn't the one that its field holds.
  */
 export function framesOf(changes: Change[], captured: Captured): string[] {
   changes.forEach((change, at) => {

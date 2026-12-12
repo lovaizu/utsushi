@@ -23,7 +23,7 @@ const NO_MODES =
 // of which holds none where `more` doesn't name it.
 function readWith(more: Partial<DesignRead>): DesignRead {
   return {
-    form: 1,
+    form: 2,
     file: "Landing page",
     page: "Home",
     modes: [],
@@ -35,6 +35,7 @@ function readWith(more: Partial<DesignRead>): DesignRead {
     pictures: [],
     unread: [],
     lacks: [],
+    collections: [],
     ...more,
   };
 }
@@ -73,7 +74,7 @@ test("Given a capture of a frame in a file that keeps no modes, when the design 
 
   expect(readOf(captured([frame]))).toEqual({
     read: {
-      form: 1,
+      form: 2,
       file: "Landing page",
       page: "Home",
       modes: [],
@@ -85,6 +86,7 @@ test("Given a capture of a frame in a file that keeps no modes, when the design 
       pictures: [],
       unread: [],
       lacks: [NO_MODES],
+      collections: [],
     },
     more: [],
   });
@@ -368,6 +370,22 @@ test("Given a text style that a text uses, with its font size bound to a variabl
         },
       ],
       lacks: [NO_MODES],
+      collections: [
+        {
+          id: "C",
+          name: "Type",
+          modes: ["Mode 1"],
+          variables: [
+            {
+              id: "V:1",
+              name: "font/size/xl",
+              type: "FLOAT",
+              scopes: [],
+              values: { "Mode 1": 48 },
+            },
+          ],
+        },
+      ],
     }),
     more: [],
   });
@@ -493,9 +511,73 @@ test("Given a component whose layer binds a token, when the design reader reads 
         },
       ],
       lacks: [NO_MODES],
+      collections: [
+        {
+          id: "C",
+          name: "Spacing",
+          modes: ["Mode 1"],
+          variables: [
+            { id: "V:1", name: "space/xs", type: "FLOAT", scopes: [], values: { "Mode 1": 4 } },
+          ],
+        },
+      ],
     }),
     more: [],
   });
+});
+
+// A capture of a frame whose fill holds blue raw, in a file of the collection Brand, which holds the
+// variable brand/blue that no layer uses, and the collection Semantic of no variable.
+function withUnused(): Captured {
+  const blue = { r: 0, g: 0.4, b: 1, a: 1 };
+  return captured(
+    [{ id: "1:1", name: "Hero", type: "FRAME", fills: [{ type: "SOLID", color: blue }] }],
+    {
+      variables: [
+        {
+          id: "V:1",
+          name: "brand/blue",
+          resolvedType: "COLOR",
+          variableCollectionId: "C:1",
+          scopes: ["ALL_SCOPES"],
+          valuesByMode: { m: blue },
+        },
+      ],
+      collections: [
+        { id: "C:1", name: "Brand", modes: [{ modeId: "m", name: "Mode 1" }] },
+        { id: "C:2", name: "Semantic", modes: [{ modeId: "n", name: "Mode 1" }] },
+      ],
+    },
+  );
+}
+
+test("Given a file of a variable that no layer uses and a collection of no variable, when the design reader reads a frame, then the read lists each collection with each variable in it, the unused one included", () => {
+  expect(readOf(withUnused()).read.collections).toEqual([
+    {
+      id: "C:1",
+      name: "Brand",
+      modes: ["Mode 1"],
+      variables: [
+        {
+          id: "V:1",
+          name: "brand/blue",
+          type: "COLOR",
+          scopes: ["ALL_SCOPES"],
+          values: { "Mode 1": { r: 0, g: 0.4, b: 1, a: 1 } },
+        },
+      ],
+    },
+    { id: "C:2", name: "Semantic", modes: ["Mode 1"], variables: [] },
+  ]);
+});
+
+test("Given a variable of the file whose collection the file doesn't hold, when the design reader reads a frame, then the read lists it in no collection", () => {
+  const capture = withUnused();
+  capture.collections = capture.collections.slice(1);
+
+  expect(readOf(capture).read.collections).toEqual([
+    { id: "C:2", name: "Semantic", modes: ["Mode 1"], variables: [] },
+  ]);
 });
 
 test("Given a frame with a vector and a picture, when the design reader reads it, then the read lists the vector's image and the picture", () => {
@@ -554,7 +636,7 @@ test("Given a capture of a hero frame at the desktop width, in the form that the
 
   expect(readOf(capturedOf({ capture }) as Captured)).toEqual({
     read: {
-      form: 1,
+      form: 2,
       file: "Landing page",
       page: "Home",
       modes: [
@@ -704,6 +786,57 @@ test("Given a capture of a hero frame at the desktop width, in the form that the
       pictures: [{ hash: "abc123" }],
       unread: [],
       lacks: ['where the width "Mobile" starts, in pixels'],
+      collections: [
+        {
+          id: "VariableCollectionId:3:0",
+          name: "Semantic",
+          modes: ["Light", "Dark"],
+          variables: [
+            {
+              id: "VariableID:3:1",
+              name: "surface/page",
+              type: "COLOR",
+              scopes: ["FRAME_FILL"],
+              values: { Light: alias("VariableID:3:2"), Dark: alias("VariableID:3:5") },
+            },
+          ],
+        },
+        {
+          id: "VariableCollectionId:3:8",
+          name: "Primitives",
+          modes: ["Mode 1"],
+          variables: [
+            {
+              id: "VariableID:3:2",
+              name: "white",
+              type: "COLOR",
+              scopes: [],
+              values: { "Mode 1": white },
+            },
+            {
+              id: "VariableID:3:5",
+              name: "black",
+              type: "COLOR",
+              scopes: [],
+              values: { "Mode 1": black },
+            },
+            {
+              id: "VariableID:3:3",
+              name: "space/gap",
+              type: "FLOAT",
+              scopes: ["ALL_SCOPES"],
+              values: { "Mode 1": 16 },
+            },
+            {
+              id: "VariableID:3:4",
+              name: "space/inset",
+              type: "FLOAT",
+              scopes: ["ALL_SCOPES"],
+              values: { "Mode 1": 32 },
+            },
+          ],
+        },
+      ],
     },
     more: ["2:1"],
   });

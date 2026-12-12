@@ -72,7 +72,7 @@ test("Given a plugin open in the file, when Claude Code reads a frame, then the 
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [],
@@ -84,6 +84,7 @@ test("Given a plugin open in the file, when Claude Code reads a frame, then the 
       pictures: [],
       unread: [],
       lacks: [NO_MODES],
+      collections: [],
     },
   });
   expect(JSON.parse(readFileSync(given.path, "utf8"))).toEqual(given.read);
@@ -155,7 +156,7 @@ test("Given a frame of the desktop width and its frame of the mobile width, when
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [DESKTOP, MOBILE],
@@ -170,6 +171,7 @@ test("Given a frame of the desktop width and its frame of the mobile width, when
       pictures: [],
       unread: [],
       lacks: [],
+      collections: [],
     },
   });
 });
@@ -190,7 +192,7 @@ test("Given a frame whose frame of the mobile width is gone by its capture, when
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [DESKTOP, MOBILE],
@@ -208,6 +210,7 @@ test("Given a frame whose frame of the mobile width is gone by its capture, when
         },
       ],
       lacks: [],
+      collections: [],
     },
   });
 });
@@ -235,7 +238,7 @@ test("Given a frame whose frame of the tablet width is there and whose frame of 
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [DESKTOP, TABLET, MOBILE],
@@ -256,6 +259,7 @@ test("Given a frame whose frame of the tablet width is there and whose frame of 
         },
       ],
       lacks: [],
+      collections: [],
     },
   });
 });
@@ -291,7 +295,7 @@ test("Given a frame with a vector and a picture, when Claude Code reads it, then
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [],
@@ -303,6 +307,7 @@ test("Given a frame with a vector and a picture, when Claude Code reads it, then
       pictures: [{ hash: "abc", file: join(folder, "pictures", "abc.png") }],
       unread: [],
       lacks: [NO_MODES],
+      collections: [],
     },
   });
   expect(readFileSync(join(folder, "images", "1-4.svg"), "utf8")).toBe("<svg/>");
@@ -332,7 +337,7 @@ test.each([
     expect(given).toEqual({
       path: readPathIn(project),
       read: {
-        form: 1,
+        form: 2,
         file: FILE,
         page: "Home",
         modes: [],
@@ -344,6 +349,7 @@ test.each([
         pictures: [{ hash: "abc", file }],
         unread: [],
         lacks: [NO_MODES],
+        collections: [],
       },
     });
     expect(readFileSync(file)).toEqual(Buffer.from(bytes));
@@ -365,7 +371,7 @@ test("Given a picture that Figma no longer gives, when Claude Code reads its lay
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [],
@@ -377,6 +383,7 @@ test("Given a picture that Figma no longer gives, when Claude Code reads its lay
       pictures: [{ hash: "abc" }],
       unread: [{ kind: "picture", why: "Figma gave no picture of the image hash abc" }],
       lacks: [NO_MODES],
+      collections: [],
     },
   });
 });
@@ -397,7 +404,7 @@ test("Given a vector that Figma doesn't draw, when Claude Code reads its frame, 
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 1,
+      form: 2,
       file: FILE,
       page: "Home",
       modes: [],
@@ -409,6 +416,7 @@ test("Given a vector that Figma doesn't draw, when Claude Code reads its frame, 
       pictures: [],
       unread: [{ layer: "1:4", kind: "image", why: "Figma drew no image of the layer" }],
       lacks: [NO_MODES],
+      collections: [],
     },
   });
 });

@@ -69,7 +69,7 @@ const ORGANIZE_INPUT = {
     changes: {
       type: "array",
       description:
-        "The step's changes, in the order to make them. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id. A change names a variable that the file holds by its name as the design read gives it, or by its id, and a collection that the file holds by its id.",
+        "The step's changes, in the order to make them. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id. A change names a variable or a collection that the file holds by its name as the design read gives it, or by its id.",
       items: {
         oneOf: [
           {
@@ -532,7 +532,7 @@ export const register: Register = (on) => {
     await $.tool.register({
       name: "read",
       description:
-        "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; and, in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
+        "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for; and, in collections, each collection of the file's variables with each variable in it, used or not, by its id and its name. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
       inputSchema: READ_INPUT,
     });
     await $.tool.register({

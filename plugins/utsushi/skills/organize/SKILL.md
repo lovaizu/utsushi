@@ -52,10 +52,11 @@ Make each token in one of two tiers:
 Tie a layer only to a semantic token. Keep the primitive tokens in collections of their own, apart
 from the semantic ones.
 
-Use the variables that the read already names where they fit, rather than making new ones of the
-same value. A change names each of them by the name that the read gives it, and a variable that you
-make in the step by its ref. Utsushi refuses a name that several variables of the file take. Its
-refusal lists the id of each, so name the one you mean by its id.
+The read's `collections` lists every collection of the file and every variable in each, including
+the variables that no frame uses yet. Use those variables and collections where they fit, rather
+than making new ones of the same value. A change names a variable or a collection of the file by
+the name that the read gives it, and one that you make in the step by its ref. Where several of the
+file take one name, name the one you mean by its id, which the read gives beside its name.
 
 A value that differs by width or theme takes a collection for each width and each theme. End the
 name of each such collection with the suffix that the read's modes give its width or theme, and

@@ -114,7 +114,11 @@ test("Given a turn that took a components step and then a variables one, when th
   order.take("components");
   order.take("variables");
 
-  expect(() => order.check("styles")).toThrow(/after the components step of this turn/);
+  expect(() => order.check("styles")).toThrow(
+    new OutOfOrder(
+      "a styles step can't come after the components step of this turn, as the steps go variables, then styles, then components; take it in the designer's next request",
+    ),
+  );
 });
 
 test("Given a turn that took a styles step, when the designer's next request starts its turn and the organizer checks a variables step, then it lets it through", () => {
@@ -181,7 +185,9 @@ test("Given a gradient fill, when the organizer checks a tie of a variable to it
 
 test("Given a layer with no stroke, when the organizer checks a tie of a variable to its first stroke, then it refuses, naming the field", () => {
   expect(() => framesOf([bind("1:1", "strokes/0", "VariableID:3:1")], captured(HERO))).toThrow(
-    /^change 1 ties strokes\/0 of the layer 1:1, which holds no solid paint or number there/,
+    new Altering(
+      "change 1 ties strokes/0 of the layer 1:1, which holds no solid paint or number there; tie only a value that the layer holds",
+    ),
   );
 });
 
@@ -195,9 +201,11 @@ test("Given a variable of the step that stands for one that the file doesn't hol
   );
 });
 
-test("Given a variable of the file whose collection the file doesn't hold, when the organizer checks a tie of it, then it refuses, naming the variable", () => {
+test("Given a variable of the file whose collection the file doesn't hold, when the organizer checks a tie of it, then it refuses, naming the variable and the collection", () => {
   expect(() => framesOf([bind("1:1", "fills/0", "VariableID:4:1")], captured(HERO))).toThrow(
-    /^change 1 ties the variable "VariableID:4:1", whose value the file doesn't hold/,
+    new Altering(
+      'change 1 ties the variable "VariableID:4:1", whose value the file doesn\'t hold, as the variable "lost" of the id VariableID:4:1, which gives it its value, lies in the collection VariableCollectionId:9:9, which the file doesn\'t hold; tie a variable of a collection that the file holds',
+    ),
   );
 });
 
@@ -210,7 +218,9 @@ test("Given two variables of the step that stand for each other, when the organi
   ];
 
   expect(() => framesOf(changes, captured(HERO))).toThrow(
-    /^change 4 ties the variable "a", whose value the file doesn't hold/,
+    new Altering(
+      'change 4 ties the variable "a", whose value the file doesn\'t hold, as it stands for a variable of another file or, in turn, for itself; tie a variable that holds its value in this file',
+    ),
   );
 });
 
