@@ -234,11 +234,17 @@ function checkComponent(
 
 // The layer, as Figma's export holds it, whose values a use of the component `name`, which the
 // `at`th change of its step names, gives: the layer that a component change of the step copies, or
-// the component of the file of that id; throws Altering where the file's layer of that id isn't a
-// component.
+// the component of the file of that id; throws Altering where that change comes after the use, as
+// Figma makes the changes in their order, or where the file's layer of that id isn't a component.
 function componentLayerOf(name: string, at: number, captured: Captured, changes: Change[]): Json {
   const made = componentMade(name, changes);
-  if (made !== undefined) return layerIn(captured, made.layer).document;
+  if (made !== undefined) {
+    const madeAt = changes.indexOf(made) + 1;
+    if (madeAt < at) return layerIn(captured, made.layer).document;
+    throw new Altering(
+      `change ${at} puts a use of the component "${name}" in place of a layer, but change ${madeAt} makes that component after it; put the change that makes a component before each use of it`,
+    );
+  }
   const { document } = layerIn(captured, name);
   if (document.type === "COMPONENT") return document;
   throw new Altering(
@@ -247,8 +253,38 @@ function componentLayerOf(name: string, at: number, captured: Captured, changes:
 }
 
 // Throws Altering where the change `instance`, the `at`th of its step, puts a use of a component
-// in place of a frame at the top of its page, or of a layer whose values the component doesn't
-// give.
+// in place of a layer whose place another use of the step takes too: the same layer, or one that
+// holds it, as the end of a kept step removes each layer whose place a use took, and can't remove a
+// layer that it removed already, alone or with another.
+function checkPlaceTaken(
+  instance: Extract<Change, { change: "instance" }>,
+  at: number,
+  captured: Captured,
+  changes: Change[],
+): void {
+  const { layer } = instance;
+  const twice = changes.findIndex(
+    (change) => change.change === "instance" && change.layer === layer,
+  );
+  if (twice + 1 < at) {
+    throw new Altering(
+      `change ${at} puts a use of a component in place of the layer ${layer}, whose place change ${twice + 1} already gives a use of a component; put one use in place of each layer`,
+    );
+  }
+  const holding = changes.findIndex(
+    (change) =>
+      change.change === "instance" && isInside(layer, layerIn(captured, change.layer).document),
+  );
+  if (holding === -1) return;
+  const outer = (changes[holding] as Extract<Change, { change: "instance" }>).layer;
+  throw new Altering(
+    `change ${at} puts a use of a component in place of the layer ${layer}, which lies inside the layer ${outer} whose place change ${holding + 1} gives a use of a component, a use that takes the place of each layer inside ${outer} too; leave out the use in place of the layer ${layer} or the one in place of the layer ${outer}`,
+  );
+}
+
+// Throws Altering where the change `instance`, the `at`th of its step, puts a use of a component
+// in place of a frame at the top of its page, of a layer whose place another use of the step takes
+// too, or of a layer whose values the component doesn't give.
 function checkInstance(
   instance: Extract<Change, { change: "instance" }>,
   at: number,
@@ -262,6 +298,7 @@ function checkInstance(
       `change ${at} puts a use of a component in place of the frame ${layer} at the top of its page, whose look the check compares before and after the step; put uses of components in place of layers inside a frame`,
     );
   }
+  checkPlaceTaken(instance, at, captured, changes);
   const unkept = unkeptByUse(document, componentLayerOf(component, at, captured, changes));
   if (unkept === undefined) return;
   throw new Altering(

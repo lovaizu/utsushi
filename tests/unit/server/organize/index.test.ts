@@ -1132,6 +1132,58 @@ test("Given a component made of a card, when the organizer checks a use of a com
   );
 });
 
+test("Given a component made of a button, when the organizer checks a use of it before that change, then it refuses, naming both changes and to make the component first", () => {
+  expect(() =>
+    framesOf([use("1:2", "primary"), PRIMARY], captured(button("1:2", "Start", 0))),
+  ).toThrow(
+    new Altering(
+      'change 1 puts a use of the component "primary" in place of a layer, but change 2 makes that component after it; put the change that makes a component before each use of it',
+    ),
+  );
+});
+
+test("Given a use of a component in place of a button, when the organizer checks another use in place of the same button, then it refuses, naming both changes and to put one use in place of each layer", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:3", "primary"), use("1:3", "primary", "use/again")],
+      captured(button("1:2", "Start", 0), button("1:3", "Go", 200)),
+    ),
+  ).toThrow(
+    new Altering(
+      "change 3 puts a use of a component in place of the layer 1:3, whose place change 2 already gives a use of a component; put one use in place of each layer",
+    ),
+  );
+});
+
+// A component of the file of a card's values, of the id 9:1.
+const CARD_HELD = { ...CARD, id: "9:1", type: "COMPONENT", children: [button("9:2", "Buy", 0)] };
+
+test("Given a use of a component in place of a card, when the organizer checks a use in place of a button inside the card after it, then it refuses, naming both changes and to leave one of them out", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:4", "9:1"), use("1:5", "primary")],
+      captured(button("1:2", "Start", 0), CARD, button("1:5", "Buy", 0), CARD_HELD),
+    ),
+  ).toThrow(
+    new Altering(
+      "change 3 puts a use of a component in place of the layer 1:5, which lies inside the layer 1:4 whose place change 2 gives a use of a component, a use that takes the place of each layer inside 1:4 too; leave out the use in place of the layer 1:5 or the one in place of the layer 1:4",
+    ),
+  );
+});
+
+test("Given a use of a component in place of a card, when the organizer checks a use in place of a button inside the card before it, then it refuses, naming both changes and to leave one of them out", () => {
+  expect(() =>
+    framesOf(
+      [PRIMARY, use("1:5", "primary"), use("1:4", "9:1")],
+      captured(button("1:2", "Start", 0), CARD, button("1:5", "Buy", 0), CARD_HELD),
+    ),
+  ).toThrow(
+    new Altering(
+      "change 2 puts a use of a component in place of the layer 1:5, which lies inside the layer 1:4 whose place change 3 gives a use of a component, a use that takes the place of each layer inside 1:4 too; leave out the use in place of the layer 1:5 or the one in place of the layer 1:4",
+    ),
+  );
+});
+
 test("Given uses of a component that the step makes and of two of the file, one named twice, when the organizer lists the layers to capture, then it gives the layers, then each component of the file once", () => {
   expect(
     layersToCapture([

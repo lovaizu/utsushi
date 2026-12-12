@@ -54,15 +54,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "020",
-      "task": "Refuse, before Figma changes anything and naming what to mend, a components step with a use that names a component which a later change of the step makes, two uses in place of one layer, or a use in place of a layer inside another layer that the step replaces.",
-      "kind": "code",
-      "next": "fixer",
-      "entry": "01-fix"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
