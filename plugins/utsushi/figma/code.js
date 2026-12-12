@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 5;
+  var VERSION = 6;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -112,6 +112,122 @@
     return { capture };
   }
 
+  // figma/src/main/change.ts
+  var PAINT_FIELD = /^(fills|strokes)\/(\d+)$/;
+  async function variableOf2(figma2, made, name) {
+    const variable = await figma2.variables.getVariableByIdAsync(made.get(name) ?? name);
+    if (variable === null)
+      throw new Error(`no variable is made or held under "${name}"`);
+    return variable;
+  }
+  async function layerOf(figma2, id) {
+    const node = await figma2.getNodeByIdAsync(id);
+    if (node === null || node.type === "PAGE" || node.type === "DOCUMENT") {
+      throw new Error(`the file holds no layer of the id ${id}`);
+    }
+    return node;
+  }
+  function repaint(layer, field, write) {
+    const [, list, at] = PAINT_FIELD.exec(field);
+    const painted = layer;
+    const key = list;
+    const before = painted[key];
+    const paints = [...before];
+    paints[Number(at)] = write(paints[Number(at)]);
+    painted[key] = paints;
+    return () => void (painted[key] = before);
+  }
+  async function renumber(figma2, layer, field, write) {
+    const node = layer;
+    const key = field;
+    const value = node[field];
+    const tied = node.boundVariables[field];
+    const variable = tied === undefined ? null : await figma2.variables.getVariableByIdAsync(tied.id);
+    write(node);
+    return () => {
+      node.setBoundVariable(key, null);
+      node[field] = value;
+      if (variable !== null)
+        node.setBoundVariable(key, variable);
+    };
+  }
+  async function bind(figma2, made, change) {
+    const layer = await layerOf(figma2, change.layer);
+    const variable = await variableOf2(figma2, made, change.variable);
+    if (PAINT_FIELD.test(change.field)) {
+      return repaint(layer, change.field, (paint) => figma2.variables.setBoundVariableForPaint(paint, "color", variable));
+    }
+    return renumber(figma2, layer, change.field, (node) => node.setBoundVariable(change.field, variable));
+  }
+  async function set(figma2, change) {
+    const layer = await layerOf(figma2, change.layer);
+    if (PAINT_FIELD.test(change.field)) {
+      const { r, g, b, a } = change.value;
+      return repaint(layer, change.field, (paint) => ({
+        ...figma2.variables.setBoundVariableForPaint(paint, "color", null),
+        color: { r, g, b },
+        opacity: a
+      }));
+    }
+    return renumber(figma2, layer, change.field, (node) => {
+      node.setBoundVariable(change.field, null);
+      node[change.field] = change.value;
+    });
+  }
+  async function makeVariable(figma2, made, change) {
+    const collectionId = made.get(change.collection) ?? change.collection;
+    const collection = await figma2.variables.getVariableCollectionByIdAsync(collectionId);
+    if (collection === null) {
+      throw new Error(`no collection is made or held under "${change.collection}"`);
+    }
+    const variable = figma2.variables.createVariable(change.name, collection, change.type);
+    const { value } = change;
+    const given = typeof value === "object" && "alias" in value ? figma2.variables.createVariableAlias(await variableOf2(figma2, made, value.alias)) : value;
+    for (const { modeId } of collection.modes)
+      variable.setValueForMode(modeId, given);
+    variable.scopes = change.scopes;
+    made.set(change.ref, variable.id);
+    return () => variable.remove();
+  }
+  async function remove(figma2, id) {
+    const found = await figma2.variables.getVariableByIdAsync(id) ?? await figma2.variables.getVariableCollectionByIdAsync(id);
+    if (found === null)
+      throw new Error(`the file holds no variable or collection of the id ${id}`);
+    found.remove();
+    return () => {
+      return;
+    };
+  }
+  async function make(figma2, made, change) {
+    if (change.change === "collection") {
+      const collection = figma2.variables.createVariableCollection(change.name);
+      made.set(change.ref, collection.id);
+      return () => collection.remove();
+    }
+    if (change.change === "variable")
+      return makeVariable(figma2, made, change);
+    if (change.change === "bind")
+      return bind(figma2, made, change);
+    if (change.change === "set")
+      return set(figma2, change);
+    return remove(figma2, change.id);
+  }
+  async function changedOf(figma2, changes) {
+    const made = new Map;
+    const undos = [];
+    figma2.commitUndo();
+    try {
+      for (const change of changes)
+        undos.push(await make(figma2, made, change));
+    } catch (error) {
+      for (const undo of undos.reverse())
+        undo();
+      throw error;
+    }
+    figma2.commitUndo();
+    return { made: Object.fromEntries(made) };
+  }
+
   // figma/src/main/draw.ts
   async function svgOf(figma2, id) {
     const node = await figma2.getNodeByIdAsync(id);
@@ -129,6 +245,17 @@
       pictures: await Promise.all(pictures.map(async (hash) => ({ hash, data: await pictureOf(figma2, hash) })))
     };
   }
+  async function pngOf(figma2, id) {
+    const node = await figma2.getNodeByIdAsync(id);
+    if (node === null || !("exportAsync" in node))
+      return null;
+    return figma2.base64Encode(await node.exportAsync({ format: "PNG" }));
+  }
+  async function looksOf(figma2, layers) {
+    return {
+      layers: await Promise.all(layers.map(async (id) => ({ id, png: await pngOf(figma2, id) })))
+    };
+  }
 
   // figma/src/main/asks.ts
   var KEY_STORAGE = "key";
@@ -137,11 +264,20 @@
   function askOf(message, origin) {
     return origin === ADDRESS ? message : undefined;
   }
+  function isFileAsk(ask) {
+    return ["capture", "images", "look", "change"].includes(ask.ask);
+  }
   function madeOf(figma2, ask) {
-    return ask.ask === "capture" ? captureOf(figma2, ask.layers) : drawnOf(figma2, ask.layers, ask.pictures);
+    if (ask.ask === "capture")
+      return captureOf(figma2, ask.layers);
+    if (ask.ask === "images")
+      return drawnOf(figma2, ask.layers, ask.pictures);
+    if (ask.ask === "look")
+      return looksOf(figma2, ask.layers);
+    return changedOf(figma2, ask.changes);
   }
   async function answerOf(figma2, ask) {
-    if (ask.ask === "capture" || ask.ask === "images") {
+    if (isFileAsk(ask)) {
       try {
         return { id: ask.id, answer: await madeOf(figma2, ask) };
       } catch (error) {

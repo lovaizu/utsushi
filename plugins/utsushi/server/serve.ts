@@ -14,17 +14,21 @@ import {
   readAskOf,
   interimOf,
   replyOf,
+  stepAskOf,
   WrongMessage,
   type ReadAsk,
   type SessionNews,
+  type StepAsk,
 } from "../protocol";
 import { Conversation } from "./conversation";
 import { refusalOf } from "./guard";
 import { keysOf } from "./keys";
+import { Altering, Order, OutOfOrder, WrongChange } from "./organize";
 import { Plugins, Unanswered } from "./plugins";
 import { PROBE_PATH, proofOf } from "./probe";
 import { readLayers, Unreadable } from "./read";
 import type { Settings } from "./settings";
+import { takeStep, Unstepped } from "./step";
 import { Unkept } from "./work";
 
 /** The plugin UI's page as built, where figma/build.ts writes it. */
@@ -158,7 +162,25 @@ async function read(settings: Settings, plugins: Plugins, ask: ReadAsk): Promise
   }
 }
 
+// The errors that refuse a step, each named with what Claude Code does next.
+const STEP_REFUSALS = [OutOfOrder, Altering, Unstepped, Unanswered];
+
+async function step(plugins: Plugins, order: Order, ask: StepAsk): Promise<Response> {
+  try {
+    return new Response(await takeStep(plugins, order, ask));
+  } catch (error) {
+    if (error instanceof WrongChange) {
+      return new Response(`utsushi: ${error.message}`, { status: 400 });
+    }
+    /* istanbul ignore if -- takeStep() refuses with STEP_REFUSALS's errors and WrongChange alone; any other is a fault of the code */
+    if (!STEP_REFUSALS.some((refusal) => error instanceof refusal)) throw error;
+    return new Response(`utsushi: ${(error as Error).message}`, { status: 422 });
+  }
+}
+
 function serveMod(settings: Settings, conversation: Conversation, plugins: Plugins): void {
+  // The order of the steps runs within the turn that a reply ends.
+  const order = new Order();
   rmSync(settings.socket, { force: true });
   Bun.serve({
     unix: settings.socket,
@@ -166,6 +188,9 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
       const { pathname } = new URL(request.url);
       if (pathname === "/reads" && request.method === "POST") {
         return answerMessage(request, readAskOf, (ask) => read(settings, plugins, ask));
+      }
+      if (pathname === "/steps" && request.method === "POST") {
+        return answerMessage(request, stepAskOf, (ask) => step(plugins, order, ask));
       }
       if (pathname === "/messages" && request.method === "GET") {
         return Response.json(conversation.take());
@@ -186,6 +211,7 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
       if (pathname === "/replies" && request.method === "POST") {
         return answerMessage(request, replyOf, (reply) => {
           conversation.reply(reply);
+          order.endTurn();
           return new Response(null, { status: 204 });
         });
       }
@@ -217,11 +243,14 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * commands held, holding none after either; takes, at POST /session, what the mod tells of the
  * session, as SessionNews, giving 204; takes,
  * at POST /interims, what Claude Code said at once of a message, and at POST /replies, a reply,
- * each of the protocol's form, giving 204, or 400 naming what it takes; and, at POST /reads, reads
+ * each of the protocol's form, giving 204, or 400 naming what it takes, a reply ending the turn's
+ * order of steps; at POST /reads, reads
  * the layers of a read of the protocol's form as read.ts's readLayers() does, giving `{ "path":
  * <read.json's path>, "read": <the design read> }` as JSON; 422 where readLayers() refuses, naming
- * why and what to do; or 400 naming what a read takes. Any other request gets
- * 404.
+ * why and what to do; or 400 naming what a read takes; and, at POST /steps, takes a step of the
+ * protocol's form as step.ts's takeStep() does, giving what the session hears of it as text; 422
+ * where takeStep() refuses, naming why and what to do; or 400 naming what a step or its change
+ * takes. Any other request gets 404.
  *
  * Throws Bun's error, whose code is EADDRINUSE, where another program holds `port`, before it
  * serves the mod.

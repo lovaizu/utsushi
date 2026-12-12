@@ -210,7 +210,7 @@ test("Given the plugin UI connected, when the designer presses Refactor above th
 
   expect(buttons.map((button) => button.textContent)).toEqual(["Refactor", "Implement"]);
   expect(seen(root)).toEqual([
-    "message: Check whether the selected layers use this file's variables, styles, and components, and suggest a fix for each place that doesn't.",
+    "message: Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads.",
     "field Message to Claude Code: Draft",
   ]);
   expect(await layersSent(server)).toEqual([["Hero"]]);
@@ -308,7 +308,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 5. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 6. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
 

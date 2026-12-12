@@ -25,6 +25,7 @@ export function postedTo(engine: Engine, path: string): unknown[] {
 export async function started(): Promise<Engine> {
   const engine = engineFor(register);
   engine.answer("tool.register", "tool.register", "tool.register, read");
+  engine.answerWith("tool.register", "tool.register, read", { tool: "mcp__utsushi__organize" });
   engine.always("env.get", "env.get, SANDBOX_NAME unset");
   engine.always("http.fetch /replies", "http.fetch, a post to the server");
   engine.always("model.fork", "model.fork, nothing to fork");

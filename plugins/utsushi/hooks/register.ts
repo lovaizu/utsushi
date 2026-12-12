@@ -2,6 +2,7 @@
 // folder, starts the server on the address that fits whether the session runs inside a Docker
 // Sandbox (sbx), and gives what /utsushi:up tells the designer; the tool with which
 // Claude Code reads layers of a Figma file, and how much of the read one tool result takes; the
+// tool with which it takes a step of organizing a file; the
 // order in which the designer's messages reach the session, one turn at a time; what Claude Code
 // says at once of each; which reply goes back to each; how much of the context the session uses;
 // and the designer's commands to compact or clear the conversation. The server runs as a process that the session spawned, which Claude Code ends
@@ -14,7 +15,7 @@ import type {
   Timer,
   TurnCompleteInput,
 } from "claude-code";
-import { PORT, type Command, type Message, type SessionNews } from "../protocol";
+import { PORT, STEPS, type Command, type Message, type SessionNews } from "../protocol";
 import { PROBE_PATH, proofOf } from "../server/probe";
 import { interimAsk, interimText } from "./interim";
 import { idOfPrompt, promptOf } from "./prompt";
@@ -50,6 +51,74 @@ const READ_INPUT = {
   required: ["file"],
   additionalProperties: false,
 };
+// The input schema of the tool organize: the file, by its name, the step's kind, and its changes,
+// each of the forms of protocol's Change that a step takes from Claude Code.
+const ORGANIZE_INPUT = {
+  type: "object",
+  properties: {
+    file: {
+      type: "string",
+      description: "The name of the Figma file, as the designer's message names it.",
+    },
+    step: {
+      type: "string",
+      enum: [...STEPS],
+      description:
+        "The kind of the step. Within a turn, the steps go variables, then styles, then components.",
+    },
+    changes: {
+      type: "array",
+      description:
+        "The step's changes, in the order to make them. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id; a change may name a collection or a variable that the file holds by its id instead.",
+      items: {
+        oneOf: [
+          {
+            type: "object",
+            description: "Makes a collection of variables, with one Figma mode.",
+            properties: {
+              change: { const: "collection" },
+              ref: { type: "string" },
+              name: { type: "string" },
+            },
+            required: ["change", "ref", "name"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            description:
+              "Makes a variable in a collection, holding its value in each Figma mode of the collection, or standing for another variable by { alias: <its ref or id> }, and offered for its scopes.",
+            properties: {
+              change: { const: "variable" },
+              ref: { type: "string" },
+              collection: { type: "string" },
+              name: { type: "string" },
+              type: { enum: ["COLOR", "FLOAT", "STRING"] },
+              value: {},
+              scopes: { type: "array", items: { type: "string" } },
+            },
+            required: ["change", "ref", "collection", "name", "type", "value", "scopes"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            description:
+              "Ties a variable of the same value to a field of a layer: a paint's color, as fills/<index> or strokes/<index>, or a number, by Figma's name of the field, such as itemSpacing.",
+            properties: {
+              change: { const: "bind" },
+              layer: { type: "string" },
+              field: { type: "string" },
+              variable: { type: "string" },
+            },
+            required: ["change", "layer", "field", "variable"],
+            additionalProperties: false,
+          },
+        ],
+      },
+    },
+  },
+  required: ["file", "step", "changes"],
+  additionalProperties: false,
+};
 // The longest text of a read that the tool gives whole: the room that Claude Code's mod engine gives
 // a tool result's text beside an image, as its types say; a longer read goes by the path of its file.
 const READ_CHARACTERS = 50_000;
@@ -57,6 +126,9 @@ const READ_CHARACTERS = 50_000;
 // the server waits on for 30 seconds, server/plugins.ts's ASK_MS, and the time to read and keep the
 // answers.
 const READ_MS = 100_000;
+// How long the mod waits on a step: the five asks that a step makes of the plugin at most, each of
+// which the server waits on for 30 seconds, server/plugins.ts's ASK_MS, and the time to judge them.
+const STEP_MS = 180_000;
 
 /**
  * The server that this session runs: the key and the path of the manifest in Utsushi's data folder
@@ -356,6 +428,11 @@ async function startServer($: EngineInterface, state: State): Promise<Running | 
   return state.running;
 }
 
+// What a tool that reaches the file gives where this session runs no server.
+const NO_SERVER = {
+  deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
+};
+
 /** What the tool read gives Claude Code of the server's answer to a read. */
 function resultOfRead(text: string): string {
   const { path, read } = JSON.parse(text) as { path: string; read: unknown };
@@ -377,11 +454,7 @@ async function runRead(
   input: { readonly [field: string]: unknown },
 ): Promise<{ result: string } | { deny: string }> {
   const { file, layers = [] } = input as { file: string; layers?: string[] };
-  if (state.running === undefined) {
-    return {
-      deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
-    };
-  }
+  if (state.running === undefined) return NO_SERVER;
   let answered: HttpResponse;
   try {
     answered = await $.http.fetch(`${SOCKET_URL}/reads`, {
@@ -397,6 +470,33 @@ async function runRead(
 }
 
 /**
+ * Asks the server to take a step of organizing the Figma file `file`, of the kind `step`, with the
+ * changes `changes`, and gives what the server says of the step kept; or a refusal that names what
+ * to do where this session runs no server, where the server can't be reached, and, with the
+ * server's words, where it refuses the step or takes it back.
+ */
+async function runOrganize(
+  $: EngineInterface,
+  state: State,
+  input: { readonly [field: string]: unknown },
+): Promise<{ result: string } | { deny: string }> {
+  const { file, step, changes } = input as { file: string; step: string; changes: unknown[] };
+  if (state.running === undefined) return NO_SERVER;
+  let answered: HttpResponse;
+  try {
+    answered = await $.http.fetch(`${SOCKET_URL}/steps`, {
+      method: "POST",
+      body: JSON.stringify({ file, step, changes }),
+      socketPath: state.running.socket,
+      timeoutMs: STEP_MS,
+    });
+  } catch (error) {
+    return { deny: `utsushi: the step didn't reach Utsushi's server: ${(error as Error).message}` };
+  }
+  return answered.ok ? { result: answered.text } : { deny: answered.text };
+}
+
+/**
  * The reply that the turn `e` ends with: Claude Code's last text, or why the turn ended without
  * one, as where the designer interrupted it in Claude Code.
  */
@@ -407,8 +507,9 @@ function replyOfTurn(e: TurnCompleteInput): string {
 }
 
 /**
- * Gives the session the tool mcp__utsushi__start, which /utsushi:up's skill calls, and the tool
- * mcp__utsushi__read, with which Claude Code reads layers of a Figma file, and serves both; once
+ * Gives the session the tool mcp__utsushi__start, which /utsushi:up's skill calls, the tool
+ * mcp__utsushi__read, with which Claude Code reads layers of a Figma file, and the tool
+ * mcp__utsushi__organize, with which it takes a step of organizing a file, and serves each; once
  * the server runs, submits the designer's messages one at a time, each as a prompt that
  * prompt.ts writes, and posts to the server, under each message's id, what a fork of the session
  * says at once of it, as interim.ts asks, and the reply that ends the turn
@@ -433,12 +534,20 @@ export const register: Register = (on) => {
         "Reads layers of a Figma file through the Utsushi plugin open in it, and gives their design read as JSON, or the path of its file where it's too large: Figma's values of each layer, under Figma's names and units, with the name that the file gives each value; the tokens that the values use, in every width and theme; the components that the layers use, with every variant; where each image that Figma drew lies; each value that couldn't be read; and, in lacks, each fact that the code needs and the file doesn't hold, which you ask the designer for. Call it for the file and the layers that the designer's message names, or with no layers to read those selected now.",
       inputSchema: READ_INPUT,
     });
+    await $.tool.register({
+      name: "organize",
+      description:
+        "Takes one step of organizing a Figma file through the Utsushi plugin open in it, as the skill utsushi:organize leads: makes the step's changes as one step of Figma's undo, where each keeps every value that the file's look rests on, and keeps the step only where Figma's images of each frame it touches are the same before and after it, by every pixel, taking it back otherwise. Gives the frames compared and the id of each collection and variable made, by its ref, or the refusal, naming why and what to do.",
+      inputSchema: ORGANIZE_INPUT,
+    });
     return next(e);
   });
 
   on("tool.run", { tool: "mcp__utsushi__start" }, ($) => runStart($, state));
 
   on("tool.run", { tool: "mcp__utsushi__read" }, ($, e) => runRead($, state, e));
+
+  on("tool.run", { tool: "mcp__utsushi__organize" }, ($, e) => runOrganize($, state, e));
 
   // A turn of the main loop that a message started names the message's id in its prompt. Each turn
   // of the main loop keeps the session busy until it ends, and fills the context.

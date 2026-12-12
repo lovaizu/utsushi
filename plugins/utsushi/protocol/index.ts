@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 5;
+export const VERSION = 6;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -109,15 +109,60 @@ export type Session = {
   failed?: string;
 };
 
+/** A kind of organizing step, as Claude Code takes them within a turn, in STEPS's order. */
+export type Step = "variables" | "styles" | "components";
+
+/** The kinds of organizing step, in the order that each turn takes them. */
+export const STEPS: readonly Step[] = ["variables", "styles", "components"];
+
+/** A color as Figma's variables hold it, each channel from 0 to 1. */
+export type Color = { r: number; g: number; b: number; a: number };
+
+/**
+ * One change that the plugin main makes to the file, as one of a step's changes. Each `ref` names
+ * what the change makes, so that a later change of the same step names it in place of an id, which
+ * Figma gives only once it's made; each other field that names a collection or a variable takes
+ * such a ref or the id of one that the file holds.
+ *
+ * - `collection` makes a collection of variables, of the one Figma mode that a new collection has.
+ * - `variable` makes a variable in `collection` of Figma's `type`, whose value in each Figma mode
+ *   of the collection is `value`, or the variable that `{ alias }` names, and which Figma offers
+ *   for `scopes`, Figma's names of the fields that it fits.
+ * - `bind` ties `variable` to `field` of the layer of the id `layer`: a paint's color, as
+ *   `fills/<index>` or `strokes/<index>`, or a number, by Figma's name of the field, such as
+ *   `itemSpacing`.
+ * - `set` unties `field` of the layer `layer` from any variable and gives it `value`: a paint's
+ *   color with its opacity as `a`, or a number.
+ * - `remove` removes the variable or the collection of the id `id`.
+ */
+export type Change =
+  | { change: "collection"; ref: string; name: string }
+  | {
+      change: "variable";
+      ref: string;
+      collection: string;
+      name: string;
+      type: "COLOR" | "FLOAT" | "STRING";
+      value: Color | number | string | { alias: string };
+      scopes: string[];
+    }
+  | { change: "bind"; layer: string; field: string; variable: string }
+  | { change: "set"; layer: string; field: string; value: Color | number }
+  | { change: "remove"; id: string };
+
 /**
  * The fields of each kind of ask that the server sends the plugin, by its name, which the plugin UI
  * carries to the plugin main: `capture`, for Figma's values of the layers of the ids `layers`, or of
  * the layers selected now where `layers` is empty; `images`, for the image that Figma draws of each
- * layer of the ids `layers`, and the picture of each image hash of `pictures`.
+ * layer of the ids `layers`, and the picture of each image hash of `pictures`; `look`, for the
+ * image that Figma draws of each layer of the ids `layers` as PNG, by which the look check compares
+ * a frame before and after a step; and `change`, to make the changes `changes` of a step, in order.
  */
 export type ServerAsks = {
   capture: { layers: string[] };
   images: { layers: string[]; pictures: string[] };
+  look: { layers: string[] };
+  change: { changes: Change[] };
 };
 
 /** An ask of the server, with the id that its answer comes back under. */
@@ -274,6 +319,17 @@ export type Answers = {
   capture: { capture: Capture } | { missing: string[] } | Failed;
   /** The drawing, or what Figma said where it failed. */
   images: Drawn | Failed;
+  /**
+   * The PNG that Figma drew of each layer, in Base64, in the order asked, each null where the file
+   * holds no such layer any longer; or what Figma said where it failed.
+   */
+  look: { layers: Array<{ id: string; png: string | null }> } | Failed;
+  /**
+   * The id of each collection and variable made, by the ref of the change that made it, once Figma
+   * made every change, as one step of Figma's undo; or what Figma said where it failed at a change,
+   * with no change made.
+   */
+  change: { made: Record<string, string> } | Failed;
 };
 
 /** The plugin main's answer to the ask `id`. */
@@ -389,4 +445,29 @@ export function commandOf(text: string): Command {
     throw new WrongMessage(`a command's "command" must be one of ${COMMANDS.join(", ")}`);
   }
   return command as Command;
+}
+
+/**
+ * What the mod asks the server to make of a step: the file, by its name, the step's kind, and its
+ * changes, each as Claude Code gave it, which the organizer reads.
+ */
+export type StepAsk = { file: string; step: Step; changes: unknown[] };
+
+/**
+ * Gives the ask of a step of the mod's JSON, `{ "file": <name>, "step": <a kind of STEPS>,
+ * "changes": [<change>, ...] }`, with each change as it came. Throws WrongMessage, naming what it
+ * takes, where a field is missing or of another type, or where the step names no kind of STEPS.
+ */
+export function stepAskOf(text: string): StepAsk {
+  const { file, step, changes } = objectOf(text, "a step");
+  if (typeof file !== "string") {
+    throw new WrongMessage('a step\'s "file" must be the name of the Figma file');
+  }
+  if (!STEPS.includes(step as Step)) {
+    throw new WrongMessage(`a step's "step" must be one of ${STEPS.join(", ")}`);
+  }
+  if (!Array.isArray(changes)) {
+    throw new WrongMessage('a step\'s "changes" must be a list of its changes');
+  }
+  return { file, step: step as Step, changes };
 }

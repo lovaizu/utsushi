@@ -7,6 +7,7 @@ import {
   answerOf,
   draftOf,
   readAskOf,
+  stepAskOf,
   interimOf,
   commandOf,
   replyOf,
@@ -176,4 +177,30 @@ test("Given a command that Claude Code isn't given from the plugin, when the ser
   expect(() => commandOf(JSON.stringify({ command: "resume" }))).toThrow(
     new WrongMessage('a command\'s "command" must be one of compact, clear'),
   );
+});
+
+test("Given a step of variables with a change, when the server reads it, then it gives the file, the kind, and the change as it came", () => {
+  const change = { change: "collection", ref: "colors", name: "Colors" };
+
+  expect(
+    stepAskOf(JSON.stringify({ file: "Landing page", step: "variables", changes: [change] })),
+  ).toEqual({ file: "Landing page", step: "variables", changes: [change] });
+});
+
+test("Given a step without a file, when the server reads it, then it refuses, naming the file", () => {
+  expect(() => stepAskOf(JSON.stringify({ step: "variables", changes: [] }))).toThrow(
+    new WrongMessage('a step\'s "file" must be the name of the Figma file'),
+  );
+});
+
+test("Given a step of a kind that isn't one of the steps, when the server reads it, then it refuses, naming the kinds", () => {
+  expect(() =>
+    stepAskOf(JSON.stringify({ file: "Landing page", step: "colors", changes: [] })),
+  ).toThrow(new WrongMessage('a step\'s "step" must be one of variables, styles, components'));
+});
+
+test("Given a step whose changes aren't a list, when the server reads it, then it refuses, naming the changes", () => {
+  expect(() =>
+    stepAskOf(JSON.stringify({ file: "Landing page", step: "variables", changes: {} })),
+  ).toThrow(new WrongMessage('a step\'s "changes" must be a list of its changes'));
 });

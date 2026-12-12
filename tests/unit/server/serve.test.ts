@@ -76,7 +76,7 @@ async function read(reader: ReadableStreamDefaultReader<string>, events: number)
 // Opens the stream as the plugin UI does.
 async function follow(served: Served): Promise<ReadableStreamDefaultReader<string>> {
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "5", "X-Utsushi-File": "Landing%20page" },
+    headers: { "X-Utsushi-Version": "6", "X-Utsushi-File": "Landing%20page" },
   });
   return response.body!.pipeThrough(new TextDecoderStream()).getReader();
 }
@@ -224,7 +224,7 @@ test("Given the server, when the plugin UI connects, then it answers 200 with a 
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "5", "X-Utsushi-File": "Landing%20page" },
+    headers: { "X-Utsushi-Version": "6", "X-Utsushi-File": "Landing%20page" },
   });
 
   expect({
@@ -468,7 +468,7 @@ test("Given a plugin UI that connects without naming its file, when the server t
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "5" },
+    headers: { "X-Utsushi-Version": "6" },
   });
 
   expect({ status: response.status, text: await response.text() }).toEqual({
@@ -546,5 +546,67 @@ test("Given the server, when the plugin UI posts what isn't an answer, then it a
   expect({ status: response.status, text: await response.text() }).toEqual({
     status: 400,
     text: 'utsushi: an answer must hold the plugin\'s "answer"',
+  });
+});
+
+// Posts the step of the kind `step`, with no change, to the mod's side.
+function stepped(served: Served, step: string, changes: unknown[] = []): Promise<Response> {
+  return served.tell("/steps", {
+    method: "POST",
+    body: JSON.stringify({ file: "Landing page", step, changes }),
+  });
+}
+
+test("Given the server, when the mod asks a step of no change, then it answers 200 with what the session hears of the step kept", async () => {
+  const response = await stepped(started(), "variables");
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 200,
+    text: [
+      'The variables step is made and kept in the Figma file "Landing page", as one step of Figma\'s undo.',
+      "It touched no layer, so no image was compared.",
+      "It made nothing.",
+    ].join("\n"),
+  });
+});
+
+test("Given a turn that took a styles step, when the mod asks a variables step, then the server answers 422, naming the order", async () => {
+  const served = started();
+  await stepped(served, "styles");
+
+  const response = await stepped(served, "variables");
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 422,
+    text: "utsushi: a variables step can't come after the styles step of this turn, as the steps go variables, then styles, then components; take it in the designer's next request",
+  });
+});
+
+test("Given a turn that took a styles step, when the mod posts the turn's reply and then asks a variables step, then the server takes it", async () => {
+  const served = started();
+  const id = await posted(served);
+  await stepped(served, "styles");
+
+  await served.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Done" }) });
+  const response = await stepped(served, "variables");
+
+  expect(response.status).toBe(200);
+});
+
+test("Given the server, when the mod asks a step with a change out of its form, then it answers 400, naming the change", async () => {
+  const response = await stepped(started(), "variables", [{ change: "style" }]);
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: change 1 of the variables step: its "change" must be one of collection, variable, bind',
+  });
+});
+
+test("Given the server, when the mod asks what isn't a step, then it answers 400, naming what a step takes", async () => {
+  const response = await stepped(started(), "colors");
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: a step\'s "step" must be one of variables, styles, components',
   });
 });

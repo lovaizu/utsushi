@@ -21289,7 +21289,8 @@ function statusOf(error) {
   throw error;
 }
 async function carry({ id, ...asked }) {
-  const answered = asked.ask === "capture" ? await ask("capture", { layers: asked.layers }) : await ask("images", { layers: asked.layers, pictures: asked.pictures });
+  const { ask: kind, ...fields } = asked;
+  const answered = await ask(kind, fields);
   try {
     await answer(key, id, answered);
   } catch (error) {
@@ -31869,7 +31870,7 @@ function Form(props) {
 }
 var ACTIONS = [{
   label: "refactor",
-  words: "Check whether the selected layers use this file's variables, styles, and components, and suggest a fix for each place that doesn't."
+  words: "Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads."
 }, {
   label: "implement",
   words: "Write the selected layers as HTML and CSS."

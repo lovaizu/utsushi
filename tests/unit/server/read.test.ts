@@ -9,6 +9,7 @@ import { readLayers, Unreadable } from "../../../plugins/utsushi/server/read";
 import { Unkept } from "../../../plugins/utsushi/server/work";
 import { newFolder } from "../folders";
 import { escaped } from "../patterns";
+import type { ServerAsk } from "../../../plugins/utsushi/protocol";
 import { openPlugin } from "./plugin";
 
 const FILE = "Landing page";
@@ -49,6 +50,11 @@ function readPathIn(project: string) {
   const reads = escaped(join(project, ".utsushi", "reads"));
   const slash = escaped(sep);
   return expect.stringMatching(new RegExp(`^${reads}${slash}[0-9a-f-]{36}${slash}read\\.json$`));
+}
+
+// The layers that an ask of a read names, as each ask that a read makes names its layers.
+function layersOf(ask: ServerAsk): string[] {
+  return (ask as Extract<ServerAsk, { layers: string[] }>).layers;
 }
 
 const HERO = { id: "1:1", name: "Hero", type: "FRAME" };
@@ -137,7 +143,7 @@ test("Given a frame of the desktop width and its frame of the mobile width, when
   const plugins = new Plugins();
   const plugin = openPlugin(plugins, FILE, (ask) => ({
     capture:
-      ask.layers[0] === "2:1"
+      layersOf(ask)[0] === "2:1"
         ? capture([mobile], WIDTHS)
         : capture([desktop], WIDTHS, [{ id: "2:1", name: "Hero / Mobile" }]),
   }));
@@ -145,7 +151,7 @@ test("Given a frame of the desktop width and its frame of the mobile width, when
 
   const given = await readLayers(plugins, project, { file: FILE, layers: ["1:1"] });
 
-  expect(plugin.asks.map((ask) => ask.layers)).toEqual([["1:1"], ["2:1"]]);
+  expect(plugin.asks.map((ask) => layersOf(ask))).toEqual([["1:1"], ["2:1"]]);
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
@@ -172,7 +178,7 @@ test("Given a frame whose frame of the mobile width is gone by its capture, when
   const desktop = { id: "1:1", name: "Hero / Desktop", type: "FRAME" };
   const plugins = new Plugins();
   const plugin = openPlugin(plugins, FILE, (ask) =>
-    ask.layers[0] === "2:1"
+    layersOf(ask)[0] === "2:1"
       ? { missing: ["2:1"] }
       : { capture: capture([desktop], WIDTHS, [{ id: "2:1", name: "Hero / Mobile" }]) },
   );
@@ -180,7 +186,7 @@ test("Given a frame whose frame of the mobile width is gone by its capture, when
 
   const given = await readLayers(plugins, project, { file: FILE, layers: ["1:1"] });
 
-  expect(plugin.asks.map((ask) => ask.layers)).toEqual([["1:1"], ["2:1"]]);
+  expect(plugin.asks.map((ask) => layersOf(ask))).toEqual([["1:1"], ["2:1"]]);
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
@@ -212,8 +218,8 @@ test("Given a frame whose frame of the tablet width is there and whose frame of 
   const modes = JSON.stringify({ form: 1, modes: [DESKTOP, TABLET, MOBILE] });
   const plugins = new Plugins();
   const plugin = openPlugin(plugins, FILE, (ask) => {
-    if (ask.layers.includes("3:1")) return { missing: ["3:1"] };
-    if (ask.layers[0] === "2:1") return { capture: capture([tablet], modes) };
+    if (layersOf(ask).includes("3:1")) return { missing: ["3:1"] };
+    if (layersOf(ask)[0] === "2:1") return { capture: capture([tablet], modes) };
     return {
       capture: capture([desktop], modes, [
         { id: "2:1", name: "Hero / Tablet" },
@@ -225,7 +231,7 @@ test("Given a frame whose frame of the tablet width is there and whose frame of 
 
   const given = await readLayers(plugins, project, { file: FILE, layers: ["1:1"] });
 
-  expect(plugin.asks.map((ask) => ask.layers)).toEqual([["1:1"], ["2:1", "3:1"], ["2:1"]]);
+  expect(plugin.asks.map((ask) => layersOf(ask))).toEqual([["1:1"], ["2:1", "3:1"], ["2:1"]]);
   expect(given).toEqual({
     path: readPathIn(project),
     read: {

@@ -24,7 +24,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 5, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
+    answer: { version: 6, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
   });
 });
 
@@ -33,7 +33,7 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 5, key: null, file: "Landing page", preferences: {} },
+    answer: { version: 6, key: null, file: "Landing page", preferences: {} },
   });
 });
 
@@ -196,4 +196,41 @@ test("Given an ask to resize the window, when the plugin main answers it, then t
 
   expect(answer).toEqual({ id: 4, answer: {} });
   expect(figma.sizes).toEqual([[500, 700]]);
+});
+
+test("Given a frame of the file, when the server asks its image for a step, then the plugin main answers its PNG", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Home", children: [{ ...HERO, png: new Uint8Array([1, 2, 3]) }] }],
+  });
+
+  expect(await answerOf(figma, { id: 7, ask: "look", layers: ["1:23"] })).toEqual({
+    id: 7,
+    answer: { layers: [{ id: "1:23", png: "AQID" }] },
+  });
+});
+
+test("Given a file, when the server asks a step of no change, then the plugin main answers that it made nothing", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+
+  expect(await answerOf(figma, { id: 8, ask: "change", changes: [] })).toEqual({
+    id: 8,
+    answer: { made: {} },
+  });
+});
+
+test("Given a step that removes what the file doesn't hold, when the server asks it, then the plugin main answers what failed in place of what it made", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+
+  expect(
+    await answerOf(figma, {
+      id: 9,
+      ask: "change",
+      changes: [{ change: "remove", id: "VariableID:8:8" }],
+    }),
+  ).toEqual({
+    id: 9,
+    answer: { failed: "Error: the file holds no variable or collection of the id VariableID:8:8" },
+  });
 });

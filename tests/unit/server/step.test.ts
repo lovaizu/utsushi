@@ -1,0 +1,316 @@
+// The unit tests of the order of an organizing step: the asks made of the plugin open in the file,
+// the step kept or taken back by its frames' images, and each refusal of a step.
+import { expect, test } from "bun:test";
+import type { Change, ServerAsk } from "../../../plugins/utsushi/protocol";
+import { Altering, Order, OutOfOrder, WrongChange } from "../../../plugins/utsushi/server/organize";
+import { Plugins, Unanswered } from "../../../plugins/utsushi/server/plugins";
+import { takeStep, Unstepped } from "../../../plugins/utsushi/server/step";
+import { base64Of } from "./look/png";
+import { openPlugin } from "./plugin";
+
+const FILE = "Landing page";
+const WHITE = { r: 1, g: 1, b: 1, a: 1 };
+const HERO = { id: "1:1", name: "Hero", type: "FRAME", fills: [{ type: "SOLID", color: WHITE }] };
+const CARD = { id: "1:2", name: "Card", type: "FRAME", fills: [{ type: "SOLID", color: WHITE }] };
+
+// A capture of the frames `documents`, each at the top of its page, with no variable.
+function capture(...documents: Array<Record<string, unknown>>) {
+  return {
+    capture: {
+      file: FILE,
+      page: { id: "0:1", name: "Home", frames: [] },
+      layers: documents.map((document) => ({
+        id: document.id,
+        top: document.id,
+        json: { document },
+      })),
+      components: [],
+      variables: [],
+      collections: [],
+      styles: [],
+      modes: "",
+    },
+  };
+}
+
+const COLLECTION = { change: "collection", ref: "colors", name: "Colors" };
+const VARIABLE = {
+  change: "variable",
+  ref: "white",
+  collection: "colors",
+  name: "white",
+  type: "COLOR",
+  value: WHITE,
+  scopes: [],
+};
+const BIND_HERO = { change: "bind", layer: "1:1", field: "fills/0", variable: "white" };
+const BIND_CARD = { change: "bind", layer: "1:2", field: "fills/0", variable: "white" };
+const STEP = {
+  file: FILE,
+  step: "variables" as const,
+  changes: [COLLECTION, VARIABLE, BIND_HERO, BIND_CARD],
+};
+const MADE = { made: { colors: "VariableCollectionId:7:0", white: "VariableID:7:1" } };
+
+const PNG = base64Of({ width: 1, height: 1, pixels: [[1, 2, 3, 255]] });
+const OTHER = base64Of({ width: 1, height: 1, pixels: [[1, 2, 4, 255]] });
+
+/**
+ * What the plugin answers to each kind of ask of a step: the capture; the images of the frames, as
+ * the next of `looks` gives them, each image of every frame asked; and the changes, as the next of
+ * `changed` gives them; undefined leaving an ask unanswered.
+ */
+function answers(
+  looks: Array<string | null | { failed: string } | undefined>,
+  changed: unknown[] = [MADE, { made: {} }],
+  captured: unknown = capture(HERO, CARD),
+) {
+  return (ask: ServerAsk) => {
+    if (ask.ask === "capture") return captured;
+    if (ask.ask === "change") return changed.shift();
+    const look = looks.shift();
+    if (look === undefined || (typeof look === "object" && look !== null)) return look;
+    return { layers: ask.layers.map((id) => ({ id, png: look })) };
+  };
+}
+
+test("Given a plugin open in the file, when Claude Code takes a variables step that ties two frames, then the server captures them, draws them before, makes the changes, draws them again, and keeps the step, naming the frames and what it made", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(plugins, FILE, answers([PNG, PNG]));
+
+  const told = await takeStep(plugins, new Order(), STEP);
+
+  const id = expect.any(String);
+  expect(plugin.asks).toEqual([
+    { id, ask: "capture", layers: ["1:1", "1:2"] },
+    { id, ask: "look", layers: ["1:1", "1:2"] },
+    { id, ask: "change", changes: STEP.changes as Change[] },
+    { id, ask: "look", layers: ["1:1", "1:2"] },
+  ]);
+  expect(told).toBe(
+    [
+      'The variables step is made and kept in the Figma file "Landing page", as one step of Figma\'s undo.',
+      "The frames 1:1, 1:2 look the same before and after it, by every pixel.",
+      "It made, by each ref: colors: VariableCollectionId:7:0, white: VariableID:7:1.",
+    ].join("\n"),
+  );
+});
+
+test("Given a variables step that makes a collection alone, when Claude Code takes it, then the server makes it with no capture and no image, and keeps it", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(
+    plugins,
+    FILE,
+    answers([], [{ made: { colors: "VariableCollectionId:7:0" } }]),
+  );
+
+  const told = await takeStep(plugins, new Order(), {
+    file: FILE,
+    step: "variables",
+    changes: [COLLECTION],
+  });
+
+  expect(plugin.asks.map(({ ask }) => ask)).toEqual(["change"]);
+  expect(told).toBe(
+    [
+      'The variables step is made and kept in the Figma file "Landing page", as one step of Figma\'s undo.',
+      "It touched no layer, so no image was compared.",
+      "It made, by each ref: colors: VariableCollectionId:7:0.",
+    ].join("\n"),
+  );
+});
+
+test("Given a styles step of no change, when Claude Code takes it, then the server asks the plugin nothing, keeps it, and refuses a variables step after it in the same turn", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(plugins, FILE, answers([]));
+  const order = new Order();
+
+  const told = await takeStep(plugins, order, { file: FILE, step: "styles", changes: [] });
+
+  expect(plugin.asks).toEqual([]);
+  expect(told).toBe(
+    [
+      'The styles step is made and kept in the Figma file "Landing page", as one step of Figma\'s undo.',
+      "It touched no layer, so no image was compared.",
+      "It made nothing.",
+    ].join("\n"),
+  );
+  await expect(takeStep(plugins, order, STEP)).rejects.toThrow(OutOfOrder);
+});
+
+test("Given a turn that took a styles step, when Claude Code takes a variables step, then the server refuses it, naming the order, and asks the plugin nothing", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(plugins, FILE, answers([]));
+  const order = new Order();
+  order.take("styles");
+
+  await expect(takeStep(plugins, order, STEP)).rejects.toThrow(
+    new OutOfOrder(
+      "a variables step can't come after the styles step of this turn, as the steps go variables, then styles, then components; take it in the designer's next request",
+    ),
+  );
+  expect(plugin.asks).toEqual([]);
+});
+
+test("Given a change out of a variables step's form, when Claude Code takes the step, then the server refuses it and asks the plugin nothing", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(plugins, FILE, answers([]));
+
+  await expect(
+    takeStep(plugins, new Order(), { ...STEP, changes: [{ change: "style" }] }),
+  ).rejects.toThrow(WrongChange);
+  expect(plugin.asks).toEqual([]);
+});
+
+test("Given a tie that would change a frame's fill, when Claude Code takes the step, then the server refuses it after the capture, changes nothing, and lets the turn take a variables step again", async () => {
+  const plugins = new Plugins();
+  const blue = { ...HERO, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 1, a: 1 } }] };
+  const plugin = openPlugin(plugins, FILE, answers([], [], capture(blue, CARD)));
+  const order = new Order();
+
+  await expect(takeStep(plugins, order, STEP)).rejects.toThrow(Altering);
+  await Bun.sleep(0);
+  expect(plugin.asks.map(({ ask }) => ask)).toEqual(["capture"]);
+  expect(() => order.check("variables")).not.toThrow();
+});
+
+test("Given a frame that the file no longer holds, when Claude Code takes a step that ties it, then the server refuses, naming the layer", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, answers([], [], { missing: ["1:2"] }));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    new Unstepped(
+      'the Figma file "Landing page" holds no layer of the ids 1:2; nothing changed, so read the frames again and take the step with the layers they hold',
+    ),
+  );
+});
+
+test("Given Figma failing to capture the layers, when Claude Code takes a step, then the server refuses, naming what Figma said", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, answers([], [], { failed: "Error: boom" }));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    new Unstepped(
+      'Figma failed to capture the layers that the step touches in the Figma file "Landing page", saying: Error: boom; nothing changed',
+    ),
+  );
+});
+
+test("Given Figma failing to draw the frames before the step, when Claude Code takes it, then the server refuses, naming what Figma said, and asks no change", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(plugins, FILE, answers([{ failed: "Error: no export" }]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    new Unstepped(
+      'Figma failed to draw the frames that the step touches in the Figma file "Landing page", saying: Error: no export; nothing changed',
+    ),
+  );
+  await Bun.sleep(0);
+  expect(plugin.asks.map(({ ask }) => ask)).toEqual(["capture", "look"]);
+});
+
+test("Given no plugin open in the file, when Claude Code takes a step, then the server refuses as the plugins do", async () => {
+  await expect(takeStep(new Plugins(), new Order(), STEP)).rejects.toThrow(Unanswered);
+});
+
+test("Given Figma failing at a change, when Claude Code takes the step, then the server refuses, saying that Figma made none of the changes and naming what it said", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, answers([PNG], [{ failed: "Error: no variable" }]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    new Unstepped(
+      'Figma failed to make the changes in the Figma file "Landing page", and made none of them, saying: Error: no variable; mend the change that Figma names, and take the step again',
+    ),
+  );
+});
+
+test("Given a frame whose image differs after the step, when Claude Code takes it, then the server has the plugin take the step back, and refuses, naming the frame", async () => {
+  const plugins = new Plugins();
+  let looks = 0;
+  const plugin = openPlugin(plugins, FILE, (ask) => {
+    if (ask.ask !== "look") return answers([])(ask);
+    looks++;
+    return {
+      layers: [
+        { id: "1:1", png: PNG },
+        { id: "1:2", png: looks === 1 ? PNG : OTHER },
+      ],
+    };
+  });
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    new Unstepped(
+      'the variables step was taken back in the Figma file "Landing page", as the frames 1:2 looked otherwise after it; read those frames again, and take the step again without the change that altered their look',
+    ),
+  );
+  await Bun.sleep(0);
+  expect(plugin.asks.at(-1)).toEqual({
+    id: expect.any(String),
+    ask: "change",
+    changes: [
+      { change: "set", layer: "1:2", field: "fills/0", value: WHITE },
+      { change: "set", layer: "1:1", field: "fills/0", value: WHITE },
+      { change: "remove", id: "VariableID:7:1" },
+      { change: "remove", id: "VariableCollectionId:7:0" },
+    ],
+  });
+});
+
+test("Given a frame whose image after the step can't be compared, when Claude Code takes it, then the server takes the step back, naming the frame", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, answers([PNG, null]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    /^the variables step was taken back in the Figma file "Landing page", as the frames 1:1 couldn't be compared, 1:2 couldn't be compared;/,
+  );
+});
+
+test("Given Figma failing to take back a step whose frame differs, when Claude Code takes it, then the server says that the step stands unchecked and names Figma's undo", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, answers([PNG, OTHER], [MADE, { failed: "Error: gone" }]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    new Unstepped(
+      `the step's changes stand in the Figma file "Landing page", but no check judged their look, as the frames 1:1 looked otherwise after it, 1:2 looked otherwise after it, and taking the step back failed: Figma failed to make the changes in the Figma file "Landing page", and made none of them, saying: Error: gone; mend the change that Figma names, and take the step again; tell the designer that Figma's undo takes the step back, as one step, and ask them to keep the plugin open in that file`,
+    ),
+  );
+});
+
+test("Given a plugin that stops answering as the step's changes are asked, when Claude Code takes it, then the server says that the changes may stand unchecked, names Figma's undo, and the turn has taken the step's kind", async () => {
+  const plugins = new Plugins(20);
+  openPlugin(plugins, FILE, answers([PNG], [undefined]));
+  const order = new Order();
+
+  await expect(takeStep(plugins, order, STEP)).rejects.toThrow(
+    /^the step's changes stand in the Figma file "Landing page", but no check judged their look, as the plugin didn't answer whether it made them: the Utsushi plugin .* didn't answer within 0.02 seconds.*; tell the designer that Figma's undo takes the step back/,
+  );
+  await Bun.sleep(40);
+  expect(() => order.check("variables")).not.toThrow();
+});
+
+test("Given a plugin that stops answering after the step's changes, when Claude Code takes it, then the server says that the step stands unchecked and names Figma's undo", async () => {
+  const plugins = new Plugins(20);
+  openPlugin(plugins, FILE, answers([PNG, undefined]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    /^the step's changes stand in the Figma file "Landing page", but no check judged their look, as the plugin didn't draw its frames after it: .*; tell the designer that Figma's undo takes the step back/,
+  );
+});
+
+test("Given Figma failing to draw the frames after the step, when Claude Code takes it, then the server says that the step stands unchecked, naming what Figma said", async () => {
+  const plugins = new Plugins();
+  openPlugin(plugins, FILE, answers([PNG, { failed: "Error: no export" }]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    /as Figma failed to draw its frames after it, saying: Error: no export; tell the designer/,
+  );
+});
+
+test("Given a plugin that stops answering as a step that differs is taken back, when Claude Code takes it, then the server says that the step stands unchecked", async () => {
+  const plugins = new Plugins(20);
+  openPlugin(plugins, FILE, answers([PNG, OTHER], [MADE, undefined]));
+
+  await expect(takeStep(plugins, new Order(), STEP)).rejects.toThrow(
+    /and taking the step back failed: the Utsushi plugin .* didn't answer within 0.02 seconds/,
+  );
+});

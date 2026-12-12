@@ -72,7 +72,7 @@ test("Given the server, when a request with the key names another host, then it 
   const response = await ask(
     "/api/events",
     {},
-    { Host: "evil.example:7468", "X-Utsushi-Key": KEY, "X-Utsushi-Version": "5" },
+    { Host: "evil.example:7468", "X-Utsushi-Key": KEY, "X-Utsushi-Version": "6" },
   );
 
   expect({ status: response.status, text: await response.text() }).toEqual({

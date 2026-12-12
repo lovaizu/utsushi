@@ -163,7 +163,7 @@ const ACTIONS = [
   {
     label: "refactor",
     words:
-      "Check whether the selected layers use this file's variables, styles, and components, and suggest a fix for each place that doesn't.",
+      "Organize the selected frames into this file's variables, styles, and components with their look kept, as the skill utsushi:organize leads.",
   },
   { label: "implement", words: "Write the selected layers as HTML and CSS." },
 ] as const;

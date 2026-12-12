@@ -38,9 +38,10 @@ const TOLD = [
 const FIRST_PROMPT =
   '[Utsushi 702abb15-c1e3-457d-be88-c773a1e0ecc7] The designer wrote this in the Utsushi plugin in Figma, in the file "Landing page", with the layers selected: "Hero" (1:23), "Button" (4:56). Your reply that ends this turn shows to them in the plugin.\n\nWhat is 2 + 3? Answer with the number alone.';
 
-test("Given a session that starts, when Claude Code raises its start, then the mod registers the tool start, which takes no input, and the tool read, which takes the file and the layers, and passes the start on", async () => {
+test("Given a session that starts, when Claude Code raises its start, then the mod registers the tool start, which takes no input, the tool read, which takes the file and the layers, and the tool organize, which takes the file, the step, and its changes, and passes the start on", async () => {
   const engine = engineFor(register);
   engine.answer("tool.register", "tool.register", "tool.register, read");
+  engine.answerWith("tool.register", "tool.register, read", { tool: "mcp__utsushi__organize" });
 
   const passed = await engine.raise("session.start", eventOf("session.start"));
 
@@ -75,6 +76,19 @@ test("Given a session that starts, when Claude Code raises its start, then the m
           required: ["file"],
           additionalProperties: false,
         },
+      },
+    ],
+    [
+      {
+        name: "organize",
+        description:
+          "Takes one step of organizing a Figma file through the Utsushi plugin open in it, as the skill utsushi:organize leads: makes the step's changes as one step of Figma's undo, where each keeps every value that the file's look rests on, and keeps the step only where Figma's images of each frame it touches are the same before and after it, by every pixel, taking it back otherwise. Gives the frames compared and the id of each collection and variable made, by its ref, or the refusal, naming why and what to do.",
+        inputSchema: expect.objectContaining({
+          required: ["file", "step", "changes"],
+          properties: expect.objectContaining({
+            step: expect.objectContaining({ enum: ["variables", "styles", "components"] }),
+          }),
+        }),
       },
     ],
   ]);
@@ -690,4 +704,80 @@ test("Given the designer's command to compact, when Claude Code refuses it, then
       failed: "utsushi: $.command.run: the session was stopped and nobody has sent input since",
     },
   ]);
+});
+
+// The call of the tool organize that a case gives: a variables step that makes a collection.
+const ORGANIZE = {
+  file: "Landing page",
+  step: "variables",
+  changes: [{ change: "collection", ref: "colors", name: "Colors" }],
+};
+
+function organizeEvent() {
+  return eventOf("tool.run, read, the layers selected", {
+    tool: "mcp__utsushi__organize",
+    ...ORGANIZE,
+  });
+}
+
+test("Given the server running, when Claude Code takes a step of organizing a file, then the mod asks the server the step over the session's socket, waiting up to 180 seconds, and gives what the server said", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answerWith("http.fetch /steps", "http.fetch, a read", {
+    text: "The variables step is made and kept.",
+  });
+
+  const result = await engine.raise("tool.run mcp__utsushi__organize", organizeEvent());
+
+  expect(engine.argsOf("http.fetch").filter(([url]) => url === "http://utsushi/steps")).toEqual([
+    [
+      "http://utsushi/steps",
+      {
+        method: "POST",
+        body: JSON.stringify(ORGANIZE),
+        socketPath: "/home/user/.claude/plugins/data/utsushi-inline/5bc4503f.sock",
+        timeoutMs: 180_000,
+      },
+    ],
+  ]);
+  expect(result).toEqual({ result: "The variables step is made and kept." });
+});
+
+test("Given the server running, when the server refuses a step, then the mod refuses with the server's words", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answerWith("http.fetch /steps", "http.fetch, a read of a file where no plugin is open", {
+    text: "utsushi: a variables step can't come after the styles step of this turn",
+  });
+
+  const result = await engine.raise("tool.run mcp__utsushi__organize", organizeEvent());
+
+  expect(result).toEqual({
+    deny: "utsushi: a variables step can't come after the styles step of this turn",
+  });
+});
+
+test("Given the server's socket gone, when Claude Code takes a step, then the mod refuses, naming what Claude Code said", async () => {
+  const engine = await started();
+  await up(engine);
+  engine.answer("http.fetch /steps", "http.fetch, a read over a socket that isn't there");
+
+  const result = await engine.raise("tool.run mcp__utsushi__organize", organizeEvent());
+
+  expect(result).toEqual({
+    deny: expect.stringMatching(
+      /^utsushi: the step didn't reach Utsushi's server: utsushi: \$\.http\.fetch\(.*ENOENT/,
+    ),
+  });
+});
+
+test("Given a session that runs no server, when Claude Code takes a step, then the mod refuses, asking the designer to run /utsushi:up and open the plugin, and asks nothing", async () => {
+  const engine = await started();
+
+  const result = await engine.raise("tool.run mcp__utsushi__organize", organizeEvent());
+
+  expect(result).toEqual({
+    deny: "utsushi: Utsushi's server doesn't run in this session; ask the designer to run /utsushi:up and open the plugin in Figma",
+  });
+  expect(engine.argsOf("http.fetch")).toEqual([]);
 });

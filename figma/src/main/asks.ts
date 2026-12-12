@@ -1,16 +1,17 @@
 // What the plugin main answers to each ask of the plugin UI: the key and the preferences it keeps, the file it's open in,
-// the layers selected, its version of the protocol, and the captures and drawings that capture.ts
-// and draw.ts make, or what Figma said where it failed at one; and which asks it takes at all.
+// the layers selected, its version of the protocol, the captures and drawings that capture.ts
+// and draw.ts make, and the changes that change.ts makes, or what Figma said where it failed at
+// one; and which asks it takes at all.
 import {
   ADDRESS,
   VERSION,
   type Answer,
-  type Answers,
   type Ask,
   type Preferences,
 } from "../../../plugins/utsushi/protocol";
 import { captureOf, type CaptureFigma } from "./capture";
-import { drawnOf, type DrawFigma } from "./draw";
+import { changedOf, type ChangeFigma } from "./change";
+import { drawnOf, looksOf, type DrawFigma } from "./draw";
 
 // Where the plugin keeps the key in Figma's storage for the plugin, on the designer's computer.
 const KEY_STORAGE = "key";
@@ -25,7 +26,8 @@ export const WINDOW = { width: 420, height: 640 };
 export type Figma = Pick<PluginAPI, "clientStorage"> & {
   ui: Pick<UIAPI, "resize">;
 } & CaptureFigma &
-  DrawFigma;
+  DrawFigma &
+  ChangeFigma;
 
 /**
  * Gives the ask of the plugin UI's message `message`, or undefined where it came from a page at an
@@ -36,14 +38,19 @@ export function askOf(message: unknown, origin: string): Ask | undefined {
   return origin === ADDRESS ? (message as Ask) : undefined;
 }
 
-// The capture or the drawing that the ask `ask` asks for.
-function madeOf(
-  figma: Figma,
-  ask: Extract<Ask, { ask: "capture" | "images" }>,
-): Promise<Answers["capture"] | Answers["images"]> {
-  return ask.ask === "capture"
-    ? captureOf(figma, ask.layers)
-    : drawnOf(figma, ask.layers, ask.pictures);
+// The asks that reach into the file, at which Figma may fail.
+type FileAsk = Extract<Ask, { ask: "capture" | "images" | "look" | "change" }>;
+
+function isFileAsk(ask: Ask): ask is FileAsk {
+  return ["capture", "images", "look", "change"].includes(ask.ask);
+}
+
+// The capture, the drawing, or the changes that the ask `ask` asks for.
+function madeOf(figma: Figma, ask: FileAsk): Promise<Answer["answer"]> {
+  if (ask.ask === "capture") return captureOf(figma, ask.layers);
+  if (ask.ask === "images") return drawnOf(figma, ask.layers, ask.pictures);
+  if (ask.ask === "look") return looksOf(figma, ask.layers);
+  return changedOf(figma, ask.changes);
 }
 
 /**
@@ -56,12 +63,14 @@ function madeOf(
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
  * `keep-preferences`, the same of the preferences; to
  * `resize`, an empty answer, once the window is the size asked; to
- * `capture`, what capture.ts's captureOf() gives; and to `images`, what draw.ts's drawnOf() gives.
- * Where Figma throws while it captures or draws, answers what it said, as protocol's Failed gives
- * it, in place of the capture or the drawing.
+ * `capture`, what capture.ts's captureOf() gives; to `images`, what draw.ts's drawnOf() gives; to
+ * `look`, what draw.ts's looksOf() gives; and to `change`, what change.ts's changedOf() gives, once
+ * it made every change. Where Figma throws while it captures, draws, or changes, answers what it
+ * said, as protocol's Failed gives it, in place of the capture, the drawing, or what was made, a
+ * step's changes taken back.
  */
 export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
-  if (ask.ask === "capture" || ask.ask === "images") {
+  if (isFileAsk(ask)) {
     // Each failure of Figma, whatever its kind, reaches the server at once, as the plugin main has
     // no other way to tell the designer, who would otherwise wait out the server's time of an ask.
     try {

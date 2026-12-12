@@ -6,7 +6,7 @@ import type { Figma } from "../../../figma/src/main/asks";
 
 /**
  * A layer of a test's file: its id, name, and type; its layers; for a use of a component, the id of
- * the component it uses; the SVG that Figma draws of it, where the case names one; and what Figma
+ * the component it uses; the SVG and the PNG that Figma draws of it, where the case names them; and what Figma
  * says where it fails to export the layer, where the case has it fail. Its export in the format
  * JSON_REST_V1 holds its id, name, type, and the ids of its layers, as `document`.
  */
@@ -17,6 +17,7 @@ export type Shape = {
   children?: Shape[];
   main?: string;
   svg?: string;
+  png?: Uint8Array;
   fails?: string;
 };
 
@@ -88,6 +89,7 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
   if (node.type !== "DOCUMENT") {
     api.exportAsync = async ({ format }: { format: string }) => {
       if (node.fails !== undefined) throw new Error(node.fails);
+      if (format === "PNG") return node.png;
       return format === "SVG_STRING" ? node.svg : { document: documentOf(node) };
     };
   }
@@ -142,9 +144,14 @@ export function figmaOf(file: File): Figma & {
       const node = nodes.get(id);
       return node === undefined ? null : apiOf(node, nodes);
     },
+    // A step's changes find no variable or collection here; tests/unit/figma/changes.ts's double
+    // holds those that a step makes.
+    commitUndo: () => undefined,
     variables: {
       getLocalVariablesAsync: async () => file.variables ?? [],
       getLocalVariableCollectionsAsync: async () => file.collections ?? [],
+      getVariableByIdAsync: async () => null,
+      getVariableCollectionByIdAsync: async () => null,
     },
     getLocalTextStylesAsync: async () => file.textStyles ?? [],
     getLocalEffectStylesAsync: async () => file.effectStyles ?? [],

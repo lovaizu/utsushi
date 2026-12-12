@@ -70,10 +70,8 @@ function statusOf(error: unknown): Status {
 
 // Carries the server's ask to the plugin main, and the plugin main's answer back to the server.
 async function carry({ id, ...asked }: ServerAsk): Promise<void> {
-  const answered =
-    asked.ask === "capture"
-      ? await ask("capture", { layers: asked.layers })
-      : await ask("images", { layers: asked.layers, pictures: asked.pictures });
+  const { ask: kind, ...fields } = asked;
+  const answered = await ask(kind, fields as never);
   try {
     await answer(key, id, answered);
   } catch (error) {

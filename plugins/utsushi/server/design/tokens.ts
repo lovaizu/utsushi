@@ -102,8 +102,8 @@ const FIELDS: Record<string, VariableCategory> = {
   paragraphSpacing: "Paragraph spacing",
 };
 
-// The category of the values of each scope of Figma's variables.
-const SCOPES: Record<string, VariableCategory> = {
+/** The category of the values of each scope of Figma's variables, by the scope's name. */
+export const SCOPES: Record<string, VariableCategory> = {
   ALL_FILLS: "Colors",
   FRAME_FILL: "Colors",
   SHAPE_FILL: "Colors",
