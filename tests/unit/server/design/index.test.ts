@@ -23,7 +23,7 @@ const NO_MODES =
 // of which holds none where `more` doesn't name it.
 function readWith(more: Partial<DesignRead>): DesignRead {
   return {
-    form: 2,
+    form: 3,
     file: "Landing page",
     page: "Home",
     modes: [],
@@ -36,6 +36,7 @@ function readWith(more: Partial<DesignRead>): DesignRead {
     unread: [],
     lacks: [],
     collections: [],
+    styles: [],
     ...more,
   };
 }
@@ -74,7 +75,7 @@ test("Given a capture of a frame in a file that keeps no modes, when the design 
 
   expect(readOf(captured([frame]))).toEqual({
     read: {
-      form: 2,
+      form: 3,
       file: "Landing page",
       page: "Home",
       modes: [],
@@ -87,6 +88,7 @@ test("Given a capture of a frame in a file that keeps no modes, when the design 
       unread: [],
       lacks: [NO_MODES],
       collections: [],
+      styles: [],
     },
     more: [],
   });
@@ -329,13 +331,21 @@ test("Given a text style that a text uses, with its font size bound to a variabl
     collections: [{ id: "C", name: "Type", modes: [{ modeId: "m", name: "Mode 1" }] }],
     styles: [
       {
+        id: "S:s1,",
         key: "s1",
         name: "Heading/1",
         type: "TEXT",
         values: { fontSize: 48 },
         boundVariables: { fontSize: alias("V:1") },
       },
-      { key: "s2", name: "Body", type: "TEXT", values: { fontSize: 16 }, boundVariables: {} },
+      {
+        id: "S:s2,",
+        key: "s2",
+        name: "Body",
+        type: "TEXT",
+        values: { fontSize: 16 },
+        boundVariables: {},
+      },
     ],
   });
   capture.layers[0]!.json.styles = { "5:1": { key: "s1", name: "Heading/1", styleType: "TEXT" } };
@@ -386,9 +396,42 @@ test("Given a text style that a text uses, with its font size bound to a variabl
           ],
         },
       ],
+      styles: [
+        { id: "S:s1,", name: "Heading/1", type: "TEXT", values: { fontSize: 48 } },
+        { id: "S:s2,", name: "Body", type: "TEXT", values: { fontSize: 16 } },
+      ],
     }),
     more: [],
   });
+});
+
+test("Given a file of an effect style that no layer uses, with a variable bound to its shadow's color, when the design reader reads a frame, then the read lists the style by its id, name, type, and values, without the variable", () => {
+  const shadow = {
+    type: "DROP_SHADOW",
+    radius: 4,
+    boundVariables: { color: alias("V:1") },
+  };
+  const capture = captured([{ id: "1:1", name: "Hero", type: "FRAME" }], {
+    styles: [
+      {
+        id: "S:s3,",
+        key: "s3",
+        name: "Shadow/sm",
+        type: "EFFECT",
+        values: { effects: [shadow] },
+        boundVariables: {},
+      },
+    ],
+  });
+
+  expect(readOf(capture).read.styles).toEqual([
+    {
+      id: "S:s3,",
+      name: "Shadow/sm",
+      type: "EFFECT",
+      values: { effects: [{ type: "DROP_SHADOW", radius: 4 }] },
+    },
+  ]);
 });
 
 test("Given a text style of a library that a text uses, when the design reader reads it, then the read holds no token of it, and names the text's style by the style", () => {
@@ -435,7 +478,9 @@ test("Given a text whose style the export doesn't describe, when the design read
     styles: { text: "5:9" },
   };
   const capture = captured([title], {
-    styles: [{ key: "s1", name: "Heading/1", type: "TEXT", values: {}, boundVariables: {} }],
+    styles: [
+      { id: "S:s1,", key: "s1", name: "Heading/1", type: "TEXT", values: {}, boundVariables: {} },
+    ],
   });
 
   expect(readOf(capture)).toEqual({
@@ -449,6 +494,7 @@ test("Given a text whose style the export doesn't describe, when the design read
         },
       ],
       lacks: [NO_MODES],
+      styles: [{ id: "S:s1,", name: "Heading/1", type: "TEXT", values: {} }],
     }),
     more: [],
   });
@@ -475,6 +521,7 @@ test("Given a component whose layer binds a token, when the design reader reads 
       },
     ],
     collections: [{ id: "C", name: "Spacing", modes: [{ modeId: "m", name: "Mode 1" }] }],
+    styles: [],
   });
   capture.layers[0]!.json.components = { "4:1": { key: "k41", name: "Chip" } };
 
@@ -636,7 +683,7 @@ test("Given a capture of a hero frame at the desktop width, in the form that the
 
   expect(readOf(capturedOf({ capture }) as Captured)).toEqual({
     read: {
-      form: 2,
+      form: 3,
       file: "Landing page",
       page: "Home",
       modes: [
@@ -835,6 +882,18 @@ test("Given a capture of a hero frame at the desktop width, in the form that the
               values: { "Mode 1": 32 },
             },
           ],
+        },
+      ],
+      styles: [
+        {
+          id: "S:s51,5:1",
+          name: "Heading/1",
+          type: "TEXT",
+          values: {
+            fontName: { family: "Inter", style: "Bold" },
+            fontSize: 48,
+            lineHeight: { unit: "AUTO" },
+          },
         },
       ],
     },

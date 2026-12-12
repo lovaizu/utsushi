@@ -384,6 +384,7 @@ test("Given tokens whose names differ in case, when the design reader takes the 
 
 test("Given a text style with its font size bound to a token, when the design reader takes the styles' tokens, then it gives a token of Text styles, of the type typography, with its values and the token's name", () => {
   const style = {
+    id: "S:s1,",
     key: "s1",
     name: "Heading/1",
     type: "TEXT" as const,
@@ -412,7 +413,13 @@ test("Given an effect style of shadows alone, when the design reader takes the s
     { type: "DROP_SHADOW", radius: 4 },
     { type: "INNER_SHADOW", radius: 2 },
   ];
-  const style = { key: "s2", name: "Shadow/sm", type: "EFFECT" as const, values: { effects } };
+  const style = {
+    id: "S:s2,",
+    key: "s2",
+    name: "Shadow/sm",
+    type: "EFFECT" as const,
+    values: { effects },
+  };
 
   const { tokens } = styleTokensOf([{ ...style, boundVariables: {} }], () => undefined);
 
@@ -423,7 +430,13 @@ test("Given an effect style of shadows alone, when the design reader takes the s
 
 test("Given an effect style with a blur, when the design reader takes the styles' tokens, then it gives no token, and names the style as a style", () => {
   const effects = [{ type: "DROP_SHADOW" }, { type: "LAYER_BLUR" }];
-  const style = { key: "s3", name: "Glass", type: "EFFECT" as const, values: { effects } };
+  const style = {
+    id: "S:s3,",
+    key: "s3",
+    name: "Glass",
+    type: "EFFECT" as const,
+    values: { effects },
+  };
 
   const { tokens, nameOf } = styleTokensOf([{ ...style, boundVariables: {} }], () => undefined);
 
@@ -433,6 +446,7 @@ test("Given an effect style with a blur, when the design reader takes the styles
 
 test("Given a text style with a value bound to a variable that the capture doesn't hold, when the design reader takes the styles' tokens, then the token names no variable for it", () => {
   const style = {
+    id: "S:s1,",
     key: "s1",
     name: "Body",
     type: "TEXT" as const,

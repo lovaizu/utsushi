@@ -39,7 +39,14 @@ test("Given a capture of a component whose export holds its maps, and of a text 
     componentSets: { "4:1": { name: "Button" } },
     styles: { "5:1": { key: "s1", name: "Heading/1", styleType: "TEXT" } },
   };
-  const style = { key: "s1", name: "Heading/1", type: "TEXT", values: {}, boundVariables: {} };
+  const style = {
+    id: "S:s1,",
+    key: "s1",
+    name: "Heading/1",
+    type: "TEXT",
+    values: {},
+    boundVariables: {},
+  };
 
   const read = capturedOf({ capture: capture({ components: [component], styles: [style] }) });
 

@@ -41,6 +41,10 @@ takes:
 | Letter spacing | `FLOAT` | `LETTER_SPACING` |
 | Paragraph spacing | `FLOAT` | `PARAGRAPH_SPACING` |
 
+Text styles and effect styles are tokens too, and a style takes no scope: a text style holds the
+font values of a text, and an effect style holds the shadows of a layer. Every other effect, such as
+a blur, stays on its layer.
+
 Make each token in one of two tiers:
 
 - A primitive token holds the value itself, takes no scope, and has a name that says what the value
@@ -56,7 +60,9 @@ The read's `collections` lists every collection of the file and every variable i
 the variables that no frame uses yet. Use those variables and collections where they fit, rather
 than making new ones of the same value. A change names a variable or a collection of the file by
 the name that the read gives it, and one that you make in the step by its ref. Where several of the
-file take one name, name the one you mean by its id, which the read gives beside its name.
+file take one name, name the one you mean by its id, which the read gives beside its name. The
+read's `styles` lists every text style and effect style of the file, and a change reuses and names
+each of them in the same way.
 
 A value that differs by width or theme takes a collection for each width and each theme. End the
 name of each such collection with the suffix that the read's modes give its width or theme, and
@@ -74,8 +80,18 @@ components. Utsushi refuses a step of a kind that comes before one that the requ
    that make the collections and the variables, then tie each layer's value to its semantic token.
    Tie a layer only to a token that holds its value now. Utsushi refuses a tie of a token whose
    value differs from the layer's, and names the change and both values.
-2. TODO(rn@ccpm): take the styles step, which makes the text styles and the effect styles and ties
-   the layers to them, as task 018 makes it.
+2. Take the styles step: call `mcp__utsushi__organize` with `"step": "styles"`, and changes that
+   make the text styles and the effect styles, then give each layer its style. A style takes its
+   values from a layer that you name:
+   - `text-style` makes a text style of the values of a text whose characters share them. Its
+     `variables` ties each font value to its semantic token, such as
+     `{ "fontSize": "font/size/heading" }`. A length of a font token is in pixels.
+   - `effect-style` makes an effect style of the shadows of a layer that has only shadows.
+   - `apply` gives a layer a style of the same values. Give a text style only to a text.
+
+   Utsushi refuses a style whose values differ from those of the layer, and names the change and
+   both values. Where Utsushi says that Figma lacks a font, take the step again without the texts
+   of that font, and tell the designer which fonts to install.
 3. TODO(rn@ccpm): take the components step, which makes each component once with every variant and
    ties its uses to it, as task 019 makes it.
 
@@ -85,7 +101,8 @@ refuses.
 
 ## Reply
 
-End the turn with what you organized: the collections and the tokens that you made, with the
-frames whose layers you tied to them, and each step that Utsushi refused or took back, with why. Where
+End the turn with what you organized: the collections, the tokens, and the styles that you made,
+with the frames whose layers you tied to them, and each step that Utsushi refused or took back,
+with why. Where
 the result says that a step stands unchecked, tell the designer that Figma's undo takes it back as
 one step.

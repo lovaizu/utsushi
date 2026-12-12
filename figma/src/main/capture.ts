@@ -66,6 +66,7 @@ function textStyleOf(style: TextStyle): CapturedStyle {
     style;
   const { textCase, textDecoration, leadingTrim } = style;
   return {
+    id: style.id,
     key: style.key,
     name: style.name,
     type: "TEXT",
@@ -86,6 +87,7 @@ function textStyleOf(style: TextStyle): CapturedStyle {
 
 function effectStyleOf(style: EffectStyle): CapturedStyle {
   return {
+    id: style.id,
     key: style.key,
     name: style.name,
     type: "EFFECT",

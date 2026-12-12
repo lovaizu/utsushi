@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 6;
+  var VERSION = 7;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -41,6 +41,7 @@
     const { fontName, fontSize, lineHeight, letterSpacing, paragraphSpacing, paragraphIndent } = style;
     const { textCase, textDecoration, leadingTrim } = style;
     return {
+      id: style.id,
       key: style.key,
       name: style.name,
       type: "TEXT",
@@ -60,6 +61,7 @@
   }
   function effectStyleOf(style) {
     return {
+      id: style.id,
       key: style.key,
       name: style.name,
       type: "EFFECT",
@@ -189,10 +191,73 @@
     made.set(change.ref, variable.id);
     return () => variable.remove();
   }
+  function filled(style, fill) {
+    try {
+      fill();
+    } catch (error) {
+      style.remove();
+      throw error;
+    }
+    return () => style.remove();
+  }
+  async function makeTextStyle(figma2, made, change) {
+    const text = await layerOf(figma2, change.layer);
+    const tied = await Promise.all(Object.entries(change.variables).map(async ([field, name]) => [field, await variableOf2(figma2, made, name)]));
+    const style = figma2.createTextStyle();
+    made.set(change.ref, style.id);
+    return filled(style, () => {
+      style.name = change.name;
+      style.fontName = text.fontName;
+      style.fontSize = text.fontSize;
+      style.lineHeight = text.lineHeight;
+      style.letterSpacing = text.letterSpacing;
+      style.paragraphSpacing = text.paragraphSpacing;
+      style.paragraphIndent = text.paragraphIndent;
+      style.textCase = text.textCase;
+      style.textDecoration = text.textDecoration;
+      style.leadingTrim = text.leadingTrim;
+      for (const [field, variable] of tied) {
+        style.setBoundVariable(field, variable);
+      }
+    });
+  }
+  async function makeEffectStyle(figma2, made, change) {
+    const layer = await layerOf(figma2, change.layer);
+    const style = figma2.createEffectStyle();
+    made.set(change.ref, style.id);
+    return filled(style, () => {
+      style.name = change.name;
+      style.effects = layer.effects;
+    });
+  }
+  async function restyle(layer, type, id) {
+    if (type === "TEXT") {
+      const text = layer;
+      const before = text.textStyleId;
+      await text.setTextStyleIdAsync(id);
+      return () => text.setTextStyleIdAsync(before);
+    }
+    const node = layer;
+    const before = node.effectStyleId;
+    await node.setEffectStyleIdAsync(id);
+    return () => node.setEffectStyleIdAsync(before);
+  }
+  async function styleOf(figma2, made, name) {
+    const style = await figma2.getStyleByIdAsync(made.get(name) ?? name);
+    if (style === null)
+      throw new Error(`no style is made or held under "${name}"`);
+    return style;
+  }
+  async function apply(figma2, made, change) {
+    const layer = await layerOf(figma2, change.layer);
+    const style = await styleOf(figma2, made, change.style);
+    return restyle(layer, style.type === "TEXT" ? "TEXT" : "EFFECT", style.id);
+  }
   async function remove(figma2, id) {
-    const found = await figma2.variables.getVariableByIdAsync(id) ?? await figma2.variables.getVariableCollectionByIdAsync(id);
-    if (found === null)
-      throw new Error(`the file holds no variable or collection of the id ${id}`);
+    const found = await figma2.variables.getVariableByIdAsync(id) ?? await figma2.variables.getVariableCollectionByIdAsync(id) ?? await figma2.getStyleByIdAsync(id);
+    if (found === null) {
+      throw new Error(`the file holds no variable, collection, or style of the id ${id}`);
+    }
     found.remove();
     return () => {
       return;
@@ -210,9 +275,68 @@
       return bind(figma2, made, change);
     if (change.change === "set")
       return set(figma2, change);
+    if (change.change === "text-style")
+      return makeTextStyle(figma2, made, change);
+    if (change.change === "effect-style")
+      return makeEffectStyle(figma2, made, change);
+    if (change.change === "apply")
+      return apply(figma2, made, change);
+    if (change.change === "detach")
+      return restyle(await layerOf(figma2, change.layer), change.type, "");
     return remove(figma2, change.id);
   }
+  async function textOf(figma2, id) {
+    const node = await figma2.getNodeByIdAsync(id);
+    return node?.type === "TEXT" ? node : undefined;
+  }
+  async function needsOf(figma2, change, madeText) {
+    if (change.change === "text-style")
+      return { text: change.layer };
+    if (change.change === "detach")
+      return change.type === "TEXT" ? { text: change.layer } : {};
+    if (change.change !== "apply")
+      return {};
+    if (madeText.has(change.style))
+      return madeText.get(change.style) ? { text: change.layer } : {};
+    const style = await figma2.getStyleByIdAsync(change.style);
+    if (style?.type !== "TEXT")
+      return {};
+    return { text: change.layer, font: style.fontName };
+  }
+  async function fontsOf(figma2, changes) {
+    const fonts = [];
+    const madeText = new Map;
+    for (const change of changes) {
+      if (change.change === "text-style" || change.change === "effect-style") {
+        madeText.set(change.ref, change.change === "text-style");
+      }
+      const { text, font } = await needsOf(figma2, change, madeText);
+      if (font !== undefined)
+        fonts.push(font);
+      const node = text === undefined ? undefined : await textOf(figma2, text);
+      if (node !== undefined)
+        fonts.push(...node.getRangeAllFontNames(0, node.characters.length));
+    }
+    return fonts;
+  }
+  function fontNameOf({ family, style }) {
+    return `${family} ${style}`;
+  }
+  async function fontsMissingIn(figma2, fonts) {
+    if (fonts.length === 0)
+      return [];
+    const needed = new Map(fonts.map((font) => [fontNameOf(font), font]));
+    const available = new Set((await figma2.listAvailableFontsAsync()).map(({ fontName }) => fontNameOf(fontName)));
+    const missing = [...needed.keys()].filter((name) => !available.has(name));
+    if (missing.length === 0) {
+      await Promise.all([...needed.values()].map((font) => figma2.loadFontAsync(font)));
+    }
+    return missing;
+  }
   async function changedOf(figma2, changes) {
+    const fontsMissing = await fontsMissingIn(figma2, await fontsOf(figma2, changes));
+    if (fontsMissing.length > 0)
+      return { fontsMissing };
     const made = new Map;
     const undos = [];
     figma2.commitUndo();
@@ -221,7 +345,7 @@
         undos.push(await make(figma2, made, change));
     } catch (error) {
       for (const undo of undos.reverse())
-        undo();
+        await undo();
       throw error;
     }
     figma2.commitUndo();

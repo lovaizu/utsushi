@@ -23,9 +23,15 @@ import { Unanswered, type Plugins } from "./plugins";
 export class Unstepped extends Error {}
 
 // The ids of what the changes made, by each ref, where Figma made them all; or the refusal, where
-// Figma failed and made none.
+// Figma lacks a font that they need, or failed, and made none.
 async function madeIn(plugins: Plugins, file: string, changes: Change[]) {
   const answer = (await plugins.ask(file, "change", { changes })) as Answers["change"];
+  if ("fontsMissing" in answer) {
+    const fonts = answer.fontsMissing.map((font) => `"${font}"`).join(", ");
+    throw new Unstepped(
+      `Figma lacks the fonts ${fonts}, which the changes need, so it made none of them in the Figma file "${file}"; tell the designer to install each font and take the step again, or take the step without the changes of the texts and the text styles of those fonts`,
+    );
+  }
   if ("failed" in answer) {
     throw new Unstepped(
       `Figma failed to make the changes in the Figma file "${file}", and made none of them, saying: ${answer.failed}; mend the change that Figma names, and take the step again`,
@@ -161,20 +167,21 @@ async function changedIn(plugins: Plugins, file: string, changes: Change[]) {
 /**
  * Takes the step that `ask` names in its file through the plugin open in it, as docs/architecture.md's
  * sequence S2 gives it, and gives what the session hears of the step kept: the frames compared and
- * the id of each collection and variable made, by its ref. Takes the step's kind in `order` once it
+ * the id of each collection, variable, and style made, by its ref. Takes the step's kind in `order` once it
  * asks the changes, as they may stand from then on. A step of no change is kept with nothing asked
  * of the plugin, a step that ties no layer with no image asked, and a step that also names no
- * variable or collection of the file with no capture asked.
+ * variable, collection, or style of the file with no capture asked.
  *
  * Throws organize's OutOfOrder where the step comes before a kind that the turn took; organize's
  * WrongChange where a change isn't of the step's form; organize's Unnamed where a change names a
- * variable or a collection that neither the step makes nor the file holds, or one that several of
- * the file take as their name; organize's Altering where a change would alter a value that the
- * look rests on; Unstepped, naming why and what to do, where Figma can't
- * capture the layers, draw their frames, or make the changes, where the step was taken back as the
- * images of a frame differ or can't be compared, or where the step's changes may stand unchecked;
- * and Plugins's Unanswered where the plugin can't be asked before the changes are asked. Each
- * refusal before the changes are asked leaves the file as it was.
+ * variable, a collection, or a style that neither the step makes nor the file holds, or one that
+ * several of the file take as their name; organize's Altering where a change would alter a value
+ * that the look rests on; Unstepped, naming why and what to do, where Figma can't capture the
+ * layers, draw their frames, or make the changes, where it lacks a font that the changes need,
+ * naming each, where the step was taken back as the images of a frame differ or can't be compared,
+ * or where the step's changes may stand unchecked; and Plugins's Unanswered where the plugin can't
+ * be asked before the changes are asked. Each refusal before the changes are asked leaves the file
+ * as it was.
  */
 export async function takeStep(plugins: Plugins, order: Order, ask: StepAsk): Promise<string> {
   order.check(ask.step);

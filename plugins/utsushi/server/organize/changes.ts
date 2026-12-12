@@ -1,6 +1,6 @@
 // The form of the changes that each kind of step takes from Claude Code: which changes a step of
 // each kind holds, and the fields of each.
-import type { Change, Color, Step } from "../../protocol";
+import { TEXT_FIELDS, type Change, type Color, type Step } from "../../protocol";
 import { isJson, type Json } from "../design/capture";
 import { SCOPES } from "../design/tokens";
 
@@ -114,12 +114,47 @@ const readBind: Reader = (given, wrong) => {
   };
 };
 
+// The variables that a text style's fields take, by the field, as `given` holds them, none where
+// it holds none.
+function textVariablesOf(given: Json, wrong: (what: string) => WrongChange) {
+  const variables = given.variables ?? {};
+  const isTied = ([field, variable]: [string, unknown]) =>
+    (TEXT_FIELDS as readonly string[]).includes(field) &&
+    typeof variable === "string" &&
+    variable !== "";
+  if (!isJson(variables) || !Object.entries(variables).every(isTied)) {
+    throw wrong(
+      `its "variables" must map fields of ${TEXT_FIELDS.join(", ")} each to the variable it ties`,
+    );
+  }
+  return variables as Record<string, string>;
+}
+
+const readTextStyle: Reader = (given, wrong) => ({
+  change: "text-style",
+  ref: textOf(given, "ref", wrong),
+  name: textOf(given, "name", wrong),
+  layer: textOf(given, "layer", wrong),
+  variables: textVariablesOf(given, wrong),
+});
+
+const readEffectStyle: Reader = (given, wrong) => ({
+  change: "effect-style",
+  ref: textOf(given, "ref", wrong),
+  name: textOf(given, "name", wrong),
+  layer: textOf(given, "layer", wrong),
+});
+
+const readApply: Reader = (given, wrong) => ({
+  change: "apply",
+  layer: textOf(given, "layer", wrong),
+  style: textOf(given, "style", wrong),
+});
+
 // The changes that each kind of step takes, by the name in their field "change".
 const READERS: Record<Step, Record<string, Reader>> = {
   variables: { collection: readCollection, variable: readVariable, bind: readBind },
-  // TODO(rn@ccpm): the changes of a styles step, which make text styles and effect styles and tie
-  // layers to them, as task 018 makes them.
-  styles: {},
+  styles: { "text-style": readTextStyle, "effect-style": readEffectStyle, apply: readApply },
   // TODO(rn@ccpm): the changes of a components step, which make each component once with every
   // variant and tie its uses to it, as task 019 makes them.
   components: {},
@@ -132,7 +167,8 @@ function refOf(change: Change): string | undefined {
 /**
  * Gives the changes `given` of a step of the kind `step`, as Claude Code gave them, in their order:
  * for a variables step, each a `collection`, a `variable`, or a `bind` of the protocol's Change,
- * with no field besides. Throws WrongChange, naming the change by its place and the form that it
+ * and for a styles step, each a `text-style`, an `effect-style`, or an `apply`, with no field
+ * besides, a `text-style` that ties no variable holding `variables` as an empty map. Throws WrongChange, naming the change by its place and the form that it
  * takes, where a change isn't one that the step takes, where a field of it is missing or out of
  * its form, or where two changes make what one ref names.
  */

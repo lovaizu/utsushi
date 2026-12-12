@@ -78,9 +78,70 @@ test("Given a change that isn't an object, when the organizer reads it, then it 
   );
 });
 
-test("Given a styles step with a change, when the organizer reads it, then it refuses, saying that a styles step takes no change yet", () => {
-  expect(() => changesOf("styles", [COLLECTION])).toThrow(
-    new WrongChange("change 1 of the styles step: a styles step takes no change yet"),
+test("Given a components step with a change, when the organizer reads it, then it refuses, saying that a components step takes no change yet", () => {
+  expect(() => changesOf("components", [COLLECTION])).toThrow(
+    new WrongChange("change 1 of the components step: a components step takes no change yet"),
+  );
+});
+
+const TEXT_STYLE = {
+  change: "text-style",
+  ref: "heading",
+  name: "heading/1",
+  layer: "1:2",
+  variables: { fontSize: "font/size/xl", fontFamily: "font/family/sans" },
+};
+const EFFECT_STYLE = { change: "effect-style", ref: "raised", name: "shadow/raised", layer: "1:3" };
+const APPLY = { change: "apply", layer: "1:4", style: "heading" };
+
+test("Given a styles step that makes a text style tying two fields to variables, makes an effect style, and gives a layer a style, when the organizer reads it, then it gives the changes as they came, in order", () => {
+  expect(changesOf("styles", [TEXT_STYLE, EFFECT_STYLE, APPLY])).toEqual([
+    TEXT_STYLE,
+    EFFECT_STYLE,
+    APPLY,
+  ] as never);
+});
+
+test("Given a text style that ties no variable, when the organizer reads it, then it gives it with no variable tied", () => {
+  const { variables: _, ...untied } = TEXT_STYLE;
+
+  expect(changesOf("styles", [untied])).toEqual([{ ...untied, variables: {} }] as never);
+});
+
+test("Given a change of a kind that a styles step doesn't take, when the organizer reads it, then it refuses, naming the kinds it takes", () => {
+  expect(() => changesOf("styles", [BIND_FILL])).toThrow(
+    new WrongChange(
+      'change 1 of the styles step: its "change" must be one of text-style, effect-style, apply',
+    ),
+  );
+});
+
+test.each([
+  ["a field that a text style doesn't tie", { textCase: "case/upper" }],
+  ["a variable that isn't a name", { fontSize: 16 }],
+  ["a list in place of a map", ["font/size/xl"]],
+])(
+  "Given a text style whose variables hold %s, when the organizer reads it, then it refuses, naming the fields it ties",
+  (_, variables) => {
+    expect(() => changesOf("styles", [{ ...TEXT_STYLE, variables }])).toThrow(
+      new WrongChange(
+        'change 1 of the styles step: its "variables" must map fields of fontFamily, fontStyle, fontWeight, fontSize, lineHeight, letterSpacing, paragraphSpacing, paragraphIndent each to the variable it ties',
+      ),
+    );
+  },
+);
+
+test("Given an effect style without a layer, when the organizer reads it, then it refuses, naming the field", () => {
+  const { layer: _, ...style } = EFFECT_STYLE;
+
+  expect(() => changesOf("styles", [style])).toThrow(
+    new WrongChange('change 1 of the styles step: its "layer" must be a text that isn\'t empty'),
+  );
+});
+
+test("Given a style given to a layer without naming the style, when the organizer reads it, then it refuses, naming the field", () => {
+  expect(() => changesOf("styles", [{ ...APPLY, style: "" }])).toThrow(
+    new WrongChange('change 1 of the styles step: its "style" must be a text that isn\'t empty'),
   );
 });
 

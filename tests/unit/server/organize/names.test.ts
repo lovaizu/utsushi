@@ -1,7 +1,7 @@
 // The unit tests of which variable or collection a step's change names: a ref of the step, or one of
 // the file by its id or by its name as the design read gives it.
 import { expect, test } from "bun:test";
-import type { CapturedVariable, Change } from "../../../../plugins/utsushi/protocol";
+import type { CapturedStyle, CapturedVariable, Change } from "../../../../plugins/utsushi/protocol";
 import type { Captured } from "../../../../plugins/utsushi/server/design/capture";
 import { namesFileOwn, Unnamed, withIds } from "../../../../plugins/utsushi/server/organize";
 
@@ -189,7 +189,84 @@ test("Given two collections of the file that take one name, when the organizer n
     ),
   ).toThrow(
     new Unnamed(
-      'change 1 names the collection "Semantic", a name that 2 collections of the file take: VariableCollectionId:5:0, VariableCollectionId:6:0; name the one it means by its id',
+      'change 1 names the collection "Semantic", a name that 2 collections of the file take: VariableCollectionId:5:0; VariableCollectionId:6:0; name the one it means by its id',
     ),
   );
+});
+
+// A style of the file of the id `id`, the name `name`, and the type `type`.
+function style(id: string, name: string, type: "TEXT" | "EFFECT" = "TEXT"): CapturedStyle {
+  return { id, key: id, name, type, values: {}, boundVariables: {} };
+}
+
+function apply(name: string): Change {
+  return { change: "apply", layer: "1:2", style: name };
+}
+
+const HEADING: Change = {
+  change: "text-style",
+  ref: "heading",
+  name: "heading/1",
+  layer: "1:2",
+  variables: {},
+};
+
+test("Given a style of the file given to a layer by its name, when the organizer names the styles by their ids, then it gives the style's id", () => {
+  const styled = { ...captured([]), styles: [style("S:a,5:1", "heading/1")] };
+
+  expect(withIds([apply("heading/1")], styled)).toEqual([apply("S:a,5:1")]);
+});
+
+test("Given a style of the file given to a layer by its id, when the organizer names the styles by their ids, then it gives the change as it was", () => {
+  const styled = { ...captured([]), styles: [style("S:a,5:1", "heading/1")] };
+
+  expect(withIds([apply("S:a,5:1")], styled)).toEqual([apply("S:a,5:1")]);
+});
+
+test("Given a style that the step makes under a ref that a style of the file takes as its name, when the organizer names a layer given that ref, then it gives the step's own style", () => {
+  const styled = { ...captured([]), styles: [style("S:a,5:1", "heading")] };
+  const changes = [HEADING, apply("heading")];
+
+  expect(withIds(changes, styled)).toEqual(changes);
+});
+
+test("Given a style that no style of the file takes as its name, when the organizer names the styles by their ids, then it refuses, naming the change and the name", () => {
+  expect(() => withIds([apply("heading/2")], captured([]))).toThrow(
+    new Unnamed(
+      'change 1 names the style "heading/2", which no change of this step makes under that ref, and which the file holds under no such name or id; name a style as the design read names it, or make it in this step',
+    ),
+  );
+});
+
+test("Given a text style and an effect style of the file that take one name, when the organizer names a layer given that name, then it refuses, naming each style by its id and type", () => {
+  const styled = {
+    ...captured([]),
+    styles: [style("S:a,5:1", "card"), style("S:b,5:2", "card", "EFFECT")],
+  };
+
+  expect(() => withIds([apply("card")], styled)).toThrow(
+    new Unnamed(
+      'change 1 names the style "card", a name that 2 styles of the file take: S:a,5:1, a text style; S:b,5:2, an effect style; name the one it means by its id',
+    ),
+  );
+});
+
+test("Given a text style that ties its font size to a variable of the file by its name, when the organizer names the variables by their ids, then it gives the text style tying the variable's id", () => {
+  const size = { ...held("VariableID:3:7", "font/size/xl", "Light"), resolvedType: "FLOAT" };
+
+  expect(
+    withIds([{ ...HEADING, variables: { fontSize: "font/size/xl" } }], captured([size])),
+  ).toEqual([{ ...HEADING, variables: { fontSize: "VariableID:3:7" } }]);
+});
+
+test("Given a text style that the step makes and gives a layer, when the organizer asks whether the changes name what the file holds, then it answers no", () => {
+  expect(namesFileOwn([HEADING, apply("heading")])).toBe(false);
+});
+
+test("Given a layer given a style of the file, when the organizer asks whether the changes name what the file holds, then it answers yes", () => {
+  expect(namesFileOwn([apply("heading/1")])).toBe(true);
+});
+
+test("Given a text style that ties a variable of the file, when the organizer asks whether the changes name what the file holds, then it answers yes", () => {
+  expect(namesFileOwn([{ ...HEADING, variables: { fontSize: "font/size/xl" } }])).toBe(true);
 });

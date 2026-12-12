@@ -2,7 +2,7 @@
 // the look rests on, the judgement of a step by its frames' images, and the changes that take a
 // step back.
 import { expect, test } from "bun:test";
-import type { Change } from "../../../../plugins/utsushi/protocol";
+import type { CapturedStyle, Change } from "../../../../plugins/utsushi/protocol";
 import type { Captured } from "../../../../plugins/utsushi/server/design/capture";
 import {
   Altering,
@@ -377,5 +377,328 @@ test("Given a step that tied a fill that a variable of the file tied already, wh
 test("Given a step that tied an opacity that no variable tied, when the organizer takes it back, then it sets the opacity back", () => {
   expect(undoOf([bind("1:1", "opacity", "o")], captured({ ...HERO, opacity: 0.5 }), {})).toEqual([
     { change: "set", layer: "1:1", field: "opacity", value: 0.5 },
+  ]);
+});
+
+// A text of Inter Bold at 48 pixels, of the line height that Figma lays out by its font, with each
+// other text value at the default that Figma's export leaves out.
+const TITLE = {
+  id: "1:2",
+  name: "Title",
+  type: "TEXT",
+  style: {
+    fontFamily: "Inter",
+    fontStyle: "Bold",
+    fontWeight: 700,
+    fontSize: 48,
+    lineHeightPx: 58.09375,
+    lineHeightUnit: "INTRINSIC_%",
+  },
+};
+
+// A text of Inter Regular at 16 pixels, of a line height of 150% and a letter spacing of -2%, with
+// each other text value given.
+const BODY = {
+  id: "1:3",
+  name: "Body",
+  type: "TEXT",
+  style: {
+    fontFamily: "Inter",
+    fontStyle: "Regular",
+    fontWeight: 400,
+    fontSize: 16,
+    lineHeightPx: 24,
+    lineHeightUnit: "FONT_SIZE_%",
+    lineHeightPercentFontSize: 150,
+    letterSpacing: -0.32,
+    paragraphSpacing: 8,
+    paragraphIndent: 4,
+    textCase: "UPPER",
+    textDecoration: "UNDERLINE",
+  },
+};
+
+// A text style of the file of the id `id` and the values `values`, by Figma's Plugin API.
+function textStyle(id: string, values: Record<string, unknown>): CapturedStyle {
+  return { id, key: id, name: id, type: "TEXT", values, boundVariables: {} };
+}
+
+// The text style of the file that gives the values of BODY, in percent where BODY's are.
+const BODY_STYLE = textStyle("S:body,5:3", {
+  fontName: { family: "Inter", style: "Regular" },
+  fontSize: 16,
+  lineHeight: { unit: "PERCENT", value: 150 },
+  letterSpacing: { unit: "PERCENT", value: -2 },
+  paragraphSpacing: 8,
+  paragraphIndent: 4,
+  textCase: "UPPER",
+  textDecoration: "UNDERLINE",
+});
+
+// The text style of the file that gives the values of TITLE.
+const TITLE_STYLE = textStyle("S:title,5:2", {
+  fontName: { family: "Inter", style: "Bold" },
+  fontSize: 48,
+  lineHeight: { unit: "AUTO" },
+  letterSpacing: { unit: "PIXELS", value: 0 },
+  paragraphSpacing: 0,
+  paragraphIndent: 0,
+  textCase: "ORIGINAL",
+  textDecoration: "NONE",
+});
+
+// A drop shadow as Figma's export gives it, each value at its default left out.
+const SHADOW = {
+  type: "DROP_SHADOW",
+  color: { r: 0, g: 0, b: 0, a: 0.25 },
+  offset: { x: 0, y: 2 },
+  radius: 4,
+};
+
+// The effect style of the file that gives SHADOW, with each value given, as Figma's Plugin API
+// gives it.
+const SHADOW_STYLE: CapturedStyle = {
+  id: "S:shadow,5:4",
+  key: "S:shadow,5:4",
+  name: "shadow/raised",
+  type: "EFFECT",
+  values: {
+    effects: [
+      {
+        ...SHADOW,
+        visible: true,
+        spread: 0,
+        blendMode: "NORMAL",
+        showShadowBehindNode: false,
+        boundVariables: {},
+      },
+    ],
+  },
+  boundVariables: {},
+};
+
+// A capture of the layers `layers`, as captured() gives it, with the file's styles `styles`, and
+// the variables of a font size of 48 and of the family Inter, VariableID:6:1 and VariableID:6:2.
+function withStyles(layers: Array<Record<string, unknown>>, styles: CapturedStyle[]): Captured {
+  const capture = captured(...layers);
+  const font = (id: string, name: string, value: unknown) => ({
+    id,
+    name,
+    resolvedType: typeof value === "number" ? "FLOAT" : "STRING",
+    variableCollectionId: "VariableCollectionId:3:0",
+    scopes: [],
+    valuesByMode: { "3:0": value },
+  });
+  return {
+    ...capture,
+    variables: [
+      ...capture.variables,
+      font("VariableID:6:1", "font/size/xl", 48),
+      font("VariableID:6:2", "font/family/sans", "Inter"),
+      font("VariableID:6:3", "line/xl", 58.09375),
+    ],
+    styles,
+  };
+}
+
+function textStyleOf(layer: string, variables: Record<string, string> = {}): Change {
+  return { change: "text-style", ref: "heading", name: "heading/1", layer, variables };
+}
+
+const RAISED: Change = { change: "effect-style", ref: "raised", name: "raised", layer: "1:1" };
+
+function applied(layer: string, style: string): Change {
+  return { change: "apply", layer, style };
+}
+
+const SUBTITLE = { ...TITLE, id: "1:4", name: "Subtitle" };
+
+test("Given a text style made of a title, tying its size, its family, and its line height to variables of the title's values, when the organizer checks it with the style given to another title of those values, then it lets it through, giving the frame", () => {
+  const changes = [
+    textStyleOf("1:2", {
+      fontSize: "VariableID:6:1",
+      fontFamily: "VariableID:6:2",
+      lineHeight: "VariableID:6:3",
+    }),
+    applied("1:4", "heading"),
+  ];
+
+  expect(framesOf(changes, withStyles([TITLE, SUBTITLE], []))).toEqual(["1:1"]);
+});
+
+test("Given a title of 48 pixels, when the organizer checks a text style of it tying its size to a variable of 16, then it refuses, naming the change and both values", () => {
+  const sixteen = withStyles([TITLE], []);
+  sixteen.variables.push({
+    id: "VariableID:6:9",
+    name: "font/size/m",
+    resolvedType: "FLOAT",
+    variableCollectionId: "VariableCollectionId:3:0",
+    scopes: [],
+    valuesByMode: { "3:0": 16 },
+  });
+
+  expect(() => framesOf([textStyleOf("1:2", { fontSize: "VariableID:6:9" })], sixteen)).toThrow(
+    new Altering(
+      'change 1 would change fontSize of the text 1:2 from 48 to 16, the value of the variable "VariableID:6:9"; tie a variable of the same value',
+    ),
+  );
+});
+
+test("Given a title of the family Inter, when the organizer checks a text style of it tying its style to the variable of Inter, then it refuses, naming both values", () => {
+  expect(() =>
+    framesOf([textStyleOf("1:2", { fontStyle: "VariableID:6:2" })], withStyles([TITLE], [])),
+  ).toThrow(
+    new Altering(
+      'change 1 would change fontStyle of the text 1:2 from "Bold" to "Inter", the value of the variable "VariableID:6:2"; tie a variable of the same value',
+    ),
+  );
+});
+
+test("Given a frame, when the organizer checks a text style made of it, then it refuses, naming the layer", () => {
+  expect(() => framesOf([textStyleOf("1:1")], withStyles([HERO], []))).toThrow(
+    new Altering(
+      "change 1 makes a text style of the layer 1:1, which isn't a text; take a text whose characters share their values",
+    ),
+  );
+});
+
+test("Given a text whose characters from the first hold another weight, when the organizer checks a text style made of it, then it refuses, naming the layer", () => {
+  const mixed = {
+    ...TITLE,
+    styleOverrideTable: { "1": { fontWeight: 400, fontStyle: "Regular" } },
+  };
+
+  expect(() => framesOf([textStyleOf("1:2")], withStyles([mixed], []))).toThrow(
+    new Altering(
+      "change 1 makes a text style of the layer 1:2, whose characters hold text values of their own; take a text whose characters share their values",
+    ),
+  );
+});
+
+test("Given a text whose characters from the first hold another fill alone, when the organizer checks a text style made of it, then it lets it through", () => {
+  const filled = { ...TITLE, styleOverrideTable: { "1": { fills: [] } } };
+
+  expect(framesOf([textStyleOf("1:2")], withStyles([filled], []))).toEqual(["1:1"]);
+});
+
+const { fontStyle: _, ...NO_FONT_STYLE } = TITLE.style;
+
+test.each([
+  ["no font style", NO_FONT_STYLE],
+  ["no text values", undefined],
+])(
+  "Given a text whose export gives %s, when the organizer checks a text style made of it, then it refuses, naming what the export lacks",
+  (_, style) => {
+    expect(() => framesOf([textStyleOf("1:2")], withStyles([{ ...TITLE, style }], []))).toThrow(
+      new Altering(
+        "change 1 makes a text style of the layer 1:2, whose font, its size, or its line height in pixels Figma's export doesn't give; take a text whose characters share their values",
+      ),
+    );
+  },
+);
+
+test("Given a text style made of a bold title, when the organizer checks it given to a regular text, then it refuses, naming the first value it would change", () => {
+  const changes = [textStyleOf("1:2"), applied("1:3", "heading")];
+
+  expect(() => framesOf(changes, withStyles([TITLE, BODY], []))).toThrow(
+    new Altering(
+      'change 2 would change fontStyle of the text 1:3 from "Regular" to "Bold", as the text style "heading" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a text style of the file whose line height and letter spacing are in percent, when the organizer checks it given to a text of the same values in pixels, then it lets it through", () => {
+  expect(framesOf([applied("1:3", BODY_STYLE.id)], withStyles([BODY], [BODY_STYLE]))).toEqual([
+    "1:1",
+  ]);
+});
+
+test("Given a text style of the file whose line height Figma lays out by the font, when the organizer checks it given to a title of the same values, then it lets it through", () => {
+  expect(framesOf([applied("1:2", TITLE_STYLE.id)], withStyles([TITLE], [TITLE_STYLE]))).toEqual([
+    "1:1",
+  ]);
+});
+
+test("Given a title of a fixed line height, when the organizer checks a text style of the file whose line height Figma lays out by the font given to it, then it refuses, naming the line height", () => {
+  const fixed = { ...TITLE, style: { ...TITLE.style, lineHeightUnit: "PIXELS" } };
+
+  expect(() =>
+    framesOf([applied("1:2", TITLE_STYLE.id)], withStyles([fixed], [TITLE_STYLE])),
+  ).toThrow(
+    new Altering(
+      'change 1 would change lineHeight of the text 1:2 from 58.09375 to "AUTO", as the text style "S:title,5:2" gives it; give a text style of the same values',
+    ),
+  );
+});
+
+test("Given a frame, when the organizer checks a text style given to it, then it refuses, naming the layer", () => {
+  expect(() =>
+    framesOf([applied("1:1", TITLE_STYLE.id)], withStyles([HERO], [TITLE_STYLE])),
+  ).toThrow(
+    new Altering(
+      'change 1 gives the text style "S:title,5:2" to the layer 1:1, which isn\'t a text; take a text whose characters share their values',
+    ),
+  );
+});
+
+test("Given an effect style made of a frame's shadow, when the organizer checks it given to a card of the same shadow, then it lets it through, giving the frame once", () => {
+  const changes = [RAISED, applied("1:5", "raised")];
+  const card = { ...HERO, id: "1:5", effects: [SHADOW] };
+
+  expect(framesOf(changes, withStyles([{ ...HERO, effects: [SHADOW] }, card], []))).toEqual([
+    "1:1",
+  ]);
+});
+
+test.each([
+  ["a blur beside its shadow", [SHADOW, { type: "LAYER_BLUR", radius: 8 }]],
+  ["no effect", undefined],
+])(
+  "Given a frame of %s, when the organizer checks an effect style made of it, then it refuses, naming the layer",
+  (_, effects) => {
+    expect(() => framesOf([RAISED], withStyles([{ ...HERO, effects }], []))).toThrow(
+      new Altering(
+        "change 1 makes an effect style of the layer 1:1, whose effects aren't all shadows, or which holds none; make an effect style of a layer of shadows alone, as every other effect goes with its layer",
+      ),
+    );
+  },
+);
+
+test("Given an effect style of the file that gives each value of a shadow, when the organizer checks it given to a frame whose export leaves out the defaults of the same shadow, then it lets it through", () => {
+  expect(
+    framesOf(
+      [applied("1:1", SHADOW_STYLE.id)],
+      withStyles([{ ...HERO, effects: [SHADOW] }], [SHADOW_STYLE]),
+    ),
+  ).toEqual(["1:1"]);
+});
+
+test("Given a frame of no effect, when the organizer checks an effect style of the file given to it, then it refuses, naming both effects", () => {
+  expect(() =>
+    framesOf([applied("1:1", SHADOW_STYLE.id)], withStyles([HERO], [SHADOW_STYLE])),
+  ).toThrow(
+    new Altering(
+      'change 1 would change the effects of the layer 1:1 from [] to [{"type":"DROP_SHADOW","visible":true,"color":{"r":0,"g":0,"b":0,"a":0.25},"offset":{"x":0,"y":2},"radius":4,"spread":0,"blendMode":"NORMAL","showShadowBehindNode":false}], as the effect style "S:shadow,5:4" gives them; give an effect style of the same effects',
+    ),
+  );
+});
+
+test("Given a step that made a text style and an effect style and gave them to a title of a style of the file and to a card of none, when the organizer takes it back, then it gives the title its style again and leaves the card with none, last first, and removes each style it made", () => {
+  const card = { ...HERO, id: "1:5", effects: [SHADOW] };
+  const subtitle = { ...SUBTITLE, styles: { text: "5:2" } };
+  const capture = withStyles(
+    [{ ...HERO, effects: [SHADOW] }, TITLE, subtitle, card],
+    [TITLE_STYLE],
+  );
+  capture.layers[2]!.json.styles = {
+    "5:2": { key: TITLE_STYLE.key, name: "title", styleType: "TEXT" },
+  };
+  const changes = [textStyleOf("1:2"), RAISED, applied("1:4", "heading"), applied("1:5", "raised")];
+
+  expect(undoOf(changes, capture, { heading: "S:h,9:1", raised: "S:r,9:2" })).toEqual([
+    { change: "detach", layer: "1:5", type: "EFFECT" },
+    { change: "apply", layer: "1:4", style: TITLE_STYLE.id },
+    { change: "remove", id: "S:r,9:2" },
+    { change: "remove", id: "S:h,9:1" },
   ]);
 });

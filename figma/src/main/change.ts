@@ -1,9 +1,19 @@
 // How the plugin main makes a step's changes to the file: each change as Figma's Plugin API makes
-// it, all of them as one step of Figma's undo, or none of them where Figma fails at one.
-import type { Change, Color } from "../../../plugins/utsushi/protocol";
+// it, all of them as one step of Figma's undo, or none of them where Figma fails at one or lacks a
+// font that one needs.
+import type { Answers, Change, Color } from "../../../plugins/utsushi/protocol";
 
 /** The part of Figma's Plugin API that a step's changes read and write. */
-export type ChangeFigma = Pick<PluginAPI, "getNodeByIdAsync" | "commitUndo"> & {
+export type ChangeFigma = Pick<
+  PluginAPI,
+  | "getNodeByIdAsync"
+  | "commitUndo"
+  | "createTextStyle"
+  | "createEffectStyle"
+  | "getStyleByIdAsync"
+  | "listAvailableFontsAsync"
+  | "loadFontAsync"
+> & {
   variables: Pick<
     VariablesAPI,
     | "createVariableCollection"
@@ -16,7 +26,7 @@ export type ChangeFigma = Pick<PluginAPI, "getNodeByIdAsync" | "commitUndo"> & {
 };
 
 // What takes a change back, where a later change of the same step fails.
-type Undo = () => void;
+type Undo = () => void | Promise<void>;
 
 // The ids of what the step made so far, by the ref of the change that made it.
 type Made = Map<string, string>;
@@ -124,11 +134,97 @@ async function makeVariable(
   return () => variable.remove();
 }
 
+// Has `fill` give the style `style`, just made, its values, and gives what removes it; removes it
+// where Figma fails at a value.
+function filled(style: BaseStyle, fill: () => void): Undo {
+  try {
+    fill();
+  } catch (error) {
+    style.remove();
+    throw error;
+  }
+  return () => style.remove();
+}
+
+async function makeTextStyle(
+  figma: ChangeFigma,
+  made: Made,
+  change: Extract<Change, { change: "text-style" }>,
+): Promise<Undo> {
+  const text = (await layerOf(figma, change.layer)) as TextNode;
+  const tied = await Promise.all(
+    Object.entries(change.variables).map(
+      async ([field, name]) => [field, await variableOf(figma, made, name)] as const,
+    ),
+  );
+  const style = figma.createTextStyle();
+  made.set(change.ref, style.id);
+  return filled(style, () => {
+    style.name = change.name;
+    style.fontName = text.fontName as FontName;
+    style.fontSize = text.fontSize as number;
+    style.lineHeight = text.lineHeight as LineHeight;
+    style.letterSpacing = text.letterSpacing as LetterSpacing;
+    style.paragraphSpacing = text.paragraphSpacing as number;
+    style.paragraphIndent = text.paragraphIndent as number;
+    style.textCase = text.textCase as TextCase;
+    style.textDecoration = text.textDecoration as TextDecoration;
+    style.leadingTrim = text.leadingTrim as LeadingTrim;
+    for (const [field, variable] of tied) {
+      style.setBoundVariable(field as VariableBindableTextField, variable);
+    }
+  });
+}
+
+async function makeEffectStyle(
+  figma: ChangeFigma,
+  made: Made,
+  change: Extract<Change, { change: "effect-style" }>,
+): Promise<Undo> {
+  const layer = (await layerOf(figma, change.layer)) as FrameNode;
+  const style = figma.createEffectStyle();
+  made.set(change.ref, style.id);
+  return filled(style, () => {
+    style.name = change.name;
+    style.effects = layer.effects;
+  });
+}
+
+// Gives `layer` the style of the id `id` of the type `type`, the empty id leaving it with none, and
+// gives what gives it back the style it had.
+async function restyle(layer: SceneNode, type: "TEXT" | "EFFECT", id: string): Promise<Undo> {
+  if (type === "TEXT") {
+    const text = layer as TextNode;
+    const before = text.textStyleId as string;
+    await text.setTextStyleIdAsync(id);
+    return () => text.setTextStyleIdAsync(before);
+  }
+  const node = layer as FrameNode;
+  const before = node.effectStyleId;
+  await node.setEffectStyleIdAsync(id);
+  return () => node.setEffectStyleIdAsync(before);
+}
+
+async function styleOf(figma: ChangeFigma, made: Made, name: string): Promise<BaseStyle> {
+  const style = await figma.getStyleByIdAsync(made.get(name) ?? name);
+  if (style === null) throw new Error(`no style is made or held under "${name}"`);
+  return style;
+}
+
+async function apply(figma: ChangeFigma, made: Made, change: Extract<Change, { change: "apply" }>) {
+  const layer = await layerOf(figma, change.layer);
+  const style = await styleOf(figma, made, change.style);
+  return restyle(layer, style.type === "TEXT" ? "TEXT" : "EFFECT", style.id);
+}
+
 async function remove(figma: ChangeFigma, id: string): Promise<Undo> {
   const found =
     (await figma.variables.getVariableByIdAsync(id)) ??
-    (await figma.variables.getVariableCollectionByIdAsync(id));
-  if (found === null) throw new Error(`the file holds no variable or collection of the id ${id}`);
+    (await figma.variables.getVariableCollectionByIdAsync(id)) ??
+    (await figma.getStyleByIdAsync(id));
+  if (found === null) {
+    throw new Error(`the file holds no variable, collection, or style of the id ${id}`);
+  }
   found.remove();
   // Figma makes nothing removed again; a step that removes takes back a step that made it.
   return () => undefined;
@@ -143,29 +239,97 @@ async function make(figma: ChangeFigma, made: Made, change: Change): Promise<Und
   if (change.change === "variable") return makeVariable(figma, made, change);
   if (change.change === "bind") return bind(figma, made, change);
   if (change.change === "set") return set(figma, change);
+  if (change.change === "text-style") return makeTextStyle(figma, made, change);
+  if (change.change === "effect-style") return makeEffectStyle(figma, made, change);
+  if (change.change === "apply") return apply(figma, made, change);
+  if (change.change === "detach")
+    return restyle(await layerOf(figma, change.layer), change.type, "");
   return remove(figma, change.id);
+}
+
+// The text of the id `id`, where the file holds one.
+async function textOf(figma: ChangeFigma, id: string): Promise<TextNode | undefined> {
+  const node = await figma.getNodeByIdAsync(id);
+  return node?.type === "TEXT" ? node : undefined;
+}
+
+// What `change` needs loaded: the text whose fonts it changes, and the font of the text style of
+// the file that it gives a text; `madeText` holds whether each style that the step makes is a text
+// style, by its ref.
+async function needsOf(
+  figma: ChangeFigma,
+  change: Change,
+  madeText: Map<string, boolean>,
+): Promise<{ text?: string; font?: FontName }> {
+  if (change.change === "text-style") return { text: change.layer };
+  if (change.change === "detach") return change.type === "TEXT" ? { text: change.layer } : {};
+  if (change.change !== "apply") return {};
+  if (madeText.has(change.style)) return madeText.get(change.style) ? { text: change.layer } : {};
+  const style = await figma.getStyleByIdAsync(change.style);
+  if (style?.type !== "TEXT") return {};
+  return { text: change.layer, font: (style as TextStyle).fontName };
+}
+
+// The fonts that `changes` need loaded, as Figma changes a text only with each of its fonts loaded:
+// those of each text that a text style is made of, given, or taken from, and of each text style of
+// the file that a text is given.
+async function fontsOf(figma: ChangeFigma, changes: Change[]): Promise<FontName[]> {
+  const fonts: FontName[] = [];
+  const madeText = new Map<string, boolean>();
+  for (const change of changes) {
+    if (change.change === "text-style" || change.change === "effect-style") {
+      madeText.set(change.ref, change.change === "text-style");
+    }
+    const { text, font } = await needsOf(figma, change, madeText);
+    if (font !== undefined) fonts.push(font);
+    const node = text === undefined ? undefined : await textOf(figma, text);
+    if (node !== undefined) fonts.push(...node.getRangeAllFontNames(0, node.characters.length));
+  }
+  return fonts;
+}
+
+function fontNameOf({ family, style }: FontName): string {
+  return `${family} ${style}`;
+}
+
+// Loads each font of `fonts`, once each, and gives the name of each that Figma lacks, loading none
+// where it lacks any.
+async function fontsMissingIn(figma: ChangeFigma, fonts: FontName[]): Promise<string[]> {
+  if (fonts.length === 0) return [];
+  const needed = new Map(fonts.map((font) => [fontNameOf(font), font]));
+  const available = new Set(
+    (await figma.listAvailableFontsAsync()).map(({ fontName }) => fontNameOf(fontName)),
+  );
+  const missing = [...needed.keys()].filter((name) => !available.has(name));
+  if (missing.length === 0) {
+    await Promise.all([...needed.values()].map((font) => figma.loadFontAsync(font)));
+  }
+  return missing;
 }
 
 /**
  * Makes `changes` in their order, as protocol's Change gives each, and gives the id of each
- * collection and variable made, by its ref: a ref that a change of the same step made names what it
- * made, and any other names the id of a collection or a variable of the file. Closes Figma's undo
- * before the first change and after the last, so that the designer takes the step back with one
- * undo. Where Figma throws at a change, or a change names a layer, a collection, or a variable that
- * isn't there, takes back each change made before it, last first, but a removal, which Figma can't
- * make again, and throws that error.
+ * collection, variable, and style made, by its ref: a ref that a change of the same step made names
+ * what it made, and any other names the id of a collection, a variable, or a style of the file.
+ * Closes Figma's undo before the first change and after the last, so that the designer takes the
+ * step back with one undo. Where Figma lacks a font that a change needs, makes no change and gives
+ * each such font by its family and style. Where Figma throws at a change, or a change names a
+ * layer, a collection, a variable, or a style that isn't there, takes back each change made before
+ * it, last first, but a removal, which Figma can't make again, and throws that error.
  */
 export async function changedOf(
   figma: ChangeFigma,
   changes: Change[],
-): Promise<{ made: Record<string, string> }> {
+): Promise<Extract<Answers["change"], { made: unknown } | { fontsMissing: unknown }>> {
+  const fontsMissing = await fontsMissingIn(figma, await fontsOf(figma, changes));
+  if (fontsMissing.length > 0) return { fontsMissing };
   const made: Made = new Map();
   const undos: Undo[] = [];
   figma.commitUndo();
   try {
     for (const change of changes) undos.push(await make(figma, made, change));
   } catch (error) {
-    for (const undo of undos.reverse()) undo();
+    for (const undo of undos.reverse()) await undo();
     throw error;
   }
   figma.commitUndo();

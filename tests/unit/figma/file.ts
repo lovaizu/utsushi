@@ -155,6 +155,7 @@ export function figmaOf(file: File): Figma & {
     },
     getLocalTextStylesAsync: async () => file.textStyles ?? [],
     getLocalEffectStylesAsync: async () => file.effectStyles ?? [],
+    getStyleByIdAsync: async () => null,
     getImageByHash: (hash: string) => {
       const bytes = file.pictures?.[hash];
       return bytes === undefined ? null : { getBytesAsync: async () => bytes };

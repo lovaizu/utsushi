@@ -72,7 +72,7 @@ test("Given a plugin open in the file, when Claude Code reads a frame, then the 
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [],
@@ -85,6 +85,7 @@ test("Given a plugin open in the file, when Claude Code reads a frame, then the 
       unread: [],
       lacks: [NO_MODES],
       collections: [],
+      styles: [],
     },
   });
   expect(JSON.parse(readFileSync(given.path, "utf8"))).toEqual(given.read);
@@ -156,7 +157,7 @@ test("Given a frame of the desktop width and its frame of the mobile width, when
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [DESKTOP, MOBILE],
@@ -172,6 +173,7 @@ test("Given a frame of the desktop width and its frame of the mobile width, when
       unread: [],
       lacks: [],
       collections: [],
+      styles: [],
     },
   });
 });
@@ -192,7 +194,7 @@ test("Given a frame whose frame of the mobile width is gone by its capture, when
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [DESKTOP, MOBILE],
@@ -211,6 +213,7 @@ test("Given a frame whose frame of the mobile width is gone by its capture, when
       ],
       lacks: [],
       collections: [],
+      styles: [],
     },
   });
 });
@@ -238,7 +241,7 @@ test("Given a frame whose frame of the tablet width is there and whose frame of 
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [DESKTOP, TABLET, MOBILE],
@@ -260,6 +263,7 @@ test("Given a frame whose frame of the tablet width is there and whose frame of 
       ],
       lacks: [],
       collections: [],
+      styles: [],
     },
   });
 });
@@ -295,7 +299,7 @@ test("Given a frame with a vector and a picture, when Claude Code reads it, then
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [],
@@ -308,6 +312,7 @@ test("Given a frame with a vector and a picture, when Claude Code reads it, then
       unread: [],
       lacks: [NO_MODES],
       collections: [],
+      styles: [],
     },
   });
   expect(readFileSync(join(folder, "images", "1-4.svg"), "utf8")).toBe("<svg/>");
@@ -337,7 +342,7 @@ test.each([
     expect(given).toEqual({
       path: readPathIn(project),
       read: {
-        form: 2,
+        form: 3,
         file: FILE,
         page: "Home",
         modes: [],
@@ -350,6 +355,7 @@ test.each([
         unread: [],
         lacks: [NO_MODES],
         collections: [],
+        styles: [],
       },
     });
     expect(readFileSync(file)).toEqual(Buffer.from(bytes));
@@ -371,7 +377,7 @@ test("Given a picture that Figma no longer gives, when Claude Code reads its lay
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [],
@@ -384,6 +390,7 @@ test("Given a picture that Figma no longer gives, when Claude Code reads its lay
       unread: [{ kind: "picture", why: "Figma gave no picture of the image hash abc" }],
       lacks: [NO_MODES],
       collections: [],
+      styles: [],
     },
   });
 });
@@ -404,7 +411,7 @@ test("Given a vector that Figma doesn't draw, when Claude Code reads its frame, 
   expect(given).toEqual({
     path: readPathIn(project),
     read: {
-      form: 2,
+      form: 3,
       file: FILE,
       page: "Home",
       modes: [],
@@ -417,6 +424,7 @@ test("Given a vector that Figma doesn't draw, when Claude Code reads its frame, 
       unread: [{ layer: "1:4", kind: "image", why: "Figma drew no image of the layer" }],
       lacks: [NO_MODES],
       collections: [],
+      styles: [],
     },
   });
 });

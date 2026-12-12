@@ -1,9 +1,9 @@
 // What of Figma's values Claude Code gets, and in what form: the design read of a capture, in a form
 // that no target depends on, which values go as tokens and which raw, which layers go as images,
-// which frames of the page show the layers read at other widths, the file's variables that a change
-// of an organizing step names, and the facts that the file lacks.
+// which frames of the page show the layers read at other widths, the file's variables and styles
+// that a change of an organizing step names, and the facts that the file lacks.
 import type { CapturedStyle } from "../../protocol";
-import { boundIn, boundInStyle, type Bound } from "./bound";
+import { boundIn, boundInStyle, withoutBound, type Bound } from "./bound";
 import { isJson, type Captured, type Export, type Json } from "./capture";
 import { childrenOf, layerOf, type ReadLayer, type Reading } from "./layers";
 import { modeLacksOf, modesOf, suffixOf, WrongModes, type Mode } from "./modes";
@@ -13,7 +13,7 @@ import { byName, styleTokensOf, tokensOf, type Token, type Unread } from "./toke
  * The form of a design read, whose number grows with each change of the form, which only adds, so
  * that each target keeps reading it.
  */
-export const READ_FORM = 2;
+export const READ_FORM = 3;
 
 /**
  * A design read: the file and the page of the layers read; the widths and themes that the file
@@ -23,8 +23,9 @@ export const READ_FORM = 2;
  * once, with every variant; each layer that goes as an image that Figma draws, and each picture that
  * the file holds, with the path of its file once the server keeps it; each value that couldn't be
  * read; each fact that the code needs and the file doesn't hold, which Claude Code asks the
- * designer for; and each collection of the file's variables, used or not, as FileCollection gives
- * it, so that an organizing step reuses what the file holds.
+ * designer for; each collection of the file's variables, used or not, as FileCollection gives
+ * it; and each text style and effect style of the file, used or not, as FileStyle gives it; so that
+ * an organizing step reuses what the file holds.
  */
 export type DesignRead = {
   form: typeof READ_FORM;
@@ -40,7 +41,14 @@ export type DesignRead = {
   unread: Unread[];
   lacks: string[];
   collections: FileCollection[];
+  styles: FileStyle[];
 };
+
+/**
+ * A text style or an effect style of the file, by the id and the name that a change of an organizing
+ * step names it by: its type, TEXT or EFFECT, and Figma's values of it.
+ */
+export type FileStyle = { id: string; name: string; type: string; values: unknown };
 
 /**
  * A collection of the file's variables, by the id and the name that a change of an organizing step
@@ -237,6 +245,12 @@ export function readOf(capture: Captured, others?: Others): { read: DesignRead; 
       unread: [...unread, ...gone, ...variables.unread],
       lacks: [...modeLacksOf(modes), ...ofWidths.lacks, ...variables.lacks],
       collections: collectionsOf(capture),
+      styles: capture.styles.map(({ id, name, type, values }) => ({
+        id,
+        name,
+        type,
+        values: withoutBound(values),
+      })),
     },
     more: others === undefined ? [...new Set(ofWidths.others.map(({ id }) => id))] : [],
   };

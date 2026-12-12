@@ -332,6 +332,71 @@ test("Given Figma failing at a change, when Claude Code takes the step, then the
   );
 });
 
+// Two texts of the same values, each at the top of its page.
+const TEXT_VALUES = {
+  fontFamily: "Inter",
+  fontStyle: "Bold",
+  fontWeight: 700,
+  fontSize: 48,
+  lineHeightPx: 58,
+  lineHeightUnit: "PIXELS",
+};
+const TITLE = { id: "1:3", name: "Title", type: "TEXT", style: TEXT_VALUES };
+const SUBTITLE = { id: "1:4", name: "Subtitle", type: "TEXT", style: TEXT_VALUES };
+const STYLES_STEP = {
+  file: FILE,
+  step: "styles" as const,
+  changes: [
+    { change: "text-style", ref: "heading", name: "heading/1", layer: "1:3" },
+    { change: "apply", layer: "1:4", style: "heading" },
+  ],
+};
+
+test("Given a plugin open in the file, when Claude Code takes a styles step that makes a text style of a title and gives it to a subtitle, then the server captures both, draws them before, makes the changes, draws them again, and keeps the step, naming what it made", async () => {
+  const plugins = new Plugins();
+  const plugin = openPlugin(
+    plugins,
+    FILE,
+    answers([PNG, PNG], [{ made: { heading: "S:9:1," } }], capture(TITLE, SUBTITLE)),
+  );
+
+  const told = await takeStep(plugins, new Order(), STYLES_STEP);
+
+  const id = expect.any(String);
+  expect(plugin.asks).toEqual([
+    { id, ask: "capture", layers: ["1:3", "1:4"] },
+    { id, ask: "look", layers: ["1:3", "1:4"] },
+    {
+      id,
+      ask: "change",
+      changes: [{ ...STYLES_STEP.changes[0], variables: {} }, STYLES_STEP.changes[1]] as Change[],
+    },
+    { id, ask: "look", layers: ["1:3", "1:4"] },
+  ]);
+  expect(told).toBe(
+    [
+      'The styles step is made and kept in the Figma file "Landing page", as one step of Figma\'s undo.',
+      "The frames 1:3, 1:4 look the same before and after it, by every pixel.",
+      "It made, by each ref: heading: S:9:1,.",
+    ].join("\n"),
+  );
+});
+
+test("Given fonts that Figma lacks, when Claude Code takes a styles step that needs them, then the server refuses, naming each font and what to do", async () => {
+  const plugins = new Plugins();
+  openPlugin(
+    plugins,
+    FILE,
+    answers([PNG], [{ fontsMissing: ["Inter Bold", "Inter Regular"] }], capture(TITLE, SUBTITLE)),
+  );
+
+  await expect(takeStep(plugins, new Order(), STYLES_STEP)).rejects.toThrow(
+    new Unstepped(
+      'Figma lacks the fonts "Inter Bold", "Inter Regular", which the changes need, so it made none of them in the Figma file "Landing page"; tell the designer to install each font and take the step again, or take the step without the changes of the texts and the text styles of those fonts',
+    ),
+  );
+});
+
 test("Given a frame whose image differs after the step, when Claude Code takes it, then the server has the plugin take the step back, and refuses, naming the frame", async () => {
   const plugins = new Plugins();
   let looks = 0;

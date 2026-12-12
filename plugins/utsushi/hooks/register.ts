@@ -15,7 +15,14 @@ import type {
   Timer,
   TurnCompleteInput,
 } from "claude-code";
-import { PORT, STEPS, type Command, type Message, type SessionNews } from "../protocol";
+import {
+  PORT,
+  STEPS,
+  TEXT_FIELDS,
+  type Command,
+  type Message,
+  type SessionNews,
+} from "../protocol";
 import { PROBE_PATH, proofOf } from "../server/probe";
 import { interimAsk, interimText } from "./interim";
 import { idOfPrompt, promptOf } from "./prompt";
@@ -69,7 +76,7 @@ const ORGANIZE_INPUT = {
     changes: {
       type: "array",
       description:
-        "The step's changes, in the order to make them. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id. A change names a variable or a collection that the file holds by its name as the design read gives it, or by its id.",
+        "The step's changes, in the order to make them: a variables step takes collection, variable, and bind; a styles step takes text-style, effect-style, and apply. Each change that makes something names it by a ref of your own, which a later change of the step names in place of an id. A change names a variable, a collection, or a style that the file holds by its name as the design read gives it, or by its id.",
       items: {
         oneOf: [
           {
@@ -110,6 +117,51 @@ const ORGANIZE_INPUT = {
               variable: { type: "string" },
             },
             required: ["change", "layer", "field", "variable"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            description:
+              "Makes a text style of the text values of a text layer whose characters share them, and ties each field of variables, such as fontSize, to a variable of the value that the text holds there, each length in pixels.",
+            properties: {
+              change: { const: "text-style" },
+              ref: { type: "string" },
+              name: { type: "string" },
+              layer: { type: "string" },
+              variables: {
+                type: "object",
+                properties: Object.fromEntries(
+                  TEXT_FIELDS.map((field) => [field, { type: "string" }]),
+                ),
+                additionalProperties: false,
+              },
+            },
+            required: ["change", "ref", "name", "layer"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            description:
+              "Makes an effect style of the effects of a layer whose effects are all shadows.",
+            properties: {
+              change: { const: "effect-style" },
+              ref: { type: "string" },
+              name: { type: "string" },
+              layer: { type: "string" },
+            },
+            required: ["change", "ref", "name", "layer"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            description:
+              "Gives a layer a text style or an effect style of the same values: a text style only to a text.",
+            properties: {
+              change: { const: "apply" },
+              layer: { type: "string" },
+              style: { type: "string" },
+            },
+            required: ["change", "layer", "style"],
             additionalProperties: false,
           },
         ],
@@ -538,7 +590,7 @@ export const register: Register = (on) => {
     await $.tool.register({
       name: "organize",
       description:
-        "Takes one step of organizing a Figma file through the Utsushi plugin open in it, as the skill utsushi:organize leads: makes the step's changes as one step of Figma's undo, where each keeps every value that the file's look rests on, and keeps the step only where Figma's images of each frame it touches are the same before and after it, by every pixel, taking it back otherwise. Gives the frames compared and the id of each collection and variable made, by its ref, or the refusal, naming why and what to do.",
+        "Takes one step of organizing a Figma file through the Utsushi plugin open in it, as the skill utsushi:organize leads: makes the step's changes as one step of Figma's undo, where each keeps every value that the file's look rests on, and keeps the step only where Figma's images of each frame it touches are the same before and after it, by every pixel, taking it back otherwise. Gives the frames compared and the id of each collection, variable, and style made, by its ref, or the refusal, naming why and what to do.",
       inputSchema: ORGANIZE_INPUT,
     });
     return next(e);

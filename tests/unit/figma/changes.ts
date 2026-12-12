@@ -1,6 +1,7 @@
 // A Figma file as a step's changes write it, a double of the part of Figma's Plugin API that
-// figma/src/main/change.ts reads and writes: its layers, with their paints, their numbers, and the
-// variables tied to them; its variables and collections, each variable removed with its collection;
+// figma/src/main/change.ts reads and writes: its layers, with their paints, their numbers, the
+// variables tied to them, and their styles; its variables and collections, each variable removed
+// with its collection; its text and effect styles; the fonts that Figma has and those it loaded;
 // and the step that Figma's undo closed.
 import type { ChangeFigma } from "../../../figma/src/main/change";
 
@@ -35,22 +36,43 @@ export type HeldCollection = {
 };
 
 /**
- * What a test's file holds: its layers, variables, and collections, each as the case names them;
- * and the field that Figma refuses to tie, where the case has Figma fail at a change.
+ * A text style or an effect style of a test's file: its id, name, and type, its values by Figma's
+ * names, such as fontName, and the variable tied to each, by the field's name.
+ */
+export type HeldStyle = {
+  id: string;
+  name: string;
+  type: "TEXT" | "EFFECT";
+  values: Record<string, unknown>;
+  boundVariables: Record<string, { type: "VARIABLE_ALIAS"; id: string }>;
+};
+
+/**
+ * What a test's file holds: its layers, variables, collections, and styles, each as the case names
+ * them; the fonts that Figma has, or, where the case names none, every font that a layer or a style
+ * of the file uses; and the field that Figma refuses to tie, where the case has Figma fail at a
+ * change.
  */
 export type ChangedFile = {
   layers: Layer[];
   variables?: HeldVariable[];
   collections?: HeldCollection[];
+  styles?: HeldStyle[];
+  fonts?: FontName[];
   refuses?: string;
 };
 
-/** The file as a test reads it after the changes, and how often Figma's undo was closed. */
+/**
+ * The file as a test reads it after the changes, the fonts that Figma loaded, and how often Figma's
+ * undo was closed.
+ */
 export type Changed = {
   figma: ChangeFigma;
   layers: Map<string, Layer>;
   variables: Map<string, HeldVariable>;
   collections: Map<string, HeldCollection>;
+  styles: Map<string, HeldStyle>;
+  loaded: FontName[];
   commits: () => number;
 };
 
@@ -61,8 +83,44 @@ export function changedFileOf(file: ChangedFile): Changed {
   const layers = new Map(file.layers.map((layer) => [layer.id, { boundVariables: {}, ...layer }]));
   const variables = new Map((file.variables ?? []).map((each) => [each.id, each]));
   const collections = new Map((file.collections ?? []).map((each) => [each.id, each]));
+  const styles = new Map((file.styles ?? []).map((each) => [each.id, each]));
+  const loaded: FontName[] = [];
   let commits = 0;
   let last = 0;
+
+  const tie = (bound: HeldStyle["boundVariables"], field: string, variable: { id: string }) => {
+    if (field === file.refuses) throw new Error(`in setBoundVariable: can't tie ${field}`);
+    bound[field] = alias(variable.id);
+  };
+  // A style as the Plugin API gives it: each value of it read and written by its name.
+  const styleApi = (held: HeldStyle) =>
+    new Proxy(held, {
+      get(target, key) {
+        if (key === "id" || key === "type") return target[key];
+        if (key === "remove") return () => void styles.delete(target.id);
+        if (key === "setBoundVariable") {
+          return (field: string, variable: { id: string }) =>
+            tie(target.boundVariables, field, variable);
+        }
+        return target.values[key as string];
+      },
+      set(target, key, value) {
+        if (key === "name") target.name = value;
+        else target.values[key as string] = value;
+        return true;
+      },
+    });
+  const createStyle = (type: HeldStyle["type"]) => {
+    last++;
+    const held: HeldStyle = { id: `S:${last},`, name: "", type, values: {}, boundVariables: {} };
+    styles.set(held.id, held);
+    return styleApi(held);
+  };
+  const fontsIn = (values: Record<string, unknown>) =>
+    values.fontName === undefined ? [] : [values.fontName as FontName];
+  const available = () =>
+    file.fonts ??
+    [...file.layers, ...(file.styles ?? []).map((style) => style.values)].flatMap(fontsIn);
 
   const variableApi = (held: HeldVariable) => ({
     id: held.id,
@@ -87,6 +145,11 @@ export function changedFileOf(file: ChangedFile): Changed {
   const layerApi = (layer: Layer) =>
     new Proxy(layer, {
       get(target, key) {
+        if (key === "setTextStyleIdAsync" || key === "setEffectStyleIdAsync") {
+          const field = key === "setTextStyleIdAsync" ? "textStyleId" : "effectStyleId";
+          return async (id: string) => void (target[field] = id);
+        }
+        if (key === "getRangeAllFontNames") return () => fontsIn(target);
         if (key !== "setBoundVariable") return target[key as string];
         return (field: string, variable: { id: string } | null) => {
           if (field === file.refuses) throw new Error(`in setBoundVariable: can't tie ${field}`);
@@ -98,6 +161,14 @@ export function changedFileOf(file: ChangedFile): Changed {
 
   const figma = {
     commitUndo: () => void commits++,
+    createTextStyle: () => createStyle("TEXT"),
+    createEffectStyle: () => createStyle("EFFECT"),
+    getStyleByIdAsync: async (id: string) => {
+      const held = styles.get(id);
+      return held === undefined ? null : styleApi(held);
+    },
+    listAvailableFontsAsync: async () => available().map((fontName) => ({ fontName })),
+    loadFontAsync: async (font: FontName) => void loaded.push(font),
     getNodeByIdAsync: async (id: string) => {
       if (id === "0:1") return { id, type: "PAGE" };
       const layer = layers.get(id);
@@ -149,6 +220,8 @@ export function changedFileOf(file: ChangedFile): Changed {
     layers,
     variables,
     collections,
+    styles,
+    loaded,
     commits: () => commits,
   };
 }

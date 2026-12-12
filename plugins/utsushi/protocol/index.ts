@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 6;
+export const VERSION = 7;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -119,6 +119,21 @@ export const STEPS: readonly Step[] = ["variables", "styles", "components"];
 export type Color = { r: number; g: number; b: number; a: number };
 
 /**
+ * The fields of a text style that a `text-style` change ties to a variable, by Figma's names. Each
+ * variable gives the field in pixels where the field is a length, as Figma takes it.
+ */
+export const TEXT_FIELDS = [
+  "fontFamily",
+  "fontStyle",
+  "fontWeight",
+  "fontSize",
+  "lineHeight",
+  "letterSpacing",
+  "paragraphSpacing",
+  "paragraphIndent",
+] as const;
+
+/**
  * One change that the plugin main makes to the file, as one of a step's changes. Each `ref` names
  * what the change makes, so that a later change of the same step names it in place of an id, which
  * Figma gives only once it's made; each other field that names a collection or a variable takes
@@ -133,7 +148,15 @@ export type Color = { r: number; g: number; b: number; a: number };
  *   `itemSpacing`.
  * - `set` unties `field` of the layer `layer` from any variable and gives it `value`: a paint's
  *   color with its opacity as `a`, or a number.
- * - `remove` removes the variable or the collection of the id `id`.
+ * - `text-style` makes a text style of the text values of the text `layer`, each field of
+ *   `variables`, one of TEXT_FIELDS, tied to the variable it names.
+ * - `effect-style` makes an effect style of the effects of the layer `layer`.
+ * - `apply` gives the layer `layer` the text style or the effect style `style`.
+ * - `detach` leaves the layer `layer` with no style of the `type` TEXT or EFFECT, its values kept.
+ * - `remove` removes the variable, the collection, or the style of the id `id`.
+ *
+ * A style's change takes its values from a layer, not from Claude Code, so that the style holds the
+ * values that the layer shows.
  */
 export type Change =
   | { change: "collection"; ref: string; name: string }
@@ -148,6 +171,16 @@ export type Change =
     }
   | { change: "bind"; layer: string; field: string; variable: string }
   | { change: "set"; layer: string; field: string; value: Color | number }
+  | {
+      change: "text-style";
+      ref: string;
+      name: string;
+      layer: string;
+      variables: Record<string, string>;
+    }
+  | { change: "effect-style"; ref: string; name: string; layer: string }
+  | { change: "apply"; layer: string; style: string }
+  | { change: "detach"; layer: string; type: "TEXT" | "EFFECT" }
   | { change: "remove"; id: string };
 
 /**
@@ -276,11 +309,12 @@ export type CapturedCollection = {
 };
 
 /**
- * A text style or an effect style of the file: its key, which the layers of a capture name it by,
- * its name, its type, Figma's values of it by the names of Figma's style, and the variables bound
- * to them, as Figma's boundVariables gives them.
+ * A text style or an effect style of the file: its id, by which a change gives it to a layer, its
+ * key, which the layers of a capture name it by, its name, its type, Figma's values of it by the
+ * names of Figma's style, and the variables bound to them, as Figma's boundVariables gives them.
  */
 export type CapturedStyle = {
+  id: string;
   key: string;
   name: string;
   type: "TEXT" | "EFFECT";
@@ -325,11 +359,12 @@ export type Answers = {
    */
   look: { layers: Array<{ id: string; png: string | null }> } | Failed;
   /**
-   * The id of each collection and variable made, by the ref of the change that made it, once Figma
-   * made every change, as one step of Figma's undo; or what Figma said where it failed at a change,
-   * with no change made.
+   * The id of each collection, variable, and style made, by the ref of the change that made it,
+   * once Figma made every change, as one step of Figma's undo; or, with no change made, each font
+   * that the changes need and Figma lacks, by its family and style, such as "Inter Bold", or what
+   * Figma said where it failed at a change.
    */
-  change: { made: Record<string, string> } | Failed;
+  change: { made: Record<string, string> } | { fontsMissing: string[] } | Failed;
 };
 
 /** The plugin main's answer to the ask `id`. */

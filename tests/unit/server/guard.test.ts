@@ -21,7 +21,7 @@ test("Given a request for the plugin UI's page without a key, when the server ch
 });
 
 test("Given a connection with the key and the server's version, when the server checks it, then it lets it in", () => {
-  const headers = { Host: "localhost:7468", "X-Utsushi-Key": KEY, "X-Utsushi-Version": "6" };
+  const headers = { Host: "localhost:7468", "X-Utsushi-Key": KEY, "X-Utsushi-Version": "7" };
 
   expect(refusalOf(request("/api/events", headers), KEY)).toBeUndefined();
 });
@@ -31,7 +31,7 @@ test("Given a connection of a plugin main of another version, when the server ch
 
   expect(await seen(refusalOf(request("/api/events", headers), KEY))).toEqual({
     status: 409,
-    text: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 6",
+    text: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 7",
   });
 });
 
@@ -40,7 +40,7 @@ test("Given a connection that names no version, when the server checks it, then 
 
   expect(await seen(refusalOf(request("/api/events", headers), KEY))).toEqual({
     status: 409,
-    text: "utsushi: the plugin names no version of Utsushi's protocol, and the server speaks version 6",
+    text: "utsushi: the plugin names no version of Utsushi's protocol, and the server speaks version 7",
   });
 });
 
@@ -49,6 +49,6 @@ test("Given a connection of another version without the key, when the server che
 
   expect(await seen(refusalOf(request("/api/events", headers), KEY))).toEqual({
     status: 409,
-    text: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 6",
+    text: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 7",
   });
 });

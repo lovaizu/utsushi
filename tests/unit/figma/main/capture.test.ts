@@ -325,6 +325,7 @@ test("Given a file with a variable, its collection, a text style, an effect styl
       collections: [{ id: "C", name: "Type", modes: [{ modeId: "m", name: "Mode 1" }] }],
       styles: [
         {
+          id: "S:s1,",
           key: "s1",
           name: "Heading/1",
           type: "TEXT",
@@ -342,6 +343,7 @@ test("Given a file with a variable, its collection, a text style, an effect styl
           boundVariables: { fontSize: alias },
         },
         {
+          id: "S:s2,",
           key: "s2",
           name: "Shadow/sm",
           type: "EFFECT",
