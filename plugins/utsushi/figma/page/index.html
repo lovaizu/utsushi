@@ -275,6 +275,39 @@
       .interim {
         color: var(--ink-soft);
       }
+      /* Until Claude Code's reply comes, a spinner in the seal's color, with Claude Code's first
+         words beside it once they come. Where the designer asks for less motion, it pulses in
+         place in its stead, as a turn still shows a sign of running. */
+      .pending {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .spinner {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin: 10px 0;
+        border: 2px solid var(--rule);
+        border-top-color: var(--seal);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner {
+          animation: pulse 2s ease-in-out infinite;
+        }
+      }
       .name {
         font-size: 11px;
         font-weight: 600;

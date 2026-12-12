@@ -5,7 +5,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Meter, MeterIndicator, MeterTrack, MeterValue } from "@ui-sdk/solid/meter";
 import { Preferences } from "@ui-sdk/solid/preferences";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/solid/tooltip";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Command, Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
 import {
@@ -24,30 +24,36 @@ import { htmlOf } from "./markdown";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
 import { nextScheme, scheme, useLanguage, useScheme } from "./state/preferences";
 
-// Claude Code's reply, or, until it comes, what Claude Code said at once of the message, or nothing
-// before that, each shown as the Markdown that Claude Code writes.
+// Claude Code's words on the message, under its name: its reply once the turn has ended; until then,
+// from the moment the message shows, a spinner, the sign that Claude Code got the message and works
+// on it, with what Claude Code said at once of the message beside it once that comes, so that the
+// designer never waits without a sign. Claude Code's words show as the Markdown that it writes.
 function Reply(props: { entry: Entry }) {
-  const said = () => props.entry.reply ?? props.entry.interim;
   return (
-    <Show when={said()}>
-      {(text) => (
-        <div class="theirs">
-          <span class="name">Claude Code</span>
-          <div
-            class={props.entry.reply === undefined ? "reply interim" : "reply"}
-            innerHTML={htmlOf(text())}
-          />
-        </div>
-      )}
-    </Show>
+    <div class="theirs">
+      <span class="name">Claude Code</span>
+      <Show
+        when={props.entry.reply}
+        fallback={
+          <div class="pending">
+            <span class="spinner" role="img" aria-label={t("talk.working")} />
+            <Show when={props.entry.interim}>
+              {(interim) => <div class="reply interim" innerHTML={htmlOf(interim())} />}
+            </Show>
+          </div>
+        }
+      >
+        {(reply) => <div class="reply" innerHTML={htmlOf(reply())} />}
+      </Show>
+    </div>
   );
 }
 
 // A message of the designer at the right, and Claude Code's words at the left, under its name, so
-// that who said what shows at a glance; the newest one scrolled into view.
+// that who said what shows at a glance.
 function Exchange(props: { entry: Entry }) {
   return (
-    <li ref={(element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }))}>
+    <li>
       <div class="mine">
         <p class="message">{props.entry.text}</p>
       </div>
@@ -213,15 +219,12 @@ function Actions() {
 }
 
 // The plugin's question of which layers, at the left of the talk as a reply is, with a button for
-// each layer at the top of the page and one that takes the question back, scrolled into view.
+// each layer at the top of the page and one that takes the question back.
 function Asking() {
   return (
     <Show when={asking()}>
       {(asked) => (
-        <div
-          class="theirs asking"
-          ref={(element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }))}
-        >
+        <div class="theirs asking">
           <span class="name">Utsushi</span>
           <p class="reply">{t("actions.which", t(`actions.${asked().action.label}`))}</p>
           <div class="choices">
@@ -446,11 +449,22 @@ function Grip() {
  * the window.
  */
 export default function App() {
+  let talk!: HTMLElement;
+  // The talk scrolls to its end, the room under its last words with it, each time a message, Claude
+  // Code's words on one, or the plugin's question of which layers comes, as words that come into a
+  // message already shown make no new element to scroll into view; and scrollIntoView() would bring
+  // the last words to the very edge above the field for a message, without that room.
+  createEffect(
+    () => [entries(), asking()],
+    () => {
+      talk.scrollTop = talk.scrollHeight;
+    },
+  );
   return (
     <Preferences preferences={[scheme]}>
       <main>
         <Header />
-        <section class="talk">
+        <section class="talk" ref={(element) => (talk = element)}>
           <Show when={noticeOf(status())}>{(notice) => <p role="status">{notice()}</p>}</Show>
           <Show when={status().is === "asking-key"}>
             <Form

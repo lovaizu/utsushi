@@ -131,7 +131,9 @@
     "The user's try found that the message field doesn't scroll to the caret after a line break that the plugin inserts, as after pasting long words, until another character is typed; a fixer mends it, as it keeps the designer from seeing what they write.",
     "The user decided that the words the Refactor and Implement buttons send follow the plugin UI's language, English or Japanese, as Claude Code answers in the language of the words it gets and the user saw its first words in English; a message the designer types keeps going as they wrote it.",
     "The user named the Refactor button 整理 in Japanese, in place of リファクタ.",
-    "The user decided that the plugin UI has a way to empty the talk it shows alone, leaving Claude Code's conversation as it is, and that clearing Claude Code's conversation, by the plugin's clear or by /clear, empties the talk too. The talk otherwise lives as long as the session that runs the server."
+    "The user decided that the plugin UI has a way to empty the talk it shows alone, leaving Claude Code's conversation as it is, and that clearing Claude Code's conversation, by the plugin's clear or by /clear, empties the talk too. The talk otherwise lives as long as the session that runs the server.",
+    "The user's try found that after sending, nothing showed until Claude Code's first words or its reply came; the user asked for a sign that the message arrived, such as a spinner, with the first words that say what Claude Code does before it answers.",
+    "The user's try found that the talk didn't scroll to its end when a message was sent or words came, and that the last words touched the edge above the message field; both go with task 025, as they change the same part of the talk."
   ],
   "rn": "0.16.0"
 }

@@ -33,6 +33,9 @@ const en = {
     clearWaits: "Clears once Claude Code is idle",
     clearing: "Clearing",
   },
+  talk: {
+    working: "Claude Code got the message and works on it",
+  },
   status: {
     connecting: "Connecting to Claude Code…",
     refused: "Utsushi's server refused the key that the plugin kept. ",

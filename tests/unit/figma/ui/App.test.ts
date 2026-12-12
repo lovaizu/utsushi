@@ -187,6 +187,60 @@ test("Given words sent, when Claude Code's first word comes, then it shows until
   expect(seen(root)).toEqual(["message: Hello", "reply: Hi", "field Message to Claude Code: "]);
 });
 
+// What shows under each message of the talk while its reply hasn't come: the spinner by what it
+// tells screen readers, and Claude Code's first words beside it, or "replied" once the reply came.
+function pending(root: HTMLElement): string[] {
+  return [...root.querySelectorAll("li")].map((each) => {
+    const spinner = each.querySelector(".pending > .spinner[role=img]");
+    if (spinner === null) return "replied";
+    const interim = each.querySelector(".pending > .interim");
+    return [spinner.getAttribute("aria-label"), interim?.textContent].filter(Boolean).join(": ");
+  });
+}
+
+test("Given the plugin UI connected, when the designer sends words, then a spinner shows under them at once, named for screen readers, until the reply comes in its place", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+
+  await send(root, "Hello");
+  const meanwhile = pending(root);
+  await replied(server, "Hi");
+
+  expect(meanwhile).toEqual(["Claude Code got the message and works on it"]);
+  expect(pending(root)).toEqual(["replied"]);
+});
+
+test("Given words sent, when Claude Code's first word comes, then it shows beside the spinner", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await send(root, "Hello");
+  const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+
+  await server.tell("/interims", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, interim: "I'll look at Hero." }),
+  });
+  await settled();
+
+  expect(pending(root)).toEqual([
+    "Claude Code got the message and works on it: I'll look at Hero.",
+  ]);
+});
+
+test("Given a message under way, when the designer sends another, which waits for the turn to end, then each shows the spinner", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await send(root, "Hello");
+  await told(server, { isBusy: true });
+
+  await send(root, "And this?");
+
+  expect(pending(root)).toEqual([
+    "Claude Code got the message and works on it",
+    "Claude Code got the message and works on it",
+  ]);
+});
+
 test("Given no layer selected, when the designer sends words, then the words go to the server with no layer", async () => {
   const root = shown();
   const server = startServer();
@@ -309,6 +363,44 @@ test("Given the plugin UI asking which layers to implement, when the designer pi
     "message: Write the selected layers as HTML and CSS.",
     "field Message to Claude Code: ",
   ]);
+});
+
+test("Given the talk scrolled up, when a message is sent, Claude Code's first word comes, its reply comes, or the plugin asks which layers, then the talk scrolls to its end each time, the room under its last words with it", async () => {
+  const root = shown();
+  const server = startServer();
+  openIn({ ...UNSELECTED, key: KEY });
+  void connect();
+  await settled();
+  const talk = root.querySelector<HTMLElement>(".talk")!;
+  Object.defineProperty(talk, "scrollHeight", { get: () => 640 });
+  const scrolled: number[] = [];
+  // Scrolls the talk up, has `happen` happen, and notes where the talk is scrolled to after it.
+  const after = async (happen: () => Promise<unknown>) => {
+    talk.scrollTop = 0;
+    await happen();
+    await settled();
+    scrolled.push(talk.scrollTop);
+  };
+
+  await after(() => send(root, "Hello"));
+  const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+  await after(() =>
+    server.tell("/interims", {
+      method: "POST",
+      body: JSON.stringify({ id: message!.id, interim: "I'll look at Hero." }),
+    }),
+  );
+  await after(() =>
+    server.tell("/replies", {
+      method: "POST",
+      body: JSON.stringify({ id: message!.id, reply: "Hi" }),
+    }),
+  );
+  await after(async () =>
+    [...root.querySelectorAll<HTMLButtonElement>("nav > button")][1]!.click(),
+  );
+
+  expect(scrolled).toEqual([640, 640, 640, 640]);
 });
 
 test("Given the plugin UI connected, when the designer sends spaces alone, then nothing goes to the server and the field keeps them", async () => {
@@ -683,4 +775,16 @@ test("Given a plugin main of version 4, which keeps no preferences, when the plu
 
   expect(document.documentElement.dataset.colorScheme).toBe("system");
   expect(seen(root)[0]).toStartWith("notice: utsushi: the plugin speaks version 4");
+});
+
+test("Given the plugin UI in Japanese, when the designer sends words, then the spinner tells screen readers in Japanese", async () => {
+  const root = shown();
+  await connectedWith(KEY);
+  await pressLook(root, "Language");
+
+  press(typed(root, "Claude Code へのメッセージ", "こんにちは"), "Enter");
+  await settled();
+
+  expect(pending(root)).toEqual(["Claude Code がメッセージを受け取り 取り組んでいます"]);
+  forgetLooks();
 });

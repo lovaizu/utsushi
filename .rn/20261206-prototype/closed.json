@@ -203,6 +203,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "025",
+      "task": "Show the designer at once, from the moment they send a message until Claude Code's reply comes, that Claude Code got it and works on it, such as a spinner under the message, with Claude Code's first words beside it once they come; scroll the talk to its end whenever a message is sent or Claude Code's words come; and leave room under the last words of the talk, so that they don't touch the edge above the message field.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

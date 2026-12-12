@@ -29,6 +29,9 @@ const ja: Messages = {
     clearWaits: "Claude Code が空いたらクリアします",
     clearing: "クリア中",
   },
+  talk: {
+    working: "Claude Code がメッセージを受け取り 取り組んでいます",
+  },
   status: {
     connecting: "Claude Code に接続中…",
     refused: "Utsushi のサーバーが プラグインの覚えていたキーを拒否しました。",

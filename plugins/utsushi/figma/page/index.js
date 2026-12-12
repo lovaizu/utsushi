@@ -21078,6 +21078,9 @@ var en = {
     clearWaits: "Clears once Claude Code is idle",
     clearing: "Clearing"
   },
+  talk: {
+    working: "Claude Code got the message and works on it"
+  },
   status: {
     connecting: "Connecting to Claude Code…",
     refused: "Utsushi's server refused the key that the plugin kept. ",
@@ -21140,6 +21143,9 @@ var ja = {
     clearDoes: "新しい会話を始めて このプラグインのトークを空にします。",
     clearWaits: "Claude Code が空いたらクリアします",
     clearing: "クリア中"
+  },
+  talk: {
+    working: "Claude Code がメッセージを受け取り 取り組んでいます"
   },
   status: {
     connecting: "Claude Code に接続中…",
@@ -31687,63 +31693,76 @@ function htmlOf(text) {
 }
 
 // figma/src/ui/App.tsx
-var _tmpl$4 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code</span><div>`);
-var _tmpl$23 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
-var _tmpl$32 = /* @__PURE__ */ template(`<kbd>`);
-var _tmpl$42 = /* @__PURE__ */ template(`<p class=keys>`);
-var _tmpl$5 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
-var _tmpl$6 = /* @__PURE__ */ template(`<button type=submit>`);
-var _tmpl$7 = /* @__PURE__ */ template(`<div class=under><!><!>`);
-var _tmpl$8 = /* @__PURE__ */ template(`<nav class=actions>`);
-var _tmpl$9 = /* @__PURE__ */ template(`<button type=button>`);
-var _tmpl$10 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>`);
-var _tmpl$11 = /* @__PURE__ */ template(`<span class=unknown>`);
-var _tmpl$12 = /* @__PURE__ */ template(`<span class=runs role=status>`);
-var _tmpl$13 = /* @__PURE__ */ template(`<span class=failed role=alert>`);
-var _tmpl$14 = /* @__PURE__ */ template(`<span class=item-name>`);
-var _tmpl$15 = /* @__PURE__ */ template(`<span class=item-does>`);
-var _tmpl$16 = /* @__PURE__ */ template(`<span>`);
-var _tmpl$17 = /* @__PURE__ */ template(`<header class=session><div class=looks><!><!>`);
-var _tmpl$18 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
-var _tmpl$19 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
-var _tmpl$20 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$4 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code`);
+var _tmpl$23 = /* @__PURE__ */ template(`<div class=pending><span class=spinner role=img>`);
+var _tmpl$32 = /* @__PURE__ */ template(`<div class="reply interim">`);
+var _tmpl$42 = /* @__PURE__ */ template(`<div class=reply>`);
+var _tmpl$5 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
+var _tmpl$6 = /* @__PURE__ */ template(`<kbd>`);
+var _tmpl$7 = /* @__PURE__ */ template(`<p class=keys>`);
+var _tmpl$8 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
+var _tmpl$9 = /* @__PURE__ */ template(`<button type=submit>`);
+var _tmpl$10 = /* @__PURE__ */ template(`<div class=under><!><!>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<nav class=actions>`);
+var _tmpl$12 = /* @__PURE__ */ template(`<button type=button>`);
+var _tmpl$13 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>`);
+var _tmpl$14 = /* @__PURE__ */ template(`<span class=unknown>`);
+var _tmpl$15 = /* @__PURE__ */ template(`<span class=runs role=status>`);
+var _tmpl$16 = /* @__PURE__ */ template(`<span class=failed role=alert>`);
+var _tmpl$17 = /* @__PURE__ */ template(`<span class=item-name>`);
+var _tmpl$18 = /* @__PURE__ */ template(`<span class=item-does>`);
+var _tmpl$19 = /* @__PURE__ */ template(`<span>`);
+var _tmpl$20 = /* @__PURE__ */ template(`<header class=session><div class=looks><!><!>`);
+var _tmpl$21 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
+var _tmpl$222 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
+var _tmpl$232 = /* @__PURE__ */ template(`<p role=status>`);
 function Reply(props) {
-  const said = () => props.entry.reply ?? props.entry.interim;
-  return createComponent(Show, {
+  var _el$ = _tmpl$4();
+  insert(_el$, createComponent(Show, {
     get when() {
-      return said();
+      return props.entry.reply;
     },
-    children: (text) => (() => {
-      var _el$ = _tmpl$4();
-      var _el$2 = _el$.firstChild;
-      var _el$3 = _el$2.nextSibling;
-      effect2(() => {
-        return {
-          e: readShallow(props.entry.reply === undefined ? "reply interim" : "reply"),
-          t: htmlOf(text())
-        };
-      }, ({ e, t }, _p$) => {
-        className(_el$3, e, _p$?.e);
-        t !== _p$?.t && (_el$3.innerHTML = t);
+    get fallback() {
+      var _el$3 = _tmpl$23();
+      var _el$4 = _el$3.firstChild;
+      insert(_el$3, createComponent(Show, {
+        get when() {
+          return props.entry.interim;
+        },
+        children: (interim) => (() => {
+          var _el$5 = _tmpl$32();
+          effect2(() => htmlOf(interim()), (_v$) => {
+            _el$5.innerHTML = _v$;
+          });
+          return _el$5;
+        })()
+      }), null);
+      effect2(() => t("talk.working"), (_v$) => {
+        setAttribute(_el$4, "aria-label", _v$);
       });
-      return _el$;
+      return _el$3;
+    },
+    children: (reply) => (() => {
+      var _el$6 = _tmpl$42();
+      effect2(() => htmlOf(reply()), (_v$) => {
+        _el$6.innerHTML = _v$;
+      });
+      return _el$6;
     })()
-  });
+  }), null);
+  return _el$;
 }
 function Exchange(props) {
-  var _el$4 = _tmpl$23();
-  var _el$5 = _el$4.firstChild;
-  var _el$6 = _el$5.firstChild;
-  ref(() => {
-    return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
-  }, _el$4);
-  insert(_el$6, () => {
+  var _el$7 = _tmpl$5();
+  var _el$8 = _el$7.firstChild;
+  var _el$9 = _el$8.firstChild;
+  insert(_el$9, () => {
     return props.entry.text;
   });
-  insert(_el$4, createComponent(Reply, { get entry() {
+  insert(_el$7, createComponent(Reply, { get entry() {
     return props.entry;
   } }), null);
-  return _el$4;
+  return _el$7;
 }
 function breakLine(field) {
   field.setRangeText(`
@@ -31768,9 +31787,9 @@ function KeyList(props) {
         return t("message.or");
       }
     }), (() => {
-      var _el$7 = _tmpl$32();
-      insert(_el$7, key);
-      return _el$7;
+      var _el$10 = _tmpl$6();
+      insert(_el$10, key);
+      return _el$10;
     })()]
   });
 }
@@ -31795,8 +31814,8 @@ function KeysHint() {
           return phrases().length > 0;
         },
         get children() {
-          var _el$8 = _tmpl$42();
-          insert(_el$8, createComponent(For, {
+          var _el$11 = _tmpl$7();
+          insert(_el$11, createComponent(For, {
             get each() {
               return phrases();
             },
@@ -31815,16 +31834,16 @@ function KeysHint() {
               })
             ]
           }));
-          return _el$8;
+          return _el$11;
         }
       });
     },
     children: (unread) => (() => {
-      var _el$9 = _tmpl$42();
-      insert(_el$9, () => {
+      var _el$12 = _tmpl$7();
+      insert(_el$12, () => {
         return t("message.unread", unread());
       });
-      return _el$9;
+      return _el$12;
     })()
   });
 }
@@ -31853,44 +31872,44 @@ function Form(props) {
     else
       breakLine(event.currentTarget);
   };
-  var _el$10 = _tmpl$5();
-  var _el$11 = _el$10.firstChild;
-  var _el$12 = _el$11.nextSibling;
-  var _el$13 = _el$12.nextSibling;
-  _el$10.addEventListener("submit", submit);
-  _el$11._$$keydown = press;
-  _el$11._$$input = (event) => setWords(event.currentTarget.value);
-  insert(_el$10, (() => {
+  var _el$13 = _tmpl$8();
+  var _el$14 = _el$13.firstChild;
+  var _el$15 = _el$14.nextSibling;
+  var _el$16 = _el$15.nextSibling;
+  _el$13.addEventListener("submit", submit);
+  _el$14._$$keydown = press;
+  _el$14._$$input = (event) => setWords(event.currentTarget.value);
+  insert(_el$13, (() => {
     var _c$ = memo(() => {
       return !!(!props.byKeys || keysShown().send.length === 0);
     });
     return () => {
       return _c$() ? (() => {
-        var _el$14 = _tmpl$6();
-        insert(_el$14, () => {
+        var _el$17 = _tmpl$9();
+        insert(_el$17, () => {
           return props.button;
         });
-        return _el$14;
+        return _el$17;
       })() : undefined;
     };
-  })(), _el$12);
-  insert(_el$10, (() => {
+  })(), _el$15);
+  insert(_el$13, (() => {
     var _c$2 = memo(() => {
       return !!props.byKeys;
     });
     return () => {
       return _c$2() ? (() => {
-        var _el$15 = _tmpl$7();
-        var _el$16 = _el$15.firstChild;
-        var _el$17 = _el$16.nextSibling;
-        insert(_el$15, () => {
+        var _el$18 = _tmpl$10();
+        var _el$19 = _el$18.firstChild;
+        var _el$20 = _el$19.nextSibling;
+        insert(_el$18, () => {
           return props.under;
-        }, _el$16);
-        insert(_el$15, createComponent(KeysHint, {}), _el$17);
-        return _el$15;
+        }, _el$19);
+        insert(_el$18, createComponent(KeysHint, {}), _el$20);
+        return _el$18;
       })() : undefined;
     };
-  })(), _el$13);
+  })(), _el$16);
   effect2(() => {
     return {
       e: props.label,
@@ -31899,11 +31918,11 @@ function Form(props) {
       o: heldRead2()
     };
   }, ({ e, t, a, o }, _p$) => {
-    e !== _p$?.e && setAttribute(_el$11, "aria-label", e);
-    t !== _p$?.t && setAttribute(_el$11, "placeholder", t);
-    (a !== _p$?.a || !o) && (_el$11.value = a ?? "");
+    e !== _p$?.e && setAttribute(_el$14, "aria-label", e);
+    t !== _p$?.t && setAttribute(_el$14, "placeholder", t);
+    (a !== _p$?.a || !o) && (_el$14.value = a ?? "");
   });
-  return _el$10;
+  return _el$13;
 }
 var ACTIONS = [{ label: "refactor" }, { label: "implement" }];
 var [asking, setAsking] = createSignal2();
@@ -31924,57 +31943,54 @@ async function pick2(action, frame) {
   await act(action);
 }
 function Actions() {
-  var _el$18 = _tmpl$8();
-  insert(_el$18, createComponent(For, {
+  var _el$21 = _tmpl$11();
+  insert(_el$21, createComponent(For, {
     each: ACTIONS,
     children: (action) => (() => {
-      var _el$19 = _tmpl$9();
-      _el$19._$$click = () => void act(action);
-      insert(_el$19, () => {
+      var _el$22 = _tmpl$12();
+      _el$22._$$click = () => void act(action);
+      insert(_el$22, () => {
         return t(`actions.${action.label}`);
       });
-      return _el$19;
+      return _el$22;
     })()
   }));
   effect2(() => t("actions.label"), (_v$) => {
-    setAttribute(_el$18, "aria-label", _v$);
+    setAttribute(_el$21, "aria-label", _v$);
   });
-  return _el$18;
+  return _el$21;
 }
 function Asking() {
   return memo(() => {
     return memo(() => {
       return !!asking();
     })() ? (() => {
-      var _el$20 = _tmpl$10();
-      var _el$21 = _el$20.firstChild;
-      var _el$22 = _el$21.nextSibling;
-      var _el$23 = _el$22.nextSibling;
+      var _el$23 = _tmpl$13();
       var _el$24 = _el$23.firstChild;
-      ref(() => {
-        return (element) => queueMicrotask(() => element.scrollIntoView({ block: "end" }));
-      }, _el$20);
-      insert(_el$22, () => {
+      var _el$25 = _el$24.nextSibling;
+      var _el$26 = _el$25.nextSibling;
+      var _el$27 = _el$26.firstChild;
+      insert(_el$25, () => {
         return t("actions.which", t(`actions.${asking().action.label}`));
       });
-      insert(_el$23, createComponent(For, {
+      insert(_el$26, createComponent(For, {
         get each() {
           return asking().frames;
         },
         children: (frame) => (() => {
-          var _el$25 = _tmpl$9();
-          _el$25._$$click = () => void pick2(asking().action, frame);
-          insert(_el$25, () => {
+          var _el$28 = _tmpl$12();
+          _el$28._$$click = () => void pick2(asking().action, frame);
+          insert(_el$28, () => {
             return frame.name;
           });
-          return _el$25;
+          return _el$28;
         })()
-      }), _el$24);
-      _el$24._$$click = () => setAsking(undefined);
-      insert(_el$24, () => {
+      }), _el$27);
+      _el$27._$$click = () => setAsking(undefined);
+      insert(_el$27, () => {
         return t("actions.cancel");
       });
-      return _el$20;
+      return _el$23;
     })() : undefined;
   });
 }
@@ -32002,11 +32018,11 @@ function UsedGauge() {
       return session2().context;
     },
     get fallback() {
-      var _el$26 = _tmpl$11();
-      insert(_el$26, () => {
+      var _el$29 = _tmpl$14();
+      insert(_el$29, () => {
         return t("context.unknown");
       });
-      return _el$26;
+      return _el$29;
     },
     children: (used) => {
       const isFull = () => used().percent > COMPACT_PAST;
@@ -32049,8 +32065,8 @@ function Session() {
         return session2().running;
       },
       children: (running) => (() => {
-        var _el$27 = _tmpl$12();
-        insert(_el$27, (() => {
+        var _el$30 = _tmpl$15();
+        insert(_el$30, (() => {
           var _c$3 = memo(() => {
             return !!session2().isBusy;
           });
@@ -32058,7 +32074,7 @@ function Session() {
             return _c$3() ? t(COMMAND_WORDS[running()].waits) : `${t(COMMAND_WORDS[running()].runs)}…`;
           };
         })());
-        return _el$27;
+        return _el$30;
       })()
     }),
     createComponent(Show, {
@@ -32066,9 +32082,9 @@ function Session() {
         return session2().failed;
       },
       children: (failed) => (() => {
-        var _el$28 = _tmpl$13();
-        insert(_el$28, failed);
-        return _el$28;
+        var _el$31 = _tmpl$16();
+        insert(_el$31, failed);
+        return _el$31;
       })()
     }),
     createComponent(Menu, {
@@ -32100,17 +32116,17 @@ function Session() {
                 class: "item",
                 get children() {
                   return [(() => {
-                    var _el$29 = _tmpl$14();
-                    insert(_el$29, () => {
+                    var _el$32 = _tmpl$17();
+                    insert(_el$32, () => {
                       return t(COMMAND_WORDS[each].name);
                     });
-                    return _el$29;
+                    return _el$32;
                   })(), (() => {
-                    var _el$30 = _tmpl$15();
-                    insert(_el$30, () => {
+                    var _el$33 = _tmpl$18();
+                    insert(_el$33, () => {
                       return t(COMMAND_WORDS[each].does);
                     });
-                    return _el$30;
+                    return _el$33;
                   })()];
                 }
               })
@@ -32141,9 +32157,9 @@ function IconButton(props) {
               return props.code;
             },
             children: (code) => (() => {
-              var _el$31 = _tmpl$16();
-              insert(_el$31, code);
-              return _el$31;
+              var _el$34 = _tmpl$19();
+              insert(_el$34, code);
+              return _el$34;
             })()
           })];
         }
@@ -32160,11 +32176,11 @@ function Header() {
   const [inUse, turnScheme] = useScheme();
   const [language, turnLanguage] = useLanguage();
   const nameOfScheme = (name) => t(`header.${name}`);
-  var _el$32 = _tmpl$17();
-  var _el$33 = _el$32.firstChild;
-  var _el$34 = _el$33.firstChild;
-  var _el$35 = _el$34.nextSibling;
-  insert(_el$32, (() => {
+  var _el$35 = _tmpl$20();
+  var _el$36 = _el$35.firstChild;
+  var _el$37 = _el$36.firstChild;
+  var _el$38 = _el$37.nextSibling;
+  insert(_el$35, (() => {
     var _c$4 = memo(() => {
       return status().is === "connected";
     });
@@ -32179,8 +32195,8 @@ function Header() {
         }
       })] : undefined;
     };
-  })(), _el$33);
-  insert(_el$33, createComponent(IconButton, {
+  })(), _el$36);
+  insert(_el$36, createComponent(IconButton, {
     get label() {
       return t("header.language", LANGUAGE_NAMES[language()], LANGUAGE_NAMES[nextLanguage(language())]);
     },
@@ -32191,8 +32207,8 @@ function Header() {
     get children() {
       return createComponent(Globe2, {});
     }
-  }), _el$34);
-  insert(_el$33, createComponent(IconButton, {
+  }), _el$37);
+  insert(_el$36, createComponent(IconButton, {
     get label() {
       return t("header.scheme", nameOfScheme(inUse()), nameOfScheme(nextScheme(inUse())));
     },
@@ -32227,8 +32243,8 @@ function Header() {
         ];
       } });
     }
-  }), _el$35);
-  return _el$32;
+  }), _el$38);
+  return _el$35;
 }
 function Grip() {
   const start = (event) => {
@@ -32251,36 +32267,43 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$36 = _tmpl$18();
-  _el$36._$$pointerdown = start;
+  var _el$39 = _tmpl$21();
+  _el$39._$$pointerdown = start;
   effect2(() => t("grip"), (_v$) => {
-    setAttribute(_el$36, "title", _v$);
+    setAttribute(_el$39, "title", _v$);
   });
-  return _el$36;
+  return _el$39;
 }
 function App() {
+  let talk;
+  createEffect2(() => [entries(), asking()], () => {
+    talk.scrollTop = talk.scrollHeight;
+  });
   return createComponent(Preferences, {
     preferences: [scheme],
     get children() {
-      var _el$37 = _tmpl$19();
-      var _el$38 = _el$37.firstChild;
-      var _el$39 = _el$38.firstChild;
-      var _el$40 = _el$39.nextSibling;
-      var _el$41 = _el$40.nextSibling;
-      var _el$42 = _el$38.nextSibling;
+      var _el$40 = _tmpl$222();
+      var _el$41 = _el$40.firstChild;
+      var _el$42 = _el$41.firstChild;
       var _el$43 = _el$42.nextSibling;
-      insert(_el$37, createComponent(Header, {}), _el$38);
-      insert(_el$38, createComponent(Show, {
+      var _el$44 = _el$43.nextSibling;
+      var _el$45 = _el$41.nextSibling;
+      var _el$46 = _el$45.nextSibling;
+      insert(_el$40, createComponent(Header, {}), _el$41);
+      ref(() => {
+        return (element) => talk = element;
+      }, _el$41);
+      insert(_el$41, createComponent(Show, {
         get when() {
           return noticeOf(status());
         },
         children: (notice) => (() => {
-          var _el$44 = _tmpl$20();
-          insert(_el$44, notice);
-          return _el$44;
+          var _el$47 = _tmpl$232();
+          insert(_el$47, notice);
+          return _el$47;
         })()
-      }), _el$39);
-      insert(_el$38, (() => {
+      }), _el$42);
+      insert(_el$41, (() => {
         var _c$5 = memo(() => {
           return status().is === "asking-key";
         });
@@ -32298,15 +32321,15 @@ function App() {
             act: giveKey
           }) : undefined;
         };
-      })(), _el$40);
-      insert(_el$40, createComponent(For, {
+      })(), _el$43);
+      insert(_el$43, createComponent(For, {
         get each() {
           return entries();
         },
         children: (entry) => createComponent(Exchange, { entry })
       }));
-      insert(_el$38, createComponent(Asking, {}), _el$41);
-      insert(_el$37, (() => {
+      insert(_el$41, createComponent(Asking, {}), _el$44);
+      insert(_el$40, (() => {
         var _c$6 = memo(() => {
           return status().is === "connected";
         });
@@ -32328,9 +32351,9 @@ function App() {
             act: send
           }) : undefined;
         };
-      })(), _el$42);
-      insert(_el$37, createComponent(Grip, {}), _el$43);
-      return _el$37;
+      })(), _el$45);
+      insert(_el$40, createComponent(Grip, {}), _el$46);
+      return _el$40;
     }
   });
 }
