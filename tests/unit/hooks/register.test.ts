@@ -716,6 +716,31 @@ test("Given the designer's command to compact, when Claude Code refuses it, then
   ]);
 });
 
+test("Given the server running, when Claude Code's conversation is cleared, by the plugin's clear or by /clear, then the mod posts the clear to the server and passes the start of the new conversation on", async () => {
+  const engine = await started();
+  await up(engine);
+  const cleared = eventOf("classic.SessionStart, the conversation cleared");
+
+  const passed = await engine.raise("classic.SessionStart", cleared);
+  await settle();
+
+  expect(postedTo(engine, "/clears")).toEqual([{}]);
+  expect(passed).toEqual(cleared);
+});
+
+test("Given the server running, when Claude Code's conversation is compacted, then the mod posts no clear", async () => {
+  const engine = await started();
+  await up(engine);
+
+  await engine.raise(
+    "classic.SessionStart",
+    eventOf("classic.SessionStart, the conversation compacted"),
+  );
+  await settle();
+
+  expect(postedTo(engine, "/clears")).toEqual([]);
+});
+
 // The call of the tool organize that a case gives: a variables step that makes a collection.
 const ORGANIZE = {
   file: "Landing page",

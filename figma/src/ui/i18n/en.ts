@@ -15,6 +15,7 @@ const en = {
     scheme: (inUse: string, next: string) => `Scheme: ${inUse} (click for ${next})`,
     language: (inUse: string, next: string) => `Language: ${inUse} (click for ${next})`,
     languageCode: "EN",
+    emptyTalk: "Empty the talk (Claude Code keeps its conversation)",
   },
   context: {
     unknown: "Context not yet known",
@@ -28,7 +29,7 @@ const en = {
     compactWaits: "Compacts once Claude Code is idle",
     compacting: "Compacting",
     clear: "Clear conversation",
-    clearDoes: "Starts a new conversation. The talk in this plugin stays.",
+    clearDoes: "Starts a new conversation, and empties the talk in this plugin.",
     clearWaits: "Clears once Claude Code is idle",
     clearing: "Clearing",
   },

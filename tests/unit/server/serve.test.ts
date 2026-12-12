@@ -377,6 +377,36 @@ test("Given a plugin UI that follows the stream, when the mod posts the session,
   );
 });
 
+test("Given a message with its reply and a plugin UI that follows the stream, when it deletes the talk, then the server answers 204 and the stream tells the talk emptied", async () => {
+  const served = started();
+  const id = await posted(served);
+  await served.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Yes" }) });
+  const reader = await follow(served);
+  await read(reader, 1);
+
+  const response = await served.askWithKey("/api/talk", { method: "DELETE" });
+
+  expect(response.status).toBe(204);
+  expect(await read(reader, 1)).toBe(
+    `event: emptied\ndata: ${JSON.stringify({ entries: [] })}\n\n`,
+  );
+});
+
+test("Given a message with its reply and a plugin UI that follows the stream, when the mod posts that Claude Code's conversation was cleared, then the server answers 204 and the stream tells the talk emptied", async () => {
+  const served = started();
+  const id = await posted(served);
+  await served.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Yes" }) });
+  const reader = await follow(served);
+  await read(reader, 1);
+
+  const response = await served.tell("/clears", { method: "POST", body: "{}" });
+
+  expect(response.status).toBe(204);
+  expect(await read(reader, 1)).toBe(
+    `event: emptied\ndata: ${JSON.stringify({ entries: [] })}\n\n`,
+  );
+});
+
 test("Given the server, when the mod posts what isn't a reply, then it answers 400, naming what a reply takes", async () => {
   const served = started();
 

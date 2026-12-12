@@ -20944,6 +20944,7 @@ var EVENTS_PATH = "/api/events";
 var MESSAGES_PATH = "/api/messages";
 var ANSWERS_PATH = "/api/answers";
 var COMMANDS_PATH = "/api/commands";
+var TALK_PATH = "/api/talk";
 
 // figma/src/ui/api/server.ts
 class Refused extends Error {
@@ -20983,6 +20984,9 @@ async function order(key, command) {
     headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
     body: JSON.stringify({ command })
   }));
+}
+async function empty(key) {
+  await checked(await fetch(TALK_PATH, { method: "DELETE", headers: { [KEY_HEADER]: key } }));
 }
 function eventOf(block) {
   const [, event, data] = /^event: (.*)\ndata: (.*)$/.exec(block);
@@ -21056,7 +21060,8 @@ var en = {
     dark: "Dark",
     scheme: (inUse, next) => `Scheme: ${inUse} (click for ${next})`,
     language: (inUse, next) => `Language: ${inUse} (click for ${next})`,
-    languageCode: "EN"
+    languageCode: "EN",
+    emptyTalk: "Empty the talk (Claude Code keeps its conversation)"
   },
   context: {
     unknown: "Context not yet known",
@@ -21069,7 +21074,7 @@ var en = {
     compactWaits: "Compacts once Claude Code is idle",
     compacting: "Compacting",
     clear: "Clear conversation",
-    clearDoes: "Starts a new conversation. The talk in this plugin stays.",
+    clearDoes: "Starts a new conversation, and empties the talk in this plugin.",
     clearWaits: "Clears once Claude Code is idle",
     clearing: "Clearing"
   },
@@ -21118,7 +21123,8 @@ var ja = {
     dark: "ダーク",
     scheme: (inUse, next) => `配色: ${inUse}（クリックで${next}に切り替え）`,
     language: (inUse, next) => `言語: ${inUse}（クリックで ${next} に切り替え）`,
-    languageCode: "JP"
+    languageCode: "JP",
+    emptyTalk: "トークを空にする（Claude Code の会話は残ります）"
   },
   context: {
     unknown: "コンテキスト使用量はまだ不明",
@@ -21131,7 +21137,7 @@ var ja = {
     compactWaits: "Claude Code が空いたら圧縮します",
     compacting: "圧縮中",
     clear: "会話をクリア",
-    clearDoes: "新しい会話を始めます。このプラグインのトークは残ります。",
+    clearDoes: "新しい会話を始めて このプラグインのトークを空にします。",
     clearWaits: "Claude Code が空いたらクリアします",
     clearing: "クリア中"
   },
@@ -21320,6 +21326,8 @@ function hear(event) {
   } else if (event.event === "reply") {
     const { id, reply } = event.data;
     setEntries((all) => all.map((entry) => entry.id === id ? { ...entry, reply } : entry));
+  } else if (event.event === "emptied") {
+    setEntries(event.data.entries);
   } else if (event.event === "session") {
     setSession(event.data);
   } else
@@ -21362,6 +21370,24 @@ async function command(command) {
     setStatus(statusOf(error));
   }
 }
+async function emptyTalk() {
+  try {
+    await empty(key);
+  } catch (error) {
+    setStatus(statusOf(error));
+  }
+}
+
+// node_modules/lucide/dist/esm/icons/eraser.mjs
+var Eraser = [
+  [
+    "path",
+    {
+      d: "M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"
+    }
+  ],
+  ["path", { d: "m5.082 11.09 8.828 8.828" }]
+];
 
 // node_modules/lucide/dist/esm/icons/globe.mjs
 var Globe = [
@@ -21420,6 +21446,7 @@ var Sun2 = () => createComponent(Icon, { drawing: Sun });
 var Moon2 = () => createComponent(Icon, { drawing: Moon });
 var Screen = () => createComponent(Icon, { drawing: Monitor });
 var Globe2 = () => createComponent(Icon, { drawing: Globe });
+var Eraser2 = () => createComponent(Icon, { drawing: Eraser });
 
 // node_modules/@ungap/structured-clone/esm/types.js
 var VOID = -1;
@@ -23793,9 +23820,9 @@ function stringify2(values) {
 // node_modules/hast-util-whitespace/lib/index.js
 var re = /[ \t\n\f\r]/g;
 function whitespace(thing) {
-  return typeof thing === "object" ? thing.type === "text" ? empty(thing.value) : false : empty(thing);
+  return typeof thing === "object" ? thing.type === "text" ? empty2(thing.value) : false : empty2(thing);
 }
-function empty(value) {
+function empty2(value) {
   return value.replace(re, "") === "";
 }
 // node_modules/hast-util-to-html/lib/omission/util/siblings.js
@@ -29007,7 +29034,7 @@ function color(d) {
 }
 
 // node_modules/unist-util-visit-parents/lib/index.js
-var empty2 = [];
+var empty3 = [];
 var CONTINUE = true;
 var EXIT = false;
 var SKIP = "skip";
@@ -29060,7 +29087,7 @@ function visitParents(tree, testOrEnterOrVisitors, enterOrVisitorsOrReverse, rev
     return visit;
     function visit() {
       const matches = !check || is(node, index, parents[parents.length - 1] || undefined);
-      let result = empty2;
+      let result = empty3;
       if (enter && matches) {
         result = toResult(enter(node, parents, index));
         if (result[0] === EXIT) {
@@ -29102,7 +29129,7 @@ function toResult(value) {
   if (typeof value === "number") {
     return [CONTINUE, value];
   }
-  return value === null || value === undefined ? empty2 : [value];
+  return value === null || value === undefined ? empty3 : [value];
 }
 // node_modules/mdast-util-find-and-replace/lib/index.js
 function findAndReplace(tree, list, options) {
@@ -32142,7 +32169,15 @@ function Header() {
       return status().is === "connected";
     });
     return () => {
-      return _c$4() ? createComponent(Session, {}) : undefined;
+      return _c$4() ? [createComponent(Session, {}), createComponent(IconButton, {
+        get label() {
+          return t("header.emptyTalk");
+        },
+        onClick: () => void emptyTalk(),
+        get children() {
+          return createComponent(Eraser2, {});
+        }
+      })] : undefined;
     };
   })(), _el$33);
   insert(_el$33, createComponent(IconButton, {

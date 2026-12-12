@@ -6,6 +6,7 @@ import { flush } from "solid-js";
 import {
   command,
   connect,
+  emptyTalk,
   entries,
   giveKey,
   noticeOf,
@@ -354,6 +355,38 @@ test("Given the plugin UI connected, when a server of another key takes the desi
   startServer("BBBBBBBBBBBBBBBBBBBBBB");
 
   await command("compact");
+  flush();
+
+  expect(status()).toEqual({ is: "asking-key", isRefused: true });
+});
+
+test("Given a message with its reply that shows, when the designer empties the talk, then the talk shows no message", async () => {
+  const server = startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+  await send("Hello");
+  await settle();
+  const [message] = (await (await server.tell("/messages")).json()) as Array<{ id: string }>;
+  await server.tell("/replies", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, reply: "Hi" }),
+  });
+  await settle();
+
+  await emptyTalk();
+  await settle();
+  flush();
+
+  expect(entries()).toEqual([]);
+});
+
+test("Given the plugin UI connected, when a server of another key takes the emptying of the talk, then it asks the designer for the key", async () => {
+  startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+  startServer("BBBBBBBBBBBBBBBBBBBBBB");
+
+  await emptyTalk();
   flush();
 
   expect(status()).toEqual({ is: "asking-key", isRefused: true });

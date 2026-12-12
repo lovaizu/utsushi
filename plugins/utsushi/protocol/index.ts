@@ -45,6 +45,9 @@ export const ANSWERS_PATH = "/api/answers";
 /** The path at which the plugin UI posts a command of the designer to Claude Code's session. */
 export const COMMANDS_PATH = "/api/commands";
 
+/** The path of the talk that the plugin UI shows, which the plugin UI deletes to empty it. */
+export const TALK_PATH = "/api/talk";
+
 /** A layer of the Figma file, by Figma's id of the node and the name that the designer gave it. */
 export type Layer = { id: string; name: string };
 
@@ -234,14 +237,16 @@ export type Keys = { submit: string[]; newline: string[] };
  * What the server sends the plugin UI on its stream of events, by the event's name: as the
  * connection opens, the messages of this run so far, the keys of the designer's Claude Code, or why
  * they can't be read, and the session; each message that the server takes; what Claude Code says
- * at once of each; each reply; the session, each time it changes; and each ask of the server to the
- * plugin open in the plugin UI's file.
+ * at once of each; each reply; the talk, each time it's emptied, with each message whose reply
+ * hasn't come, which keeps its place so that its reply shows; the session, each time it changes;
+ * and each ask of the server to the plugin open in the plugin UI's file.
  */
 export type ServerEvents = {
   ready: { entries: Entry[]; keys: Keys | { unread: string }; session: Session };
   message: Message;
   interim: Interim;
   reply: Reply;
+  emptied: { entries: Entry[] };
   session: Session;
   ask: ServerAsk;
 };

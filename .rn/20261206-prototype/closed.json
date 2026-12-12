@@ -195,6 +195,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "024",
+      "task": "Give the plugin UI a way for the designer to empty the talk it shows, leaving Claude Code's conversation as it is, and empty the talk too whenever Claude Code's conversation is cleared, by the plugin's clear or by /clear in Claude Code: the server forgets the messages and replies it keeps, so that a plugin UI opened again shows none, each plugin UI open empties its talk, and a message still under way when the talk is emptied still gets its reply shown without the server failing.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

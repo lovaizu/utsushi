@@ -8,9 +8,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/solid/tooltip";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Command, Entry, Layer } from "../../../plugins/utsushi/protocol";
 import { ask } from "./api/plugin";
-import { command, entries, giveKey, noticeOf, send, session, status } from "./state/conversation";
+import {
+  command,
+  emptyTalk,
+  entries,
+  giveKey,
+  noticeOf,
+  send,
+  session,
+  status,
+} from "./state/conversation";
 import { LANGUAGE_NAMES, nextLanguage, t } from "./i18n/language";
-import { Globe, Moon, Screen, Sun } from "./Icons";
+import { Eraser, Globe, Moon, Screen, Sun } from "./Icons";
 import { htmlOf } from "./markdown";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
 import { nextScheme, scheme, useLanguage, useScheme } from "./state/preferences";
@@ -355,8 +364,10 @@ function IconButton(props: {
   );
 }
 
-// The header, at the right as spot's is: once connected, Claude Code's session; and the button of
-// the language, a globe with the short code of the language in use, EN or JP, which turns the
+// The header, at the right as spot's is: once connected, Claude Code's session, and the button that
+// empties the talk, an eraser, beside the bar whose menu clears Claude Code's conversation, so that
+// the designer finds the two together and tells them apart by their names; and the button of the
+// language, a globe with the short code of the language in use, EN or JP, which turns the
 // plugin UI's words to the next, and the button of the scheme, a screen for System, a sun for
 // Light, and a moon for Dark, which turns the plugin UI to the next of them.
 function Header() {
@@ -367,6 +378,9 @@ function Header() {
     <header class="session">
       <Show when={status().is === "connected"}>
         <Session />
+        <IconButton label={t("header.emptyTalk")} onClick={() => void emptyTalk()}>
+          <Eraser />
+        </IconButton>
       </Show>
       <div class="looks">
         <IconButton

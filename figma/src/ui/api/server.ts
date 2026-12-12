@@ -8,6 +8,7 @@ import {
   FILE_HEADER,
   KEY_HEADER,
   MESSAGES_PATH,
+  TALK_PATH,
   VERSION_HEADER,
   type Command,
   type Draft,
@@ -80,6 +81,16 @@ export async function order(key: string, command: Command): Promise<void> {
       body: JSON.stringify({ command }),
     }),
   );
+}
+
+/**
+ * Has the server empty the talk under `key`, which every plugin UI shows emptied once the server
+ * tells it on the stream. Throws Refused where the server refuses the key, Error, naming the status
+ * and the server's answer, where it refuses for another reason, and TypeError where the server
+ * can't be reached.
+ */
+export async function empty(key: string): Promise<void> {
+  await checked(await fetch(TALK_PATH, { method: "DELETE", headers: { [KEY_HEADER]: key } }));
 }
 
 // One server-sent event, as the server's conversation.ts writes each block of the stream.

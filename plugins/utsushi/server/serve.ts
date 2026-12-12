@@ -15,6 +15,7 @@ import {
   interimOf,
   replyOf,
   stepAskOf,
+  TALK_PATH,
   WrongMessage,
   type ReadAsk,
   type SessionNews,
@@ -98,6 +99,12 @@ function follow(
   });
 }
 
+// Gives 204, once `done` did what the request asked.
+function noContent(done: () => void): Response {
+  done();
+  return new Response(null, { status: 204 });
+}
+
 function servePlugin(
   settings: Settings,
   port: number,
@@ -137,6 +144,9 @@ function servePlugin(
           conversation.command(command);
           return new Response(null, { status: 202 });
         });
+      }
+      if (pathname === TALK_PATH && request.method === "DELETE") {
+        return noContent(() => conversation.empty());
       }
       if (pathname.startsWith("/api/") || request.method !== "GET") {
         return noSuchRequest();
@@ -178,12 +188,6 @@ async function step(plugins: Plugins, order: Order, ask: StepAsk): Promise<Respo
   }
 }
 
-// Gives 204, once `heard` took what the mod told.
-function noContent(heard: () => void): Response {
-  heard();
-  return new Response(null, { status: 204 });
-}
-
 function serveMod(settings: Settings, conversation: Conversation, plugins: Plugins): void {
   // The order of the steps runs within the turn of each request of the designer.
   const order = new Order();
@@ -196,6 +200,7 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
     "GET /messages": () => Response.json(conversation.take()),
     "GET /commands": () => Response.json(conversation.takeCommands()),
     "POST /turns": () => noContent(() => order.startTurn()),
+    "POST /clears": () => noContent(() => conversation.empty()),
     "POST /session": async (request) => {
       const news = (await request.json()) as SessionNews;
       return noContent(() => conversation.news(news));
@@ -233,13 +238,14 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * it takes; and, at POST /api/answers, takes the plugin's answer to an ask, giving 204, 404 where no
  * ask waits under its id, or 400 naming what it takes; and, at POST /api/commands, takes a command
  * of the designer of the protocol's form, giving 202, which runs where none does, or 400 naming
- * what it takes. Any other path under /api/ or method gets
- * 404, as does a path that names no file of the page or doesn't decode.
+ * what it takes; and, at DELETE /api/talk, empties the talk, giving 204. Any other path under
+ * /api/ or method gets 404, as does a path that names no file of the page or doesn't decode.
  *
  * The mod's side gives, at GET /messages, the messages held as JSON, and at GET /commands, the
  * commands held, holding none after either; takes, at POST /turns, the start of a turn of the
- * designer's request, which starts the order of steps anew, giving 204; at POST /session, what the
- * mod tells of the session, as SessionNews, giving 204; takes,
+ * designer's request, which starts the order of steps anew, giving 204; at POST /clears, that
+ * Claude Code's conversation was cleared, which empties the talk, giving 204; at POST /session,
+ * what the mod tells of the session, as SessionNews, giving 204; takes,
  * at POST /interims, what Claude Code said at once of a message, and at POST /replies, a reply,
  * each of the protocol's form, giving 204, or 400 naming what it takes; at POST /reads, reads
  * the layers of a read of the protocol's form as read.ts's readLayers() does, giving `{ "path":

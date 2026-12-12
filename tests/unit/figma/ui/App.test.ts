@@ -495,6 +495,17 @@ async function choose(root: HTMLElement, name: string): Promise<void> {
   await settled();
 }
 
+// Has the mod take the messages held and post `reply` as the reply of the first, as Claude Code's
+// turn ends.
+async function replied(server: Server, reply: string): Promise<void> {
+  const [message] = (await (await server.tell("/messages")).json()) as Entry[];
+  await server.tell("/replies", {
+    method: "POST",
+    body: JSON.stringify({ id: message!.id, reply }),
+  });
+  await settled();
+}
+
 // Has the mod post the session `news` to the server, as it does once a turn or a command ends.
 async function told(server: Server, news: object): Promise<void> {
   await server.tell("/session", { method: "POST", body: JSON.stringify(news) });
@@ -555,16 +566,30 @@ test("Given a turn running, when the designer chooses Clear conversation, then t
   expect(header(root)).toEqual(["Clears once Claude Code is idle", "Context not yet known"]);
 });
 
-test("Given a message in the talk and the clearing running, when the mod tells that it ended, then the message stays in the talk and nothing runs", async () => {
+test("Given a message with its reply in the talk, when the mod tells that Claude Code's conversation was cleared, then the talk shows no message", async () => {
   const root = shown();
   const server = await connectedWith(KEY);
   await send(root, "Hello");
-  await choose(root, "Clear conversation");
+  await replied(server, "Hi");
 
-  await told(server, { isBusy: false, ended: "clear" });
+  await server.tell("/clears", { method: "POST", body: "{}" });
+  await settled();
 
-  expect(seen(root)).toEqual(["message: Hello", "field Message to Claude Code: "]);
-  expect(header(root)).toEqual(["Context not yet known"]);
+  expect(seen(root)).toEqual(["field Message to Claude Code: "]);
+});
+
+test("Given a message with its reply and one under way in the talk, when the designer presses the button that empties the talk, then the message under way alone shows, and Claude Code gets no command", async () => {
+  const root = shown();
+  const server = await connectedWith(KEY);
+  await send(root, "Hello");
+  await replied(server, "Hi");
+  await send(root, "And this?");
+
+  root.querySelector<HTMLButtonElement>('.session button[aria-label^="Empty the talk"]')!.click();
+  await settled();
+
+  expect(seen(root)).toEqual(["message: And this?", "field Message to Claude Code: "]);
+  expect(await (await server.tell("/commands")).json()).toEqual([]);
 });
 
 test("Given the compaction running, when Claude Code refused it, then the header says why", async () => {

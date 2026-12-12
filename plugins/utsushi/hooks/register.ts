@@ -5,7 +5,8 @@
 // tool with which it takes a step of organizing a file; the
 // order in which the designer's messages reach the session, one turn at a time; what Claude Code
 // says at once of each; which reply goes back to each; how much of the context the session uses;
-// and the designer's commands to compact or clear the conversation. The server runs as a process that the session spawned, which Claude Code ends
+// the designer's commands to compact or clear the conversation; and that the conversation was
+// cleared, which empties the talk in the plugin. The server runs as a process that the session spawned, which Claude Code ends
 // as the session's process ends, before the session's end reaches the mod, as the record in
 // tests/contract/claude-code/ shows.
 import type {
@@ -607,8 +608,8 @@ function replyOfTurn(e: TurnCompleteInput): string {
  * that the message started, or the session's refusal of its prompt; posts how much of the context
  * the session uses and whether a turn runs, once the server starts and as each turn of the main
  * loop starts and ends; posts the start of each turn of the main loop, as the start of a request
- * of the designer; and runs
- * each command of the designer, as its slash command.
+ * of the designer; runs
+ * each command of the designer, as its slash command; and posts each clear of the conversation.
  */
 export const register: Register = (on) => {
   const state: State = { isPulling: false, isBusy: false, waiting: [], turns: new Map() };
@@ -652,6 +653,13 @@ export const register: Register = (on) => {
     void postSession($, state);
     const id = idOfPrompt(e.text);
     if (id !== undefined && id === state.inSession) state.turns.set(e.turnId, id);
+    return next(e);
+  });
+
+  // Claude Code starts its conversation anew on a /clear, whether the designer's command ran it or
+  // it was typed in Claude Code, and the talk in the plugin then starts anew with it.
+  on("classic.SessionStart", ($, e, next) => {
+    if (e.source === "clear") void postToServer($, state, "/clears", {});
     return next(e);
   });
 

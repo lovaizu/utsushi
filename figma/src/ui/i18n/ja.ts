@@ -11,6 +11,7 @@ const ja: Messages = {
     scheme: (inUse, next) => `配色: ${inUse}（クリックで${next}に切り替え）`,
     language: (inUse, next) => `言語: ${inUse}（クリックで ${next} に切り替え）`,
     languageCode: "JP",
+    emptyTalk: "トークを空にする（Claude Code の会話は残ります）",
   },
   context: {
     unknown: "コンテキスト使用量はまだ不明",
@@ -24,7 +25,7 @@ const ja: Messages = {
     compactWaits: "Claude Code が空いたら圧縮します",
     compacting: "圧縮中",
     clear: "会話をクリア",
-    clearDoes: "新しい会話を始めます。このプラグインのトークは残ります。",
+    clearDoes: "新しい会話を始めて このプラグインのトークを空にします。",
     clearWaits: "Claude Code が空いたらクリアします",
     clearing: "クリア中",
   },

@@ -162,3 +162,56 @@ test("Given a command that Claude Code refused, when the mod tells a turn after 
       `event: session\ndata: ${JSON.stringify({ isBusy: true, running: "clear" })}\n\n`,
   );
 });
+
+test("Given a message with its reply and a plugin UI that follows the stream, when the talk is emptied, then the stream tells the talk emptied, and a stream that starts later holds no message", async () => {
+  const conversation = new Conversation();
+  const message = conversation.post(DRAFT);
+  conversation.reply({ id: message.id, reply: "Yes" });
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.empty();
+
+  expect(await sent(stream, 1)).toBe(
+    `event: emptied\ndata: ${JSON.stringify({ entries: [] })}\n\n`,
+  );
+  expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
+    `event: ready\ndata: ${JSON.stringify({ entries: [], keys: KEYS, session: { isBusy: false } })}\n\n`,
+  );
+});
+
+test("Given a message whose reply hasn't come, when the talk is emptied, then the stream tells the talk emptied but for the message, and the mod still takes it", async () => {
+  const conversation = new Conversation();
+  const answered = conversation.post(DRAFT);
+  conversation.take();
+  conversation.reply({ id: answered.id, reply: "Yes" });
+  const underWay = conversation.post({ ...DRAFT, text: "And this?" });
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.empty();
+
+  expect(await sent(stream, 1)).toBe(
+    `event: emptied\ndata: ${JSON.stringify({ entries: [underWay] })}\n\n`,
+  );
+  expect(conversation.take()).toEqual([underWay]);
+});
+
+test("Given a message under way when the talk was emptied, when the mod gives it Claude Code's first word and its reply, then the stream tells both, and a stream that starts later holds the message with them", async () => {
+  const conversation = new Conversation();
+  const message = conversation.post(DRAFT);
+  conversation.empty();
+  const stream = conversation.stream(new AbortController().signal, KEYS);
+  await sent(stream, 1);
+
+  conversation.interim({ id: message.id, interim: "On it" });
+  conversation.reply({ id: message.id, reply: "Yes" });
+
+  expect(await sent(stream, 2)).toBe(
+    `event: interim\ndata: ${JSON.stringify({ id: message.id, interim: "On it" })}\n\n` +
+      `event: reply\ndata: ${JSON.stringify({ id: message.id, reply: "Yes" })}\n\n`,
+  );
+  expect(await sent(conversation.stream(new AbortController().signal, KEYS), 1)).toBe(
+    `event: ready\ndata: ${JSON.stringify({ entries: [{ ...message, interim: "On it", reply: "Yes" }], keys: KEYS, session: { isBusy: false } })}\n\n`,
+  );
+});

@@ -5,7 +5,13 @@
 import type { JSX } from "@solidjs/web";
 import { dynamic } from "@solidjs/web";
 import { For } from "solid-js";
-import { Globe as GlobeNode, Monitor, Moon as MoonNode, Sun as SunNode } from "lucide";
+import {
+  Eraser as EraserNode,
+  Globe as GlobeNode,
+  Monitor,
+  Moon as MoonNode,
+  Sun as SunNode,
+} from "lucide";
 
 // A drawing of Lucide's: each shape, by its SVG tag, with its attributes.
 type Drawing = [tag: string, attributes: Record<string, string | number | undefined>][];
@@ -44,3 +50,6 @@ export const Screen = () => <Icon drawing={Monitor} />;
 
 /** A globe, as the plugin UI speaks one language of the world's. */
 export const Globe = () => <Icon drawing={GlobeNode} />;
+
+/** An eraser, as its button wipes the talk off the plugin UI. */
+export const Eraser = () => <Icon drawing={EraserNode} />;

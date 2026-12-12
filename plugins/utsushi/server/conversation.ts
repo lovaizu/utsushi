@@ -62,6 +62,16 @@ export class Conversation {
   }
 
   /**
+   * Forgets each message whose reply has come, with its reply, and tells each plugin UI the messages
+   * left as the event `emptied`. A message under way stays, so that its first word and its reply
+   * find it and show.
+   */
+  empty(): void {
+    this.#entries = this.#entries.filter((each) => each.reply === undefined);
+    this.#tell("emptied", { entries: this.#entries });
+  }
+
+  /**
    * Holds the designer's command for the mod, where none runs, and tells each plugin UI the session
    * with it running, as the event `session`.
    */

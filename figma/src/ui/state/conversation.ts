@@ -6,6 +6,7 @@ import type { Command, Entry, ServerAsk, Session } from "../../../../plugins/uts
 import { ask } from "../api/plugin";
 import {
   answer,
+  empty,
   events,
   order,
   post,
@@ -33,7 +34,10 @@ const [entries, setEntries] = createSignal<Entry[]>([]);
 const [status, setStatus] = createSignal<Status>({ is: "connecting" });
 const [session, setSession] = createSignal<Session>({ isBusy: false });
 
-/** The messages of this run, in the order sent, each with its reply once its turn has ended. */
+/**
+ * The messages of this run since the talk was last emptied, in the order sent, each with its reply
+ * once its turn has ended.
+ */
 export { entries };
 
 /** Where the plugin stands with the server now. */
@@ -94,6 +98,8 @@ function hear(event: ServerEvent): void {
   } else if (event.event === "reply") {
     const { id, reply } = event.data;
     setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, reply } : entry)));
+  } else if (event.event === "emptied") {
+    setEntries(event.data.entries);
   } else if (event.event === "session") {
     setSession(event.data);
   } else void carry(event.data);
@@ -158,6 +164,19 @@ export async function send(text: string): Promise<void> {
 export async function command(command: Command): Promise<void> {
   try {
     await order(key, command);
+  } catch (error) {
+    setStatus(statusOf(error));
+  }
+}
+
+/**
+ * Has the server empty the talk, leaving Claude Code's conversation as it is; the talk shows emptied
+ * once the server tells it on the stream. Where the server refuses the key or can't be reached, the
+ * status says so, as Status says.
+ */
+export async function emptyTalk(): Promise<void> {
+  try {
+    await empty(key);
   } catch (error) {
     setStatus(statusOf(error));
   }
