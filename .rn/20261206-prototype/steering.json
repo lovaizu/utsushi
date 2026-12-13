@@ -73,8 +73,8 @@
       "id": "028",
       "task": "Fill the left lane with the layer tree of the frame selected in Figma, each layer marked with its condition for building, which the server judges from the design read (blocks it, such as a frame whose children aren't in Auto Layout; can improve, such as a value tied to no variable or style; fine), each parent showing the count of each inside it, a filter to show only layers with a problem, and a click that selects the layer in Figma.",
       "kind": "code",
-      "next": "evaluator",
-      "entry": "01-content"
+      "evaluated": 1,
+      "next": "generator"
     },
     {
       "id": "029",
@@ -85,6 +85,11 @@
       "id": "030",
       "task": "Fill the Variables, Styles, and Components tabs with the file's own, each with its value or look, the count of layers that use it, and its condition, such as unused or the same value as another; selecting one marks in the tree each layer that uses it, and selecting a layer marks in the tabs what it uses.",
       "kind": "code"
+    },
+    {
+      "id": "032",
+      "task": "Give docs/architecture.md what the three lanes rest on, in its own terms: the condition of a layer for building and the rules that judge it in the server, the plugin UI that shows the file's objects beside the conversation, and selecting a layer at any depth.",
+      "kind": "architecture"
     }
   ],
   "decisions": [
@@ -171,7 +176,9 @@
     "Each layer's condition takes one of three marks, blocks building, can improve, and fine, shown by shape and words as well as color, and the server judges it, so that a test checks each judgment without Figma.",
     "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check.",
     "Task 027's first Round holds but for the evaluator's N7: a fixer joins the tests of folding and of unfolding the chat, so that one test checks the whole result of each press, the chat, the button, and the window's size.",
-    "Task 028's generator found, judging the designer's read of top, that the design reader names as unread a changed value of a component's use that Figma's export leaves out, so 14 uses would show as blocking; a fixer mends the reader before the designer tries the tree."
+    "Task 028's generator found, judging the designer's read of top, that the design reader names as unread a changed value of a component's use that Figma's export leaves out, so 14 uses would show as blocking; a fixer mends the reader before the designer tries the tree.",
+    "Round 1 of task 028 is made again on the evaluator's findings: a use of a component whose own change sets a value tied to no variable or style can improve, as its component doesn't give that value; the marks follow what the designer mends in Figma without their selecting the frame again, as the plugin main may still change before the designer imports version 10; and the conditions endpoint refuses a capture that lacks a part, naming it, instead of failing with a server error.",
+    "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them."
   ],
   "rn": "0.16.0"
 }
