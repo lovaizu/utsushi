@@ -24,6 +24,24 @@ const STYLED: Record<string, string> = {
   grid: "layoutGrids",
 };
 
+// The value of each field that Figma's export leaves out where the field holds it, as the OpenAPI
+// description of Figma's REST API (openapi.yaml of @figma/rest-api-spec 0.36.0) gives its default;
+// `italic` is a field of a text's style.
+const DEFAULTS: Record<string, unknown> = {
+  visible: true,
+  opacity: 1,
+  counterAxisAlignItems: "MIN",
+  paddingLeft: 0,
+  paddingRight: 0,
+  paddingTop: 0,
+  paddingBottom: 0,
+  italic: false,
+};
+
+// The field whose style each change of an inherited style sets, as the export gives a layer's style
+// by the field it styles, as STYLED says, and no field of the change's own name.
+const INHERITED: Record<string, string> = { inheritFillStyleId: "fills" };
+
 /** What a change that a use of a component makes: the layer, its name, and each value it changes. */
 export type Change = {
   layer: string;
@@ -157,6 +175,23 @@ function componentOf(node: Json, reading: Reading): ReadLayer["component"] {
     : { name: component.name };
 }
 
+// The field and the value that a change of `field` of the layer `changed` sets, where the export
+// holds it: in the field, in the layer's box for the width or the height of a layer that isn't
+// rotated, in the field that an inherited style styles, in the text's style, or as its default.
+function changedOf(changed: Json, field: string): [string, unknown] | undefined {
+  if (field in changed) return [field, changed[field]];
+  const box = changed.absoluteBoundingBox;
+  // The box's x and y are on the page, not on the parent that a change of x or y is on.
+  const isSize = field === "width" || field === "height";
+  if (isSize && isJson(box) && typeof box[field] === "number" && (changed.rotation ?? 0) === 0) {
+    return [field, box[field]];
+  }
+  const styled = INHERITED[field];
+  if (styled !== undefined) return styled in changed ? [styled, changed[styled]] : undefined;
+  if (isJson(changed.style) && field in changed.style) return [field, changed.style[field]];
+  return field in DEFAULTS ? [field, DEFAULTS[field]] : undefined;
+}
+
 // Each value that the instance `node` changes in the component it uses, by the layer it changes.
 function changesOf(node: Json, reading: Reading): Change[] {
   const overrides = Array.isArray(node.overrides)
@@ -176,7 +211,8 @@ function changesOf(node: Json, reading: Reading): Change[] {
     }
     const values: Record<string, unknown> = {};
     for (const field of fields.map(String)) {
-      if (field in changed) values[field] = withoutBound(changed[field]);
+      const value = changedOf(changed, field);
+      if (value !== undefined) values[value[0]] = withoutBound(value[1]);
       else {
         reading.unread.push({
           layer: id,

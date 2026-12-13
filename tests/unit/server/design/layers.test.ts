@@ -390,3 +390,174 @@ test("Given a use of a component that changes the fills of a layer bound to a to
     },
   ]);
 });
+
+test("Given a use of a component that changes its own width and height, which Figma's export gives in the layer's box, when the design reader reads it, then the change gives them from the box", () => {
+  const given = reading({ components: { "6:1": { name: "Card" } } });
+  const card = {
+    id: "1:3",
+    name: "Card",
+    type: "INSTANCE",
+    componentId: "6:1",
+    absoluteBoundingBox: { x: -40, y: 12, width: 760, height: 696 },
+    overrides: [{ id: "1:3", overriddenFields: ["height", "width"] }],
+  };
+
+  const layer = layerOf(card, given);
+
+  expect(layer.changes).toEqual([
+    { layer: "1:3", name: "Card", values: { height: 696, width: 760 } },
+  ]);
+  expect(given.unread).toEqual([]);
+});
+
+test("Given a use of a component that changes the width of a rotated layer, whose box isn't its width, when the design reader reads it, then the change goes without it, and names why", () => {
+  const given = reading({ components: { "6:1": { name: "Card" } } });
+  const card = {
+    id: "1:3",
+    name: "Card",
+    type: "INSTANCE",
+    componentId: "6:1",
+    rotation: 0.5,
+    absoluteBoundingBox: { x: 0, y: 0, width: 80, height: 60 },
+    overrides: [{ id: "1:3", overriddenFields: ["width"] }],
+  };
+
+  const layer = layerOf(card, given);
+
+  expect(layer.changes).toEqual([{ layer: "1:3", name: "Card", values: {} }]);
+  expect(given.unread).toEqual([
+    {
+      layer: "1:3",
+      kind: "width",
+      why: "Figma names the value as changed, and gives no value of it",
+    },
+  ]);
+});
+
+test.each([
+  ["visible", true],
+  ["opacity", 1],
+  ["counterAxisAlignItems", "MIN"],
+  ["paddingLeft", 0],
+  ["paddingRight", 0],
+  ["paddingTop", 0],
+  ["paddingBottom", 0],
+])(
+  "Given a use of a component that changes %s of a layer to its default, which Figma's export leaves out, when the design reader reads it, then the change gives the default %p",
+  (field, value) => {
+    const given = reading({ components: { "6:1": { name: "Card" } } });
+    const card = {
+      id: "1:3",
+      name: "Card",
+      type: "INSTANCE",
+      componentId: "6:1",
+      overrides: [{ id: "I1:3;6:2", overriddenFields: [field] }],
+      children: [{ id: "I1:3;6:2", name: "Body", type: "FRAME" }],
+    };
+
+    const layer = layerOf(card, given);
+
+    expect(layer.changes).toEqual([
+      { layer: "I1:3;6:2", name: "Body", values: { [field]: value } },
+    ]);
+    expect(given.unread).toEqual([]);
+  },
+);
+
+test("Given a use of a component that changes the font of a text, which Figma's export gives in the text's style and leaves italic out, when the design reader reads it, then the change gives each from the style, italic as not italic", () => {
+  const given = reading({ components: { "6:1": { name: "Card" } } });
+  const style = {
+    fontFamily: "Noto Sans JP",
+    fontPostScriptName: "NotoSansJP-Medium",
+    fontWeight: 500,
+    lineHeightPx: 24,
+  };
+  const card = {
+    id: "1:3",
+    name: "Card",
+    type: "INSTANCE",
+    componentId: "6:1",
+    overrides: [
+      {
+        id: "I1:3;6:3",
+        overriddenFields: ["fontFamily", "fontPostScriptName", "fontWeight", "italic"],
+      },
+    ],
+    children: [{ id: "I1:3;6:3", name: "Title", type: "TEXT", style }],
+  };
+
+  const layer = layerOf(card, given);
+
+  expect(layer.changes).toEqual([
+    {
+      layer: "I1:3;6:3",
+      name: "Title",
+      values: {
+        fontFamily: "Noto Sans JP",
+        fontPostScriptName: "NotoSansJP-Medium",
+        fontWeight: 500,
+        italic: false,
+      },
+    },
+  ]);
+  expect(given.unread).toEqual([]);
+});
+
+test("Given a use of a component that changes the fill style that a text inherits, which Figma's export gives as the style of its fills, when the design reader reads it, then the change gives the fills and names them by the style", () => {
+  const given = reading({
+    components: { "6:1": { name: "Card" } },
+    styles: { "5:2": { key: "p1", name: "font-color", styleType: "FILL" } },
+  });
+  const fills = [{ type: "SOLID", color: { r: 0, g: 0, b: 0, a: 1 } }];
+  const card = {
+    id: "1:3",
+    name: "Card",
+    type: "INSTANCE",
+    componentId: "6:1",
+    overrides: [{ id: "I1:3;6:3", overriddenFields: ["inheritFillStyleId"] }],
+    children: [
+      {
+        id: "I1:3;6:3",
+        name: "Title",
+        type: "TEXT",
+        fills,
+        styles: { fill: "5:2" },
+        style: { lineHeightPx: 24 },
+      },
+    ],
+  };
+
+  const layer = layerOf(card, given);
+
+  expect(layer.changes).toEqual([
+    {
+      layer: "I1:3;6:3",
+      name: "Title",
+      values: { fills },
+      names: { fills: { style: "font-color" } },
+    },
+  ]);
+  expect(given.unread).toEqual([]);
+});
+
+test("Given a use of a component that changes the fill style that a layer without fills inherits, when the design reader reads it, then the change goes without it, and names why", () => {
+  const given = reading({ components: { "6:1": { name: "Card" } } });
+  const card = {
+    id: "1:3",
+    name: "Card",
+    type: "INSTANCE",
+    componentId: "6:1",
+    overrides: [{ id: "1:3", overriddenFields: ["inheritFillStyleId"] }],
+  };
+
+  const layer = layerOf(card, given);
+
+  expect(layer.changes).toEqual([{ layer: "1:3", name: "Card", values: {} }]);
+  expect(given.unread).toEqual([
+    {
+      layer: "1:3",
+      kind: "inheritFillStyleId",
+      why: "Figma names the value as changed, and gives no value of it",
+    },
+  ]);
+});

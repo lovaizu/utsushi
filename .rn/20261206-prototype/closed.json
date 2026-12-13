@@ -228,6 +228,14 @@
       "next": "fixer",
       "entry": "02-fix",
       "closed": "completed"
+    },
+    {
+      "id": "031",
+      "task": "Make the design reader stop naming as unread a value of a component's use that Figma's export leaves out, such as a default value or a width and height that the layer's box gives, so that the tree marks no use of a component as blocking for a value the file holds.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }
