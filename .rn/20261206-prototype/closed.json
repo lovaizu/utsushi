@@ -219,6 +219,15 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "027",
+      "task": "Lay the plugin UI out in three lanes, in the shape it ends in: the chat moved into a lane at the right that the designer can fold away, and the left lane of the layer tree and the middle lane of the details and the Variables, Styles, and Components tabs in place, each part that a later task makes marked TODO(rn@ccpm).",
+      "kind": "code",
+      "evaluated": 1,
+      "next": "fixer",
+      "entry": "02-fix",
+      "closed": "completed"
     }
   ]
 }

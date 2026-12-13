@@ -159,55 +159,32 @@ test("Given the focus on Components, the last tab, when the designer presses the
   expect(selected(root)).toEqual(["Details", "panel Details"]);
 });
 
-test("Given the chat open, when the designer presses its button, then the chat folds away under the button, which says the chat is folded", () => {
-  openIn(FILE);
+test("Given the chat open in a window 1000px wide, when the designer presses its button, then the chat folds away under the button, which says the chat is folded, and the window narrows by the width that the chat gave up", async () => {
+  sized(1000, 640);
+  const figma = openIn(FILE);
   const root = shown();
 
   fold(root).click();
-  flush();
+  await settled();
 
   expect(root.querySelector<HTMLElement>("#chat-body")!.hidden).toBe(true);
   expect([fold(root).textContent, fold(root).getAttribute("aria-expanded")]).toEqual([
     "Chat",
     "false",
   ]);
-});
-
-test("Given the chat open in a window 1000px wide, when the designer folds it, then the window narrows by the width that the chat gave up", async () => {
-  sized(1000, 640);
-  const figma = openIn(FILE);
-  const root = shown();
-
-  fold(root).click();
-  await settled();
-
   expect(figma.sizes).toEqual([[676, 640]]);
 });
 
-test("Given the chat folded with words left in its field, when the designer presses its button again, then the chat shows with the words still in the field", async () => {
+test("Given the chat folded with words left in its field in a window 676px wide, when the designer presses its button again, then the chat shows with the words still in the field, and the window widens by the chat's width", async () => {
+  sized(1000, 640);
   const root = shown();
   startServer();
-  openIn({ ...FILE, key: "AAAAAAAAAAAAAAAAAAAAAA" });
+  const figma = openIn({ ...FILE, key: "AAAAAAAAAAAAAAAAAAAAAA" });
   void connect();
   await settled();
   const field = root.querySelector<HTMLTextAreaElement>("textarea")!;
   field.value = "Is the padding even?";
   field.dispatchEvent(new Event("input", { bubbles: true }));
-  fold(root).click();
-  flush();
-
-  fold(root).click();
-  flush();
-
-  expect(root.querySelector<HTMLElement>("#chat-body")!.hidden).toBe(false);
-  expect(fold(root).getAttribute("aria-expanded")).toBe("true");
-  expect(root.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("Is the padding even?");
-});
-
-test("Given the chat folded in a window 676px wide, when the designer unfolds it, then the window widens by the chat's width", async () => {
-  sized(1000, 640);
-  const figma = openIn(FILE);
-  const root = shown();
   fold(root).click();
   await settled();
   sized(676, 640);
@@ -215,6 +192,9 @@ test("Given the chat folded in a window 676px wide, when the designer unfolds it
   fold(root).click();
   await settled();
 
+  expect(root.querySelector<HTMLElement>("#chat-body")!.hidden).toBe(false);
+  expect(fold(root).getAttribute("aria-expanded")).toBe("true");
+  expect(root.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("Is the padding even?");
   expect(figma.sizes).toEqual([
     [676, 640],
     [1000, 640],

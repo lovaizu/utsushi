@@ -70,13 +70,6 @@
   },
   "tasks": [
     {
-      "id": "027",
-      "task": "Lay the plugin UI out in three lanes, in the shape it ends in: the chat moved into a lane at the right that the designer can fold away, and the left lane of the layer tree and the middle lane of the details and the Variables, Styles, and Components tabs in place, each part that a later task makes marked TODO(rn@ccpm).",
-      "kind": "code",
-      "entry": "01-content",
-      "next": "evaluator"
-    },
-    {
       "id": "028",
       "task": "Fill the left lane with the layer tree of the frame selected in Figma, each layer marked with its condition for building, which the server judges from the design read (blocks it, such as a frame whose children aren't in Auto Layout; can improve, such as a value tied to no variable or style; fine), each parent showing the count of each inside it, a filter to show only layers with a problem, and a click that selects the layer in Figma.",
       "kind": "code"
@@ -174,7 +167,8 @@
     "The user decided, while trying the organizing, to make the plugin object-oriented before building the code targets: three lanes, the layer tree at the left, the details and the Variables, Styles, and Components tabs in the middle, linked both ways with the tree, and the chat at the right, foldable; four uses lead it: checking a page before building it, checking what organizing made, asking about any element, and seeing where a change of a variable goes.",
     "The user decided to build the three lanes in the plugin itself, with no separate mockup.",
     "Each layer's condition takes one of three marks, blocks building, can improve, and fine, shown by shape and words as well as color, and the server judges it, so that a test checks each judgment without Figma.",
-    "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check."
+    "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check.",
+    "Task 027's first Round holds but for the evaluator's N7: a fixer joins the tests of folding and of unfolding the chat, so that one test checks the whole result of each press, the chat, the button, and the window's size."
   ],
   "rn": "0.16.0"
 }
