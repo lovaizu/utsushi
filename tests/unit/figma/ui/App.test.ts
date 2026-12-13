@@ -568,6 +568,26 @@ test("Given the plugin UI open, when the designer drags the grip at the bottom r
   expect(figma.sizes).toEqual([[from.width + 50, from.height + 30]]);
 });
 
+// Figma takes the window's size only in whole pixels, while a pointer can move by a fraction of one.
+test("Given the plugin UI open, when the designer drags the grip by a fraction of a pixel, then the window takes the nearest whole pixels", async () => {
+  const root = shown();
+  const figma = openIn({ ...FILE, key: KEY });
+  startServer();
+  void connect();
+  await settled();
+  const grip = root.querySelector<HTMLElement>(".grip")!;
+  grip.setPointerCapture = () => {};
+  const from = { width: innerWidth, height: innerHeight };
+
+  grip.dispatchEvent(
+    new PointerEvent("pointerdown", { screenX: 100.3, screenY: 100.2, bubbles: true }),
+  );
+  grip.dispatchEvent(new PointerEvent("pointermove", { screenX: 150.7, screenY: 129.8 }));
+  await settled();
+
+  expect(figma.sizes).toEqual([[from.width + 50, from.height + 30]]);
+});
+
 // The header of Claude Code's session as it reads: the bar's figure, or that the context isn't
 // known, then what runs or failed.
 function header(root: HTMLElement): string[] {

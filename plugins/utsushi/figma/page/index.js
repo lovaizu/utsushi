@@ -32257,8 +32257,8 @@ function Grip() {
       height: innerHeight
     };
     const move = (moved) => void ask("resize", {
-      width: from.width + moved.screenX - from.x,
-      height: from.height + moved.screenY - from.y
+      width: Math.round(from.width + moved.screenX - from.x),
+      height: Math.round(from.height + moved.screenY - from.y)
     });
     const end = () => {
       grip.removeEventListener("pointermove", move);

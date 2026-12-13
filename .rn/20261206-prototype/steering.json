@@ -133,7 +133,8 @@
     "The user named the Refactor button 整理 in Japanese, in place of リファクタ.",
     "The user decided that the plugin UI has a way to empty the talk it shows alone, leaving Claude Code's conversation as it is, and that clearing Claude Code's conversation, by the plugin's clear or by /clear, empties the talk too. The talk otherwise lives as long as the session that runs the server.",
     "The user's try found that after sending, nothing showed until Claude Code's first words or its reply came; the user asked for a sign that the message arrived, such as a spinner, with the first words that say what Claude Code does before it answers.",
-    "The user's try found that the talk didn't scroll to its end when a message was sent or words came, and that the last words touched the edge above the message field; both go with task 025, as they change the same part of the talk."
+    "The user's try found that the talk didn't scroll to its end when a message was sent or words came, and that the last words touched the edge above the message field; both go with task 025, as they change the same part of the talk.",
+    "The user's try found that dragging the grip at the bottom right corner doesn't resize the plugin window; the user keeps the grip at that corner alone, as Figma gives a plugin window no edge of its own and dragging the left or top edge would move the window in canvas space."
   ],
   "rn": "0.16.0"
 }

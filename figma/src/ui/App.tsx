@@ -419,7 +419,8 @@ function Header() {
 }
 
 // A grip at the window's bottom right corner, which the designer drags to make the window larger or
-// smaller, as Figma's window has no edge of its own to drag.
+// smaller, as Figma's window has no edge of its own to drag. The size goes in whole pixels, as Figma
+// takes no other, while a pointer moves by fractions of one.
 function Grip() {
   const start = (event: PointerEvent & { currentTarget: HTMLElement }) => {
     const grip = event.currentTarget;
@@ -427,8 +428,8 @@ function Grip() {
     const from = { x: event.screenX, y: event.screenY, width: innerWidth, height: innerHeight };
     const move = (moved: PointerEvent) =>
       void ask("resize", {
-        width: from.width + moved.screenX - from.x,
-        height: from.height + moved.screenY - from.y,
+        width: Math.round(from.width + moved.screenX - from.x),
+        height: Math.round(from.height + moved.screenY - from.y),
       });
     const end = () => {
       grip.removeEventListener("pointermove", move);

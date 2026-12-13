@@ -211,6 +211,14 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "026",
+      "task": "Make the grip at the plugin window's bottom right corner resize the window in the Figma desktop app: the designer drags it and the window's size doesn't change.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }
