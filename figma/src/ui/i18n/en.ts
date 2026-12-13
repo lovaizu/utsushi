@@ -8,6 +8,17 @@
  * a function of it.
  */
 const en = {
+  lanes: {
+    layers: "Layers",
+    inspect: "The selected layer, and the file's variables, styles, and components",
+    details: "Details",
+    variables: "Variables",
+    styles: "Styles",
+    components: "Components",
+    chat: "Chat",
+    fold: "Fold the chat away",
+    unfold: "Unfold the chat",
+  },
   header: {
     system: "System",
     light: "Light",

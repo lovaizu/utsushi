@@ -48,13 +48,118 @@
           sans-serif;
         color: var(--ink);
       }
-      main {
+      /* An element that the plugin UI hides stays hidden, whatever display its class gives it. */
+      [hidden] {
+        display: none !important;
+      }
+      /* The three lanes, each under a bar of the same height with its name or its tabs: the tree
+         at a width of its own, the middle lane taking the room left, and the chat at the width
+         that App.tsx gives it, as the window gives that width up as the chat folds. */
+      .lanes {
         display: flex;
-        flex-direction: column;
         height: 100%;
         background: var(--paper);
       }
-      /* The header, at the right as spot's is: what runs, the bar of the context used, which opens
+      .lane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .layers {
+        flex: none;
+        width: 240px;
+        border-right: 1px solid var(--rule);
+      }
+      .inspect {
+        flex: 1;
+        border-right: 1px solid var(--rule);
+      }
+      .chat {
+        flex: none;
+      }
+      .lane-title {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 2px;
+        height: 36px;
+        margin: 0;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        background: var(--sheet);
+      }
+      .panel {
+        flex: 1;
+        overflow-y: auto;
+      }
+      /* The tabs of the middle lane: the selected one is underlined in the seal's color and set in
+         the ink, so that it shows by its shape as well as its color. */
+      .tabs {
+        padding: 0 6px;
+      }
+      .tabs [role="tab"],
+      .fold {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 100%;
+        padding: 0 8px;
+        border: none;
+        border-radius: 0;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--ink-soft);
+        background: transparent;
+      }
+      .tabs [role="tab"] {
+        border-bottom: 2px solid transparent;
+      }
+      .tabs [role="tab"]:hover,
+      .fold:hover {
+        color: var(--ink);
+      }
+      .tabs [role="tab"][aria-selected="true"] {
+        border-bottom-color: var(--seal);
+        font-weight: 600;
+        color: var(--ink);
+      }
+      :is(.tabs [role="tab"], .fold):focus-visible {
+        outline: 2px solid var(--seal);
+        outline-offset: -2px;
+      }
+      .chat .lane-title {
+        padding: 0 4px;
+      }
+      .fold {
+        font-weight: 600;
+      }
+      /* The chat folded away to a strip, its name written down the strip under the button's icon. */
+      .chat.folded .lane-title {
+        height: auto;
+        padding: 0;
+        border-bottom: none;
+      }
+      .chat.folded {
+        background: var(--sheet);
+      }
+      .chat.folded .fold {
+        flex-direction: column;
+        width: 100%;
+        padding: 10px 0;
+      }
+      .chat.folded .fold span {
+        writing-mode: vertical-rl;
+      }
+      .chat-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+      }
+      /* The chat's header, at the right as spot's is: what runs, the bar of the context used, which opens
          the menu of its commands, the button that empties the talk, and the buttons of the
          language and the scheme. */
       .session {
@@ -324,7 +429,7 @@
       .talk form {
         margin-bottom: 14px;
       }
-      main > form {
+      .chat-body > form {
         flex: none;
         padding: 10px 12px 8px;
         border-top: 1px solid var(--rule);

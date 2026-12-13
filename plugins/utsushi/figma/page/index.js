@@ -866,6 +866,10 @@ function present(part, props = part.props, state = part.store.get()) {
   const read = definitionOf(part).present;
   return read ? read(state, view(part, props)) : true;
 }
+function liveAttrs(part, props = part.props) {
+  const read = definitionOf(part).live;
+  return read ? aliased(part, read.read(part.store.get(), view(part, props))) : emptyAttrs;
+}
 function followed(part, synced, props = part.props) {
   if (!synced) {
     return onlyKeys;
@@ -1310,7 +1314,7 @@ var emptyState, emptyAttrs, emptyHandlers, viewed, ownerOf = (part) => part.owne
   props,
   store: part.store,
   api: part.api
-}, authorOwned, selectedKeys = (part, props = part.props) => definitionOf(part).selects?.selection(part, props) ?? "", onlyKeys, skipNone, canHide = 1, canMakeId = 2, slotFlags, attachedSets, references, madeId = (part) => definitionOf(part).attrs?.(part.store.get(), view(part, { ...part.props, id: undefined })).id, idWatchOptions, idParts, idWatcher, idBound = 0;
+}, authorOwned, madeLabel = (value) => typeof value === "string" && value.split(/\s+/).every((id) => id.startsWith("ui-sdk-")), selectedKeys = (part, props = part.props) => definitionOf(part).selects?.selection(part, props) ?? "", onlyKeys, skipNone, canHide = 1, canMakeId = 2, slotFlags, attachedSets, references, madeId = (part) => definitionOf(part).attrs?.(part.store.get(), view(part, { ...part.props, id: undefined })).id, idWatchOptions, idParts, idWatcher, idBound = 0;
 var init_part = __esm(() => {
   init_after_bind();
   init_dev_stub();
@@ -1638,6 +1642,12 @@ function writeOpen(el, open) {
   el.toggleAttribute("data-open", open);
   el.toggleAttribute("data-closed", !open);
 }
+function animateOut(el, done) {
+  return exit(el, (settle, animated) => {
+    settle(animated);
+    done();
+  });
+}
 function animateOutTogether(els, done) {
   let left = els.length;
   let animated = false;
@@ -1697,6 +1707,35 @@ var init_presence = __esm(() => {
   init_style();
   pendingResets = /* @__PURE__ */ new WeakMap;
 });
+
+// node_modules/@ui-sdk/core/dist/foundation/motion/panel.js
+function hiddenAttrs(shown, findable) {
+  return { hidden: shown ? undefined : findable ? "until-found" : "" };
+}
+function bindFindable(el, panel) {
+  const keep = () => {
+    if (panel.shown()) {
+      return;
+    }
+    const hidden = el.getAttribute("hidden");
+    if (panel.findable()) {
+      if (hidden !== "until-found") {
+        el.setAttribute("hidden", "until-found");
+      }
+    } else if (hidden === "until-found") {
+      el.setAttribute("hidden", "");
+    }
+  };
+  keep();
+  const observer = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(keep);
+  observer?.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+  el.addEventListener("beforematch", panel.reveal);
+  return Object.assign(() => {
+    observer?.disconnect();
+    el.removeEventListener("beforematch", panel.reveal);
+  }, { check: keep });
+}
+var init_panel = () => {};
 
 // node_modules/@ui-sdk/core/dist/foundation/motion/rubber-band.js
 function rubberBand(overshoot, dimension, coefficient = iosRubberBandCoefficient) {
@@ -10594,6 +10633,11 @@ function readShallow(value) {
   }
   return out;
 }
+function setStyleProperty(node, name, value) {
+  if (isHydrating2(node))
+    return;
+  value != null ? node.style.setProperty(name, value) : node.style.removeProperty(name);
+}
 function spread(node, props, skipChildren, skip, name, loc) {
   const prevProps = {};
   const owner = claimHandlers !== null && (node.localName === "a" || node.localName === "form") ? getOwner() : undefined;
@@ -12690,6 +12734,84 @@ function createTypeahead(timeout = 500) {
   return Object.assign(search, { reset, active: () => query.length > 0 });
 }
 
+// node_modules/@ui-sdk/core/dist/foundation/focus/collection.js
+var orientationOf = (value, fallback) => value === "horizontal" || value === "vertical" ? value : fallback;
+function stepFor(key, orientation, rtl) {
+  if (orientation === "both") {
+    return radioStep(key, rtl) ?? (key === "Home" ? "first" : key === "End" ? "last" : undefined);
+  }
+  const forward = orientation === "vertical" ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight";
+  const backward = orientation === "vertical" ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft";
+  if (key === forward) {
+    return 1;
+  }
+  if (key === backward) {
+    return -1;
+  }
+  if (key === "Home") {
+    return "first";
+  }
+  if (key === "End") {
+    return "last";
+  }
+}
+function radioStep(key, rtl) {
+  if (key === "ArrowDown" || key === (rtl ? "ArrowLeft" : "ArrowRight")) {
+    return 1;
+  }
+  if (key === "ArrowUp" || key === (rtl ? "ArrowRight" : "ArrowLeft")) {
+    return -1;
+  }
+}
+function rovingStop(items, remembered = null) {
+  let firstFocusable = null;
+  let firstEnabled = null;
+  let firstPreferred = null;
+  for (let index = 0;index < items.length; index++) {
+    const item = items[index];
+    if (!item.focusable) {
+      continue;
+    }
+    if (remembered !== null && item.key === remembered) {
+      return remembered;
+    }
+    if (firstFocusable === null) {
+      firstFocusable = item.key;
+    }
+    if (!item.disabled) {
+      if (firstEnabled === null) {
+        firstEnabled = item.key;
+      }
+      if (firstPreferred === null && item.preferred) {
+        firstPreferred = item.key;
+      }
+    }
+  }
+  return firstPreferred ?? firstEnabled ?? firstFocusable;
+}
+function moveIndex(index, step, count, loop) {
+  if (step === "first") {
+    return 0;
+  }
+  if (step === "last") {
+    return count - 1;
+  }
+  const next = index + step;
+  if (loop) {
+    return (next % count + count) % count;
+  }
+  return Math.max(0, Math.min(count - 1, next));
+}
+function scrollToShow(scroll, viewport, start, size, before = 0, after = 0) {
+  if (start - before < scroll) {
+    return Math.max(0, start - before);
+  }
+  if (start + size + after > scroll + viewport) {
+    return Math.max(0, start + size + after - viewport);
+  }
+  return scroll;
+}
+
 // node_modules/@ui-sdk/core/dist/foundation/kernel/order.js
 var following = 4;
 var isAfter = (node, later) => !!(node.compareDocumentPosition(later) & following);
@@ -13043,6 +13165,310 @@ function hasCommandModifier(keys) {
   return /(^|\+)(Meta|Control|Alt)(\+|$)/.test(ariaKeyshortcuts(keys, true));
 }
 
+// node_modules/@ui-sdk/core/dist/foundation/focus/roving-focus.js
+init_after_bind();
+init_env();
+init_part();
+var stops = /* @__PURE__ */ new WeakMap;
+function createClaim() {
+  let claimed;
+  return (key, eligible) => {
+    if (claimed === undefined && eligible) {
+      claimed = key;
+    }
+    return claimed === key;
+  };
+}
+function createRovingFocus(context, options) {
+  const { store } = context;
+  const key = options.key;
+  const remember = options.remember ?? true;
+  const order = createOrder();
+  const claim = createClaim();
+  let remembered = null;
+  let moving = false;
+  const setStop = (itemKey) => {
+    moving = true;
+    store.set({ [key]: itemKey });
+    moving = false;
+  };
+  let pending = null;
+  let holder = null;
+  const orientation = () => options.orientation?.() ?? "vertical";
+  const isDisabled = (item) => options.disabled?.(item) ?? false;
+  const isFocusable = (item) => options.focusable?.(item) ?? true;
+  const isPreferred = (item) => options.preferred?.(item) ?? false;
+  function stopFor(preferred = isPreferred) {
+    const list = order.list();
+    if (!list.length) {
+      return;
+    }
+    if (pending && !list.some(({ part }) => part.key === pending.key && isFocusable(part))) {
+      return;
+    }
+    const candidates = list.map(({ part }) => ({
+      key: part.key,
+      disabled: isDisabled(part),
+      focusable: isFocusable(part),
+      preferred: preferred(part)
+    }));
+    const held = remember ? remembered : list.find(({ el }) => el === holder)?.part.key ?? null;
+    return rovingStop(candidates, held);
+  }
+  function check() {
+    const stop2 = stopFor();
+    if (stop2 !== undefined) {
+      setStop(stop2);
+    }
+  }
+  let queued = false;
+  let joined = false;
+  function queue(joinedOrLeft) {
+    joined ||= joinedOrLeft;
+    if (queued) {
+      return;
+    }
+    queued = true;
+    afterBind(() => {
+      queued = false;
+      check();
+      focusPending();
+      if (joined) {
+        options.onItemsChange?.();
+      }
+      joined = false;
+    });
+  }
+  function moveTo(itemKey, from) {
+    const move = pending = { key: itemKey, from };
+    const before = remembered;
+    if (remember) {
+      remembered = itemKey;
+    }
+    setStop(itemKey);
+    setTimeout(() => {
+      focusPending();
+      if (pending !== move) {
+        return;
+      }
+      pending = null;
+      if (remembered === itemKey) {
+        remembered = before;
+      }
+      queue(false);
+    });
+  }
+  const focusOn = (el) => {
+    el.focus();
+    return el.ownerDocument.activeElement === el;
+  };
+  function focusPending() {
+    if (!pending) {
+      return;
+    }
+    const item = order.list().find(({ part }) => part.key === pending.key);
+    if (!item || !isFocusable(item.part)) {
+      return;
+    }
+    const active = item.el.ownerDocument.activeElement;
+    const untouched = active === pending.from || active === null || active === item.el.ownerDocument.body;
+    if (!untouched || focusOn(item.el)) {
+      pending = null;
+    }
+  }
+  let stop = store.get()[key];
+  context.onDestroy(store.subscribe(() => {
+    const was = stop;
+    stop = store.get()[key];
+    if (stop === null && was !== null && !moving) {
+      remembered = null;
+    }
+    if (stop === was && order.size()) {
+      queue(false);
+    }
+  }));
+  function focusables() {
+    return order.list().filter(({ part }) => isFocusable(part)).map(({ part, el }) => ({ key: part.key, props: part.props, el }));
+  }
+  const roving = {
+    bind(el, part) {
+      const leave = order.add({ key: part.key, el, part });
+      if (pending?.left && pending.from === el) {
+        const was = pending.key;
+        pending.key = part.key;
+        if (remembered === was) {
+          remembered = part.key;
+        }
+        if (store.get()[key] === was) {
+          setStop(part.key);
+        }
+        if (el.ownerDocument.activeElement === el) {
+          holder = el;
+        }
+      }
+      const focused = () => {
+        holder = el;
+        if (remember) {
+          roving.remember(part.key);
+        }
+      };
+      const blurred = () => {
+        if (holder === el) {
+          holder = null;
+          if (!remember) {
+            queue(false);
+          }
+        }
+      };
+      el.addEventListener("focus", focused);
+      el.addEventListener("blur", blurred);
+      stops.set(el, () => {
+        const stop2 = stopFor() ?? store.get()[key];
+        return order.list().find((item) => item.part.key === stop2)?.el;
+      });
+      let unwatch;
+      if (options.disabled || options.preferred) {
+        let wasDisabled = isDisabled(part);
+        let wasPreferred = isPreferred(part);
+        unwatch = onProps(part, () => {
+          const nextDisabled = isDisabled(part);
+          const nextPreferred = isPreferred(part);
+          if (nextDisabled === wasDisabled && nextPreferred === wasPreferred) {
+            return;
+          }
+          wasDisabled = nextDisabled;
+          wasPreferred = nextPreferred;
+          queue(false);
+        });
+      }
+      queue(true);
+      return () => {
+        unwatch?.();
+        el.removeEventListener("focus", focused);
+        el.removeEventListener("blur", blurred);
+        stops.delete(el);
+        const doc = el.ownerDocument;
+        const had = !!doc && (doc.activeElement === el || holder === el && doc.activeElement === doc.body);
+        if (holder === el) {
+          holder = null;
+        }
+        leave();
+        if (had && !pending && store.get()[key] === part.key) {
+          const wait = pending = { key: part.key, from: el, left: true };
+          setTimeout(() => {
+            if (pending !== wait) {
+              return;
+            }
+            pending = null;
+            queue(false);
+          });
+        }
+        queue(true);
+      };
+    },
+    tabIndex(state, part) {
+      const stop2 = state[key] ?? null;
+      if (stop2 !== null) {
+        return stop2 === part.key ? "0" : "-1";
+      }
+      const eligible = options.claims ? options.claims(state, part) : !isDisabled(part) && isFocusable(part);
+      return claim(part.key, eligible) ? "0" : "-1";
+    },
+    keydown(event, el) {
+      if (event.defaultPrevented || event.altKey) {
+        return;
+      }
+      if (!options.move) {
+        if (event.ctrlKey || event.metaKey) {
+          return;
+        }
+        const eventKey = event.key;
+        const dir = orientation();
+        let step;
+        if (eventKey === "Home") {
+          step = "first";
+        } else if (eventKey === "End") {
+          step = "last";
+        } else if (eventKey === "ArrowDown") {
+          if (dir !== "horizontal") {
+            step = 1;
+          }
+        } else if (eventKey === "ArrowUp") {
+          if (dir !== "horizontal") {
+            step = -1;
+          }
+        } else if (eventKey === "ArrowLeft" || eventKey === "ArrowRight") {
+          if (dir !== "vertical") {
+            step = stepFor(eventKey, dir, isRTL(el));
+          }
+        }
+        if (step === undefined) {
+          return;
+        }
+        const list2 = options.focusable ? focusables() : order.list();
+        let fromIndex = -1;
+        for (let index = 0;index < list2.length; index++) {
+          if (list2[index].el === el) {
+            fromIndex = index;
+            break;
+          }
+        }
+        if (fromIndex === -1) {
+          return;
+        }
+        const from2 = list2[fromIndex];
+        const next2 = list2[moveIndex(fromIndex, step, list2.length, options.loop?.() ?? false)];
+        if (!next2) {
+          return;
+        }
+        event.preventDefault();
+        if (next2 !== from2 && !focusOn(next2.el)) {
+          moveTo(next2.key, el);
+        }
+        return { key: next2.key, from: from2.key, shift: event.shiftKey };
+      }
+      const list = focusables();
+      const from = list.find((item) => item.el === el);
+      if (!from) {
+        return;
+      }
+      const to = options.move(event, { from, items: list, rtl: isRTL(el) });
+      if (to === undefined) {
+        return;
+      }
+      event.preventDefault();
+      const next = list.find((item) => item.key === to);
+      if (!next || next !== from && !focusOn(next.el)) {
+        moveTo(to, el);
+      }
+      return { key: to, from: from.key, shift: event.shiftKey };
+    },
+    items: focusables,
+    focus(itemKey) {
+      if (itemKey !== undefined) {
+        const item = order.list().find(({ part }) => part.key === itemKey);
+        if (item && isFocusable(item.part) && focusOn(item.el)) {
+          return;
+        }
+        moveTo(itemKey, typeof document === "undefined" ? null : document.activeElement);
+        return;
+      }
+      const list = order.list();
+      (list.find((item) => item.key === stop) ?? list[0])?.el.focus();
+    },
+    remember(itemKey) {
+      if (!remember) {
+        return;
+      }
+      remembered = itemKey;
+      setStop(itemKey);
+    },
+    check,
+    stopFor: (preferred) => order.list().some(({ part }) => preferred(part)) ? stopFor(preferred) : undefined
+  };
+  return roving;
+}
+
 // node_modules/@ui-sdk/core/dist/foundation/focus/tabbable.js
 var candidates = [
   "a[href]",
@@ -13125,6 +13551,75 @@ function positiveTabStops(stops, root) {
 function nextTabbable(node, skip) {
   const doc = node.ownerDocument ?? document;
   return tabbables(doc.body).find((el) => !el.contains(node) && !skip?.contains(el) && isAfter(node, el));
+}
+var focusables = 'a[href],button,input:not([type="hidden"]),select,textarea,iframe,summary,[contenteditable]:not([contenteditable="false"]),[tabindex]';
+var ownTabStops = /* @__PURE__ */ new WeakSet;
+function takesFocus(node, root) {
+  const inert = node.closest("[inert]");
+  return node.tabIndex >= 0 && !node.matches(":disabled") && !(inert !== root && root.contains(inert));
+}
+function holdsFocusableNode(node, root) {
+  if (!(node instanceof Element)) {
+    return false;
+  }
+  return node.matches(focusables) && takesFocus(node, root) || holdsFocusable(node, root);
+}
+function holdsFocusable(el, root = el) {
+  return Array.from(el.querySelectorAll(focusables)).some((node) => takesFocus(node, root));
+}
+function bindTabStop(el, wanted, {
+  skipWhenHolding = false
+} = {}) {
+  const authored = el.hasAttribute("tabindex") && !ownTabStops.has(el);
+  let holds = holdsFocusable(el);
+  const check = () => {
+    if (authored) {
+      return;
+    }
+    const stop = wanted() && !holds ? "0" : skipWhenHolding ? "-1" : null;
+    if (el.getAttribute("tabindex") === stop) {
+      return;
+    }
+    if (stop === null) {
+      el.removeAttribute("tabindex");
+      ownTabStops.delete(el);
+    } else {
+      el.setAttribute("tabindex", stop);
+      ownTabStops.add(el);
+    }
+  };
+  check();
+  if (typeof MutationObserver === "undefined") {
+    return { check, stop: () => {} };
+  }
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.target === el && record.type === "attributes") {
+        continue;
+      }
+      if (record.type === "attributes" || holds && record.removedNodes.length) {
+        holds = holdsFocusable(el);
+        break;
+      }
+      if (!holds) {
+        holds = Array.from(record.addedNodes).some((node) => holdsFocusableNode(node, el));
+      }
+    }
+    check();
+  });
+  observer.observe(el, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: [
+      "tabindex",
+      "disabled",
+      "href",
+      "contenteditable",
+      "inert"
+    ]
+  });
+  return { check, stop: () => observer.disconnect() };
 }
 
 // node_modules/@ui-sdk/core/dist/foundation/kernel/elements.js
@@ -14224,6 +14719,262 @@ function transformOrigin(side, align, rtl, a, size, point) {
   }
   const y = align === "center" ? a.top + a.height / 2 - point.y : align === "start" ? a.top - point.y : a.bottom - point.y;
   return [side === "right" ? 0 : size.width, y];
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/kernel/live.js
+init_part();
+function live(read) {
+  return {
+    read,
+    attach(part, el) {
+      const channel = `live:${part.id}`;
+      const write = () => applyAttrs(el, liveAttrs(part), channel);
+      write();
+      const unsubscribe = subscribe(part, write);
+      return () => {
+        unsubscribe();
+        applyAttrs(el, {}, channel);
+      };
+    }
+  };
+}
+var applied = /* @__PURE__ */ new WeakMap;
+var found = /* @__PURE__ */ new WeakMap;
+var writing2;
+function applyAttrs(el, attrs2, channel = "render") {
+  writeAttrs(el, attrs2, channel, false);
+}
+function writeAttrs(el, attrs2, channel, release) {
+  const outer = writing2;
+  writing2 = el;
+  try {
+    writeChannel(el, attrs2, channel, release);
+  } finally {
+    writing2 = outer;
+  }
+}
+function writeChannel(el, attrs2, channel, release) {
+  const channels = applied.get(el);
+  if (!channels && !release) {
+    writeFirst(el, attrs2, channel);
+    return;
+  }
+  writeAgain(el, attrs2, channel, release, channels);
+}
+function writeFirst(el, attrs2, channel) {
+  const written = /* @__PURE__ */ new Map;
+  if (attrs2.style !== undefined) {
+    for (const [property, value] of styleDeclarations(attrs2.style)) {
+      written.set(`style:${property}`, value);
+      if (el.style.getPropertyValue(property) !== value) {
+        el.style.setProperty(property, value);
+      }
+    }
+  }
+  for (const [name, value] of Object.entries(attrs2)) {
+    if (value === undefined || name === "style") {
+      continue;
+    }
+    const current = el.getAttribute(name);
+    if (name === "id" && keepsId(current, {}, channel)) {
+      continue;
+    }
+    if (current !== null && current !== value && authorOwned.has(name) && !(name === "aria-labelledby" && madeLabel(current))) {
+      continue;
+    }
+    written.set(name, value);
+    if (current !== null) {
+      keepFound(el, channel, name, current);
+    }
+    if (current === value) {
+      continue;
+    }
+    if (name === "value" && isTextField(el) && el.value !== value) {
+      el.value = value;
+    }
+    el.setAttribute(name, value);
+  }
+  applied.set(el, { [channel]: written });
+}
+function writeAgain(el, attrs2, channel, release, channels) {
+  const previous = channels?.[channel];
+  let hasDefined = false;
+  let hasAuthorOwned = false;
+  for (const name in attrs2) {
+    if (attrs2[name] !== undefined) {
+      hasDefined = true;
+      if (authorOwned.has(name)) {
+        hasAuthorOwned = true;
+      }
+    }
+  }
+  if (!previous && !hasDefined) {
+    if (release) {
+      delete found.get(el)?.[channel];
+    }
+    return;
+  }
+  if (!channels) {
+    applied.set(el, channels = {});
+  }
+  const written = /* @__PURE__ */ new Map;
+  const styles = attrs2.style === undefined ? undefined : styleDeclarations(attrs2.style);
+  if (styles) {
+    for (let index = 0;index < styles.length; index++) {
+      written.set(`style:${styles[index][0]}`, styles[index][1]);
+    }
+  }
+  for (const name in attrs2) {
+    const value = attrs2[name];
+    if (value !== undefined && name !== "style") {
+      written.set(name, value);
+    }
+  }
+  const id = written.has("id") || previous?.has("id") ? el.getAttribute("id") : null;
+  const keeps = keepsId(id, channels, channel);
+  if (keeps) {
+    written.delete("id");
+  }
+  if (!hasAuthorOwned && previous) {
+    for (const name of previous.keys()) {
+      if (authorOwned.has(name)) {
+        hasAuthorOwned = true;
+        break;
+      }
+    }
+  }
+  let authors;
+  let read;
+  if (hasAuthorOwned) {
+    authors = /* @__PURE__ */ new Set;
+    read = /* @__PURE__ */ new Map;
+    const checkAuthor = (name) => {
+      if (!authorOwned.has(name) || read.has(name)) {
+        return;
+      }
+      const current = el.getAttribute(name);
+      read.set(name, current);
+      if (current === null || current === written.get(name) || name === "aria-labelledby" && madeLabel(current)) {
+        return;
+      }
+      for (const key in channels) {
+        if (channels[key].get(name) === current) {
+          return;
+        }
+      }
+      authors.add(name);
+    };
+    for (const name of written.keys()) {
+      checkAuthor(name);
+    }
+    if (previous) {
+      for (const name of previous.keys()) {
+        checkAuthor(name);
+      }
+    }
+    for (const name of authors) {
+      written.delete(name);
+    }
+  }
+  if (previous) {
+    for (const name of previous.keys()) {
+      if (written.has(name) || authors?.has(name) || name === "id" && keeps) {
+        continue;
+      }
+      if (name.startsWith("style:")) {
+        el.style.removeProperty(name.slice(6));
+        continue;
+      }
+      if (!release) {
+        el.removeAttribute(name);
+        keepFound(el, channel, name, null);
+        continue;
+      }
+      const current = el.getAttribute(name);
+      if (current !== previous.get(name)) {
+        continue;
+      }
+      const original = found.get(el)?.[channel]?.get(name);
+      if (original === undefined) {
+        el.removeAttribute(name);
+      } else if (current !== original) {
+        el.setAttribute(name, original);
+      }
+    }
+  }
+  if (styles) {
+    for (let index = 0;index < styles.length; index++) {
+      const [property, value] = styles[index];
+      if (el.style.getPropertyValue(property) !== value) {
+        el.style.setProperty(property, value);
+      }
+    }
+  }
+  for (const name in attrs2) {
+    const value = attrs2[name];
+    if (value === undefined || !written.has(name)) {
+      continue;
+    }
+    const current = name === "id" ? id : read?.has(name) ? read.get(name) : el.getAttribute(name);
+    if (current !== (previous?.get(name) ?? null)) {
+      keepFound(el, channel, name, current);
+    }
+    if (current === value) {
+      continue;
+    }
+    if (name === "value" && isTextField(el) && el.value !== value) {
+      el.value = value;
+    }
+    el.setAttribute(name, value);
+  }
+  if (written.size) {
+    channels[channel] = written;
+  } else {
+    delete channels[channel];
+  }
+  if (release) {
+    delete found.get(el)?.[channel];
+  }
+}
+function keepFound(el, channel, name, value) {
+  const kept = value == null || name === "id" ? undefined : references.includes(name) ? authoredIds(value) : value;
+  if (kept === undefined) {
+    return void found.get(el)?.[channel]?.delete(name);
+  }
+  let channels = found.get(el);
+  if (!channels) {
+    found.set(el, channels = {});
+  }
+  (channels[channel] ??= /* @__PURE__ */ new Map).set(name, kept);
+}
+var authoredIds = (ids) => ids.split(/\s+/).filter((id) => id && !id.startsWith("ui-sdk-")).join(" ") || undefined;
+function keepsId(id, channels, channel) {
+  if (id === null || id === channels[channel]?.get("id")) {
+    return false;
+  }
+  if (!id.startsWith("ui-sdk-")) {
+    return true;
+  }
+  for (const key in channels) {
+    if (channels[key].get("id") === id) {
+      return true;
+    }
+  }
+  return false;
+}
+var isTextField = (el) => el.localName === "textarea" || el.localName === "input" && el.type !== "file";
+function styleDeclarations(css) {
+  const declarations = [];
+  for (const declaration of css.split(";")) {
+    const index = declaration.indexOf(":");
+    if (index > 0) {
+      declarations.push([
+        declaration.slice(0, index).trim(),
+        declaration.slice(index + 1).trim()
+      ]);
+    }
+  }
+  return declarations;
 }
 
 // node_modules/@ui-sdk/core/dist/foundation/popups/popup.js
@@ -16223,74 +16974,943 @@ function popupArrow(slot) {
   });
 }
 
-// node_modules/@ui-sdk/core/dist/foundation/popups/modal-attribute.js
-function pointerModalAttribute(attribute) {
-  if (attribute === null) {
-    return;
-  }
-  if (attribute === "false") {
-    return false;
-  }
-  if (attribute === "pointer") {
-    return "pointer";
-  }
-  return true;
+// node_modules/@ui-sdk/solid/dist/preferences.js
+var _tmpl$ = /* @__PURE__ */ template(`<div><!$><!/><!$><!/>`);
+var _tmpl$2 = /* @__PURE__ */ template(`<script>`);
+function Preferences(props) {
+  const rest = omit(props, "preferences", "nonce", "children");
+  let element;
+  const [mounted, setMounted] = createSignal2(false, { ownedWrite: true });
+  const server = () => {
+    const shown = {};
+    if (isServer) {
+      for (const preference of props.preferences) {
+        if (!preference.global) {
+          shown[preference.attribute] = preference.initialState.value;
+        }
+      }
+    }
+    return shown;
+  };
+  createEffect2(() => props.preferences, (list) => {
+    const write = () => {
+      for (const preference of list) {
+        (preference.global ? document.documentElement : element)?.setAttribute(preference.attribute, preference.get().value);
+      }
+    };
+    const stops = list.map((preference) => preference.subscribe(write));
+    write();
+    setMounted(true);
+    return () => stops.forEach((stop) => stop());
+  });
+  var _el$ = getNextElement(_tmpl$);
+  var _el$2 = _el$.firstChild;
+  var [_el$3, _el$4] = getNextMarker(_el$2.nextSibling);
+  var _el$5 = _el$3.nextSibling;
+  var [_el$6, _el$7] = getNextMarker(_el$5.nextSibling);
+  spread(_el$, [
+    rest,
+    server,
+    {
+      "data-slot": "preferences",
+      style: { display: "contents" }
+    }
+  ], true);
+  ref(() => {
+    return (el) => element = el;
+  }, _el$);
+  insert(_el$, scope((() => {
+    var _c$ = memo(() => {
+      return !!mounted();
+    });
+    return () => {
+      return _c$() ? null : (() => {
+        var _el$8 = getNextElement(_tmpl$2);
+        effect2(() => {
+          return {
+            e: props.nonce,
+            t: preferencesScript(props.preferences)
+          };
+        }, ({ e, t }, _p$) => {
+          e !== _p$?.e && setAttribute(_el$8, "nonce", e);
+          t !== _p$?.t && setProperty(_el$8, "innerHTML", t);
+        });
+        return _el$8;
+      })();
+    };
+  })()), _el$3, _el$4);
+  insert(_el$, scope(() => {
+    return props.children;
+  }), _el$6, _el$7);
+  runHydrationEvents();
+  return _el$;
+}
+function usePreference(preference) {
+  const [state, setState] = createSignal2(preference.initialState, { ownedWrite: true });
+  createEffect2(() => preference, (current) => {
+    const stop = current.subscribe(() => setState(() => current.get()));
+    setState(() => current.get());
+    return stop;
+  });
+  return state;
 }
 
-// node_modules/@ui-sdk/core/dist/foundation/popups/presentation.js
-init_env();
-var loading;
-var load = () => loading ??= Promise.resolve().then(() => (init_sheet_presentation(), exports_sheet_presentation));
-var matches = (query) => isBrowser && typeof matchMedia === "function" && matchMedia(query).matches;
-function createPresentation(store, layer, setting, fallback, dismissal) {
-  const resolve = () => {
-    const value2 = setting();
-    const phone = value2 === "auto" && matches("(max-width: 640px) and (pointer: coarse)");
-    return value2 === "sheet" || phone ? "sheet" : fallback;
-  };
-  const open = () => store.set({ presentation: resolve() });
-  const value = setting();
-  if (value === "sheet") {
-    open();
+// node_modules/@ui-sdk/core/dist/foundation/disclosure/disclosure.js
+init_panel();
+
+// node_modules/@ui-sdk/core/dist/foundation/platform/button.js
+function buttonElement(el) {
+  if (el.tagName === "BUTTON") {
+    return "button";
   }
-  if (isBrowser && !loading && (value === "sheet" || value === "auto" && matches("(pointer: coarse)"))) {
-    (window.requestIdleCallback ?? setTimeout)(() => load().then((sheet) => sheet.prepareVariables()));
+  if (el.matches("a[href]")) {
+    return "link";
   }
+  return "other";
+}
+function buttonElementAttrs(element, options) {
+  const native = element === "button";
+  const unknown = element === "unknown";
+  const mayBeNative = native || unknown;
+  const unfocusable = options.disabled && !options.focusable;
+  const leavesTabOrder = unfocusable && !mayBeNative;
+  const defaultTabindex = leavesTabOrder ? "-1" : element === "other" ? "0" : undefined;
   return {
-    open,
-    resolve,
-    bind(el, config) {
-      const popup = layer();
-      if (setting() === "auto" && popup.opener() === "initial" && store.get().open) {
-        queueMicrotask(open);
+    type: mayBeNative ? options.type : undefined,
+    disabled: mayBeNative && unfocusable ? "" : undefined,
+    "aria-disabled": options.disabled && (unknown || !(native && unfocusable)) ? "true" : undefined,
+    tabindex: options.tabindex ?? defaultTabindex
+  };
+}
+function opensElsewhere(event, el) {
+  if (!event || !el || !(event instanceof MouseEvent) || !el.matches("a[href]")) {
+    return false;
+  }
+  const target = el.getAttribute("target");
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0 || el.hasAttribute("download") || !!target && target !== "_self";
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/platform/layout.js
+var isTransformed = (style) => style.transform !== "none" || style.translate !== "none" || style.scale !== "none" || style.rotate !== "none";
+function movesRects(node, parent) {
+  for (let el = node;el && el !== parent; ) {
+    const scrolled = el !== node && (el.scrollLeft || el.scrollTop);
+    if (scrolled || isTransformed(getComputedStyle(el))) {
+      return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+function offsetIn(node, parent) {
+  const offset = {
+    x: node.offsetLeft + parent.clientLeft,
+    y: node.offsetTop + parent.clientTop
+  };
+  if (parent === node.ownerDocument.body || movesRects(node, parent)) {
+    return offset;
+  }
+  const rect = node.getBoundingClientRect();
+  const parentRect = parent.getBoundingClientRect();
+  const size = layoutSize(parent);
+  const x = (rect.left - parentRect.left) * size.width / parentRect.width + parent.scrollLeft;
+  const y = (rect.top - parentRect.top) * size.height / parentRect.height + parent.scrollTop;
+  return {
+    x: Math.abs(x - offset.x) < 1 ? x : offset.x,
+    y: Math.abs(y - offset.y) < 1 ? y : offset.y
+  };
+}
+function layoutOrigin(el) {
+  let x = 0;
+  let y = 0;
+  for (let node = el;node; node = node.offsetParent) {
+    const parent = node.offsetParent;
+    if (!parent) {
+      x += node.offsetLeft;
+      y += node.offsetTop;
+      continue;
+    }
+    const offset = offsetIn(node, parent);
+    x += offset.x;
+    y += offset.y;
+  }
+  return { x, y };
+}
+function layoutSize(el) {
+  const style = getComputedStyle(el);
+  const total = (...names) => names.reduce((sum, name) => sum + (parseFloat(style.getPropertyValue(name)) || 0), 0);
+  const contentBox = style.boxSizing !== "border-box";
+  const width = parseFloat(style.width) + (contentBox ? total("padding-left", "padding-right", "border-left-width", "border-right-width") : 0);
+  const height = parseFloat(style.height) + (contentBox ? total("padding-top", "padding-bottom", "border-top-width", "border-bottom-width") : 0);
+  return {
+    width: Number.isFinite(width) ? width : el.offsetWidth,
+    height: Number.isFinite(height) ? height : el.offsetHeight
+  };
+}
+function scrollArea(container) {
+  const style = getComputedStyle(container);
+  const size = layoutSize(container);
+  const edge = (start, end) => (parseFloat(style.getPropertyValue(start)) || 0) + (parseFloat(style.getPropertyValue(end)) || 0);
+  const padding = (outer, border, offset, client) => {
+    const inner = outer - border;
+    return Math.abs(inner - client) < 1 ? inner : inner - Math.max(0, offset - client - Math.round(border));
+  };
+  return {
+    width: container.scrollWidth > container.clientWidth ? container.scrollWidth : padding(size.width, edge("border-left-width", "border-right-width"), container.offsetWidth, container.clientWidth),
+    height: container.scrollHeight > container.clientHeight ? container.scrollHeight : padding(size.height, edge("border-top-width", "border-bottom-width"), container.offsetHeight, container.clientHeight)
+  };
+}
+function layoutBox(el, container) {
+  const at = layoutOrigin(el);
+  const origin = layoutOrigin(container);
+  const left = at.x - origin.x - container.clientLeft;
+  const top = at.y - origin.y - container.clientTop;
+  const { width, height } = layoutSize(el);
+  const area = scrollArea(container);
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: area.width - (left + width),
+    bottom: area.height - (top + height)
+  };
+}
+
+// node_modules/@ui-sdk/core/dist/components/tabs/tabs.js
+init_env();
+
+// node_modules/@ui-sdk/core/dist/foundation/selection/indicator.js
+function trackHover(options) {
+  let hovered;
+  let listened;
+  const set = (item) => {
+    if (item !== hovered) {
+      hovered = item;
+      options.onChange();
+    }
+  };
+  const over = (event) => {
+    if (event.pointerType === "touch" || !options.enabled()) {
+      return;
+    }
+    const item = options.itemOf(event.target);
+    if (item && !item.matches('[disabled], [aria-disabled="true"]')) {
+      set(item);
+    }
+  };
+  const leave = () => set(undefined);
+  const stop = () => {
+    listened?.removeEventListener("pointerover", over);
+    listened?.removeEventListener("pointerleave", leave);
+    listened = undefined;
+  };
+  return {
+    hovered: () => options.enabled() && hovered && listened?.contains(hovered) ? hovered : undefined,
+    listen() {
+      const list = options.list() ?? undefined;
+      if (list === listened) {
+        return;
       }
-      if (store.get().presentation !== "sheet") {
-        return popup.bind(el, config);
+      stop();
+      hovered = undefined;
+      list?.addEventListener("pointerover", over);
+      list?.addEventListener("pointerleave", leave);
+      listened = list;
+    },
+    stop
+  };
+}
+function bindIndicator(options) {
+  const update = () => {
+    const list2 = options.list();
+    if (list2?.checkVisibility?.() === false) {
+      return;
+    }
+    const item = hover.hovered() ?? options.active();
+    options.write(item && list2 ? layoutBox(item, list2) : undefined);
+  };
+  const hover = trackHover({
+    list: options.list,
+    itemOf: (target) => {
+      const item = target.closest(options.itemSelector);
+      return item && options.list()?.contains(item) ? item : undefined;
+    },
+    enabled: options.followHover,
+    onChange: update
+  });
+  const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+  const observed = /* @__PURE__ */ new Set;
+  const remeasure = () => {
+    const list2 = options.list();
+    const targets = new Set(list2 ? [list2, ...list2.querySelectorAll(options.itemSelector)] : []);
+    for (const target of observed) {
+      if (!targets.has(target)) {
+        observed.delete(target);
+        observer?.unobserve(target);
       }
-      let cleanup;
-      let cancelled = false;
-      const hide = () => el.hidden || (el.hidden = true);
-      const hidden = new MutationObserver(hide);
-      const show = (present) => {
-        hidden.disconnect();
-        if (!cancelled) {
-          cleanup = present();
+    }
+    for (const target of targets) {
+      if (observed.has(target)) {
+        continue;
+      }
+      observed.add(target);
+      observer?.observe(target);
+    }
+    hover.listen();
+    update();
+  };
+  const unsubscribe = options.subscribe(remeasure);
+  const flips = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(update);
+  const list = options.list();
+  const root = list && (list.ownerDocument.documentElement ?? globalThis.document?.documentElement);
+  if (root) {
+    flips?.observe(root, { attributeFilter: ["dir"], subtree: true });
+  }
+  queueMicrotask(remeasure);
+  return () => {
+    unsubscribe();
+    observer?.disconnect();
+    flips?.disconnect();
+    hover.stop();
+  };
+}
+function directionBetween(from, to, orientation) {
+  if (!from || !to) {
+    return "none";
+  }
+  const [a, b] = orientation === "vertical" ? [from.top, to.top] : [from.left, to.left];
+  if (b === a) {
+    return "none";
+  }
+  if (orientation === "vertical") {
+    return b > a ? "down" : "up";
+  }
+  return b > a ? "right" : "left";
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/lists/item-icon.js
+init_dev_stub();
+init_style();
+var marks = /* @__PURE__ */ new WeakMap;
+function mark(el, attribute) {
+  let counts = marks.get(el);
+  if (!counts) {
+    marks.set(el, counts = {});
+  }
+  counts[attribute] = (counts[attribute] ?? 0) + 1;
+  if (counts[attribute] === 1) {
+    el.setAttribute(attribute, "");
+  }
+  return () => {
+    counts[attribute]--;
+    if (counts[attribute] === 0) {
+      el.removeAttribute(attribute);
+    }
+  };
+}
+function addMirrorRule(doc) {
+  writeStyle(doc, "ui-sdk-mirror", "@layer ui-sdk{:where([data-mirror][aria-hidden]){display:inline-block}:where([data-mirror][aria-hidden]:dir(rtl)){scale:-1 1}}");
+}
+function placeIcon(el, placement, subscribe, found) {
+  let unmarkItem;
+  let unmarkList;
+  let unsubscribe;
+  let active = true;
+  const place = () => {
+    const item = el.parentElement?.closest(placement.item);
+    if (!item) {
+      return false;
+    }
+    if (!unmarkItem) {
+      unmarkItem = mark(item, "data-has-icon");
+      found(item);
+    }
+    if (!placement.list) {
+      return true;
+    }
+    const list = item.parentElement?.closest(placement.list);
+    if (list) {
+      unmarkList = mark(list, "data-has-icons");
+    }
+    return !!list;
+  };
+  const placeOnChange = () => {
+    if (!place()) {
+      return;
+    }
+    unsubscribe?.();
+    unsubscribe = undefined;
+  };
+  if (!place()) {
+    queueMicrotask(() => {
+      if (active && !place()) {
+        unsubscribe = subscribe(placeOnChange);
+      }
+    });
+  }
+  return () => {
+    active = false;
+    unsubscribe?.();
+    unmarkItem?.();
+    unmarkList?.();
+  };
+}
+function itemIconPart(placement) {
+  return {
+    props: {
+      mirror: "boolean",
+      id: "id",
+      item: { kind: "string", from: "item.value" }
+    },
+    state: (state, { props }) => ({ mirror: !!props.mirror }),
+    attrs: (state, { props }) => ({
+      "aria-hidden": "true",
+      "data-mirror": props.mirror ? "" : undefined
+    }),
+    bind(el, { api, props, id, store }) {
+      addMirrorRule(el.ownerDocument);
+      const found = (item) => dev && queueMicrotask(() => {
+        if (item.isConnected) {
+          checkName(item, "An item with only an icon", {
+            component: placement.component,
+            id
+          });
         }
+      });
+      const other = placement.subscribe?.(api);
+      const subscribe = (listener) => {
+        const offs = [store.subscribe(listener), other?.(listener)];
+        return () => offs.forEach((off) => off?.());
       };
-      load().then(({ presentSheet }) => show(() => presentSheet(el, popup, { ...dismissal?.sheet, ...config })), () => show(() => popup.bind(el, config)));
-      hide();
-      hidden.observe(el, { attributeFilter: ["hidden"] });
-      const unregister = registerPopupElement(el);
+      const unplace = placeIcon(el, placement, subscribe, found);
+      const unregister = placement.register?.(el, { api, props });
       return () => {
-        cancelled = true;
-        hidden.disconnect();
-        unregister();
-        cleanup?.();
+        unplace();
+        unregister?.();
       };
     }
   };
 }
-var sheetModal = (presentation, setting, fallback) => setting ?? (presentation === "sheet" ? true : fallback);
+
+// node_modules/@ui-sdk/core/dist/components/tabs/tabs.js
+init_presence();
+init_selects();
+init_part();
+var indicatorVariables = [
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "width",
+  "height"
+];
+function writeIndicator(el, rect) {
+  for (const name of indicatorVariables) {
+    if (rect) {
+      el.style.setProperty(`--active-tab-${name}`, `${rect[name]}px`);
+    } else {
+      el.style.removeProperty(`--active-tab-${name}`);
+    }
+  }
+  el.toggleAttribute("data-visible", rect !== undefined);
+}
+function tabsApiBody(context) {
+  const { id, store, options, element, props } = context;
+  const change = createChange(context);
+  const panels = /* @__PURE__ */ new Set;
+  let changed = false;
+  let checked = false;
+  let awaited = options().defaultValue ?? null;
+  let standIn = null;
+  let agentOn = null;
+  const tabsChanged = /* @__PURE__ */ new Set;
+  const orientation = () => store.get().orientation;
+  const controlled = () => options().value !== undefined;
+  const enabled = (tab) => !tab.props?.disabled;
+  const roving = createRovingFocus(context, {
+    slot: "tab",
+    key: "stop",
+    orientation,
+    loop: () => options().loop ?? true,
+    remember: false,
+    disabled: (tab) => !enabled(tab),
+    preferred: (tab) => store.get().value === tab.key,
+    claims: (state, tab) => state.value === null ? enabled(tab) : state.value === tab.key,
+    move: (event, { from, items, rtl }) => {
+      const step = stepFor(event.key, orientation(), rtl);
+      if (step === undefined) {
+        return;
+      }
+      const shown = items.filter((tab) => tab === from || rendered(tab.el));
+      return shown[moveIndex(shown.indexOf(from), step, shown.length, options().loop ?? true)]?.key;
+    },
+    onItemsChange: check
+  });
+  let navigation;
+  const tabs2 = roving.items;
+  function check() {
+    const list = tabs2();
+    if (list.length) {
+      const initial = !checked;
+      checked = true;
+      const has = (key) => list.some((tab) => tab.key === key);
+      let { value } = store.get();
+      if (controlled()) {
+        awaited = null;
+      }
+      if (awaited !== null && has(awaited)) {
+        const from = value;
+        value = awaited;
+        awaited = standIn = null;
+        if (from !== value) {
+          store.set({ value });
+        }
+      }
+      const streamed = awaited !== null && value === awaited && !!list[0].el.ownerDocument.getElementById(`${id}-tab-${idPart(awaited)}`);
+      if (!controlled() && !has(value) && !streamed) {
+        const first = list.find(enabled);
+        if (first && initial) {
+          standIn = awaited === null ? null : first.key;
+          store.set({ value: first.key });
+        } else if (first) {
+          change("value", first.key, { reason: "item-removed" });
+        }
+      }
+    }
+    for (const listener of tabsChanged) {
+      listener();
+    }
+  }
+  function shows(state, key) {
+    if (checked || state.value !== null || controlled()) {
+      return state.value === key;
+    }
+    const tab = props("tab", key);
+    return !!tab && roving.tabIndex(state, { key, props: tab }) === "0";
+  }
+  function reveal(value) {
+    const list = element("list");
+    const tab = value === null ? undefined : element("tab", value);
+    if (!list || !tab) {
+      return;
+    }
+    if (list.scrollWidth <= list.clientWidth && list.scrollHeight <= list.clientHeight) {
+      return;
+    }
+    const rect = layoutBox(tab, list);
+    const rtl = isRTL(list);
+    const scrolled = scrollToShow(rtl ? -list.scrollLeft : list.scrollLeft, list.clientWidth, rtl ? list.clientWidth - rect.left - rect.width : rect.left, rect.width);
+    list.scrollLeft = rtl ? -scrolled : scrolled;
+    list.scrollTop = scrollToShow(list.scrollTop, list.clientHeight, rect.top, rect.height);
+  }
+  let arriving;
+  function arrived(key, el) {
+    if (arriving?.value !== key || store.get().value !== key) {
+      return;
+    }
+    const { from } = arriving;
+    arriving = undefined;
+    const to = el.getBoundingClientRect();
+    store.set({
+      direction: directionBetween(from, to, store.get().orientation)
+    });
+    reveal(key);
+  }
+  function selecting(state, value) {
+    const from = state.value;
+    const rect = (key) => key === null ? undefined : element("tab", key)?.getBoundingClientRect();
+    const start = rect(from);
+    arriving = value !== null && start && !element("tab", value) ? { value, from: start } : undefined;
+    return {
+      direction: directionBetween(start, rect(value), state.orientation),
+      exiting: [
+        ...state.exiting.filter((key) => key !== value),
+        ...from !== null && panels.has(from) && !state.exiting.includes(from) ? [from] : []
+      ]
+    };
+  }
+  deriveFromOptions(context, ["direction", "exiting", "kept", "stop"], (synced, state) => {
+    if (!("value" in synced) || synced.value === state.value) {
+      return;
+    }
+    const value = synced.value ?? null;
+    const stop = roving.stopFor((tab) => tab.key === value);
+    const left = value === agentOn ? null : state.value;
+    agentOn = value === agentOn ? agentOn : null;
+    return {
+      ...selecting(state, value),
+      ...stop !== undefined && { stop },
+      ...left !== null && state.kept.includes(left) && {
+        kept: state.kept.filter((key) => key !== left)
+      }
+    };
+  });
+  let previous = store.get().value;
+  store.subscribe(() => {
+    const state = store.get();
+    if (state.value === previous) {
+      return;
+    }
+    const from = previous;
+    previous = state.value;
+    if (state.value !== standIn) {
+      awaited = null;
+    }
+    changed = true;
+    store.set(selecting({ ...state, value: from }, state.value));
+    roving.check();
+    reveal(state.value);
+  });
+  const release = (key) => {
+    const { kept } = store.get();
+    if (kept.includes(key)) {
+      store.set({ kept: kept.filter((value) => value !== key) });
+    }
+  };
+  function select(value, { reason = "imperative", event } = {}) {
+    if (value !== null && props("tab", value)?.disabled) {
+      return false;
+    }
+    const { value: from, kept } = store.get();
+    const leaves = from !== null && from !== value;
+    const agent = resolveSource2(reason) === "agent";
+    const was = agentOn;
+    const keeps = leaves && agent && from !== was && !kept.includes(from);
+    if (keeps) {
+      store.set({ kept: [...kept, from] });
+    }
+    agentOn = agent ? value : null;
+    if (!change("value", value, { reason, event })) {
+      agentOn = was;
+      if (keeps) {
+        release(from);
+      }
+      return false;
+    }
+    if (leaves && !agent) {
+      release(from);
+    }
+    return true;
+  }
+  const api = {
+    getValue: () => store.get().value,
+    setValue: select,
+    select,
+    focus: () => roving.focus(),
+    internal: {
+      id,
+      options,
+      orientation,
+      shows,
+      isChanged: () => changed,
+      listElement: () => element("list"),
+      tabElement: (value) => element("tab", value),
+      onTabsChange(listener) {
+        tabsChanged.add(listener);
+        return () => tabsChanged.delete(listener);
+      },
+      roving,
+      registerPanel(key) {
+        panels.add(key);
+        store.set({ panels: [...panels] });
+        return () => {
+          panels.delete(key);
+          const { exiting } = store.get();
+          store.set({
+            panels: [...panels],
+            exiting: exiting.filter((value) => value !== key)
+          });
+        };
+      },
+      arrived,
+      setElement(key, el) {
+        const element2 = buttonElement(el);
+        const { elements } = store.get();
+        if ((elements[key] ?? "button") !== element2) {
+          store.set({ elements: { ...elements, [key]: element2 } });
+        }
+      },
+      finishExit(key) {
+        store.set({
+          exiting: store.get().exiting.filter((value) => value !== key)
+        });
+      },
+      pressDetails: (event) => navigation ? { reason: "list-navigation", event: navigation } : { reason: "item-press", event },
+      onKeyDown(event) {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
+        const current = tabs2().find((tab) => tab.el === event.target);
+        if (!current) {
+          return;
+        }
+        const el = current.el;
+        if (event.key === "Enter" || event.key === " ") {
+          const native = el.tagName === "BUTTON" || event.key === "Enter" && el.matches("a[href]");
+          if (native) {
+            return;
+          }
+          event.preventDefault();
+          if (el.matches("a[href]")) {
+            el.click();
+          } else if (enabled(current)) {
+            select(current.key, { reason: "item-press", event });
+          }
+          return;
+        }
+        const moved = roving.keydown(event, el);
+        const next = moved && moved.key !== moved.from ? tabs2().find((tab) => tab.key === moved.key) : undefined;
+        if (!next || options().activation === "manual" || !enabled(next)) {
+          return;
+        }
+        if (next.el.matches("a[href]")) {
+          navigation = event;
+          try {
+            next.el.click();
+          } finally {
+            navigation = undefined;
+          }
+        } else {
+          select(next.key, { reason: "list-navigation", event });
+        }
+      }
+    }
+  };
+  return api;
+}
+var tabsApi = tabsApiBody;
+var rendered = (el) => !el.closest("[inert]") && (el.checkVisibility?.({ visibilityProperty: true }) ?? !el.closest("[hidden]"));
+var findable = (state, props) => props.hiddenUntilFound ?? state.hiddenUntilFound;
+var tabsPrimitive = /* @__PURE__ */ definePrimitive({
+  name: "tabs",
+  options: {
+    value: "string",
+    defaultValue: "string",
+    onValueChange: "callback",
+    orientation: "string",
+    activation: "string",
+    loop: "boolean",
+    hiddenUntilFound: "boolean",
+    controller: "value"
+  },
+  state: (options) => ({
+    value: options.defaultValue ?? null,
+    orientation: orientationOf(options.orientation, "horizontal"),
+    hiddenUntilFound: options.hiddenUntilFound ?? false,
+    direction: "none",
+    exiting: [],
+    kept: [],
+    stop: null,
+    panels: [],
+    elements: {}
+  }),
+  live: ["panels"],
+  sync: (options) => ({
+    orientation: orientationOf(options.orientation, "horizontal"),
+    hiddenUntilFound: options.hiddenUntilFound ?? false,
+    ...options.value === undefined ? {} : { value: options.value }
+  }),
+  api: tabsApi,
+  slots: (slot) => ({
+    root: slot({
+      state: (state, { api }) => ({
+        value: state.value,
+        orientation: api.internal.orientation(),
+        direction: state.direction
+      }),
+      attrs: (state, { api }) => ({
+        "data-orientation": api.internal.orientation(),
+        "data-activation-direction": state.direction
+      })
+    }),
+    list: slot({
+      role: "tablist",
+      keys: (state) => [
+        ...state.orientation === "vertical" ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"],
+        "Home",
+        "End",
+        "Enter",
+        " "
+      ],
+      state: (state, { api }) => ({ orientation: api.internal.orientation() }),
+      attrs: (state, { api }) => ({
+        "aria-orientation": api.internal.orientation() === "vertical" ? "vertical" : undefined,
+        "data-orientation": api.internal.orientation(),
+        "data-activation-direction": state.direction
+      }),
+      on: {
+        keydown: (event, { api }) => api.internal.onKeyDown(event)
+      }
+    }),
+    tab: slot({
+      role: "tab",
+      focus: "roving",
+      props: { value: "string", disabled: "boolean" },
+      selects: selects({
+        value: ({ key }) => [key, null],
+        stop: ({ key }) => [key, null],
+        exiting: [],
+        kept: [],
+        panels: ({ key }) => [key],
+        elements: ({ key }) => [key]
+      }),
+      state: (state, { key, props, api }) => ({
+        selected: api.internal.shows(state, key),
+        disabled: !!props.disabled
+      }),
+      attrs: (state, part) => {
+        const { id, key, props, api } = part;
+        const selected = api.internal.shows(state, key);
+        return {
+          id: `${id}-tab-${idPart(key)}`,
+          type: (state.elements[key] ?? "button") === "button" ? "button" : undefined,
+          tabindex: api.internal.roving.tabIndex(state, part),
+          "aria-selected": String(selected),
+          "aria-disabled": props.disabled ? "true" : undefined,
+          "data-selected": selected ? "" : undefined,
+          "data-disabled": props.disabled ? "" : undefined,
+          "data-orientation": api.internal.orientation(),
+          "data-activation-direction": state.direction
+        };
+      },
+      live: live((state, { id, key }) => ({
+        "aria-controls": state.panels.includes(key) ? `${id}-panel-${idPart(key)}` : undefined
+      })),
+      press({ api, el, key, props }, event) {
+        if (props.disabled) {
+          event?.preventDefault();
+          return;
+        }
+        if (opensElsewhere(event, el)) {
+          return;
+        }
+        if (el && document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+        api.select(key, api.internal.pressDetails(event));
+      },
+      bind(el, part) {
+        part.api.internal.setElement(part.key, el);
+        part.api.internal.arrived(part.key, el);
+        return part.api.internal.roving.bind(el, part);
+      }
+    }),
+    "tab-icon": slot(itemIconPart({
+      component: "tabs",
+      item: '[role="tab"]',
+      list: '[role="tablist"]'
+    })),
+    indicator: slot({
+      role: "presentation",
+      props: { followHover: "boolean" },
+      state: (state, { api }) => ({
+        orientation: api.internal.orientation(),
+        direction: state.direction
+      }),
+      attrs: (state, { api }) => ({
+        "data-orientation": api.internal.orientation(),
+        "data-activation-direction": state.direction
+      }),
+      bind(el, part) {
+        const { api, store } = part;
+        let value = store.get().value;
+        return bindIndicator({
+          followHover: () => !!part.props.followHover,
+          list: () => api.internal.listElement() ?? el.parentElement,
+          active: () => {
+            const { value: value2 } = store.get();
+            return value2 === null ? undefined : api.internal.tabElement(value2);
+          },
+          itemSelector: '[role="tab"]',
+          subscribe(remeasure) {
+            const unsubscribe = store.subscribe(() => {
+              if (store.get().value === value) {
+                return;
+              }
+              value = store.get().value;
+              el.setAttribute("data-activation-direction", store.get().direction);
+              remeasure();
+            });
+            const offTabsChange = api.internal.onTabsChange(remeasure);
+            return () => {
+              unsubscribe();
+              offTabsChange();
+            };
+          },
+          write: (box) => writeIndicator(el, box)
+        });
+      }
+    }),
+    panel: slot({
+      role: "tabpanel",
+      props: {
+        value: "string",
+        keepMounted: "boolean",
+        hiddenUntilFound: "boolean"
+      },
+      selects: selects({
+        value: ({ key }) => [key, null],
+        stop: [],
+        exiting: ({ key }) => [key],
+        kept: ({ key }) => [key],
+        panels: [],
+        elements: []
+      }),
+      present: (state, { key, props, api }) => !!props.keepMounted || findable(state, props) || api.internal.shows(state, key) || state.exiting.includes(key) || state.kept.includes(key),
+      state: (state, { key, api }) => ({
+        selected: api.internal.shows(state, key)
+      }),
+      attrs: (state, { id, key, props, api }) => ({
+        id: `${id}-panel-${idPart(key)}`,
+        "aria-labelledby": `${id}-tab-${idPart(key)}`,
+        ...hiddenAttrs(api.internal.shows(state, key) || state.exiting.includes(key), findable(state, props)),
+        "data-selected": api.internal.shows(state, key) ? "" : undefined,
+        "data-orientation": api.internal.orientation(),
+        "data-activation-direction": state.direction
+      }),
+      bind(el, part) {
+        const { api, key, store } = part;
+        const cleanups = [api.internal.registerPanel(key)];
+        const found = bindFindable(el, {
+          shown: () => api.internal.shows(store.get(), key) || store.get().exiting.includes(key),
+          findable: () => findable(store.get(), part.props),
+          reveal: (event) => api.select(key, { reason: "find-in-page", event })
+        });
+        cleanups.push(found, subscribe(part, found.check), onProps(part, found.check));
+        const tabStop = bindTabStop(el, () => true);
+        cleanups.push(tabStop.stop);
+        let stop;
+        let selected = api.internal.shows(store.get(), key);
+        if (selected && api.internal.isChanged()) {
+          stop = animateIn(el);
+        }
+        cleanups.push(subscribe(part, () => {
+          const { exiting } = store.get();
+          if (api.internal.shows(store.get(), key) === selected) {
+            return;
+          }
+          selected = !selected;
+          stop?.();
+          stop = undefined;
+          el.toggleAttribute("data-selected", selected);
+          if (selected) {
+            stop = animateIn(el);
+          } else if (exiting.includes(key)) {
+            stop = animateOut(el, () => {
+              stop = undefined;
+              api.internal.finishExit(key);
+            });
+          }
+        }));
+        cleanups.push(() => stop?.());
+        return () => cleanups.forEach((cleanup) => cleanup());
+      }
+    })
+  }),
+  agent: { actions: ["setValue"], closed: true, reveals: true }
+});
+var tabs = tabsPrimitive;
 
 // node_modules/@ui-sdk/core/dist/foundation/popups/dismissal.js
 function createDismissal(options, rules = {}) {
@@ -16317,9 +17937,6 @@ function createDismissal(options, rules = {}) {
     }
   };
 }
-
-// node_modules/@ui-sdk/core/dist/components/menu/menu-api.js
-init_env();
 
 // node_modules/@ui-sdk/core/dist/foundation/text/accessible-name.js
 var implicitRoles = [
@@ -16794,6 +18411,61 @@ function createPopupPayload(store, change) {
   };
 }
 
+// node_modules/@ui-sdk/core/dist/foundation/popups/presentation.js
+init_env();
+var loading;
+var load = () => loading ??= Promise.resolve().then(() => (init_sheet_presentation(), exports_sheet_presentation));
+var matches = (query) => isBrowser && typeof matchMedia === "function" && matchMedia(query).matches;
+function createPresentation(store, layer, setting, fallback, dismissal) {
+  const resolve = () => {
+    const value2 = setting();
+    const phone = value2 === "auto" && matches("(max-width: 640px) and (pointer: coarse)");
+    return value2 === "sheet" || phone ? "sheet" : fallback;
+  };
+  const open = () => store.set({ presentation: resolve() });
+  const value = setting();
+  if (value === "sheet") {
+    open();
+  }
+  if (isBrowser && !loading && (value === "sheet" || value === "auto" && matches("(pointer: coarse)"))) {
+    (window.requestIdleCallback ?? setTimeout)(() => load().then((sheet) => sheet.prepareVariables()));
+  }
+  return {
+    open,
+    resolve,
+    bind(el, config) {
+      const popup = layer();
+      if (setting() === "auto" && popup.opener() === "initial" && store.get().open) {
+        queueMicrotask(open);
+      }
+      if (store.get().presentation !== "sheet") {
+        return popup.bind(el, config);
+      }
+      let cleanup;
+      let cancelled = false;
+      const hide = () => el.hidden || (el.hidden = true);
+      const hidden = new MutationObserver(hide);
+      const show = (present) => {
+        hidden.disconnect();
+        if (!cancelled) {
+          cleanup = present();
+        }
+      };
+      load().then(({ presentSheet }) => show(() => presentSheet(el, popup, { ...dismissal?.sheet, ...config })), () => show(() => popup.bind(el, config)));
+      hide();
+      hidden.observe(el, { attributeFilter: ["hidden"] });
+      const unregister = registerPopupElement(el);
+      return () => {
+        cancelled = true;
+        hidden.disconnect();
+        unregister();
+        cleanup?.();
+      };
+    }
+  };
+}
+var sheetModal = (presentation, setting, fallback) => setting ?? (presentation === "sheet" ? true : fallback);
+
 // node_modules/@ui-sdk/core/dist/foundation/popups/popup-presets.js
 function sheetPresentation(core, dismissal) {
   const dialog = core.preset.behavior === "dialog";
@@ -16811,60 +18483,12 @@ var menuPreset = {
   presentation: sheetPresentation
 };
 
-// node_modules/@ui-sdk/core/dist/foundation/popups/safe-area.js
-function createSafeArea({ restTimeout = 300 } = {}) {
-  let apex;
-  let popup;
-  let axis = "x";
-  let last;
-  let restTimer;
-  let expired = false;
-  return {
-    start(point, target, along = "x") {
-      apex = point;
-      last = point;
-      popup = target;
-      axis = along;
-      expired = false;
-    },
-    stop() {
-      apex = popup = last = undefined;
-      clearTimeout(restTimer);
-    },
-    active: () => !!apex && !expired,
-    contains(point, onRest) {
-      if (!apex || !popup || expired) {
-        return false;
-      }
-      const rect = popup.getBoundingClientRect();
-      const near = axis === "x" ? rect.left >= apex.x ? rect.left : rect.right : rect.top >= apex.y ? rect.top : rect.bottom;
-      const inside = axis === "x" ? inTriangle(point, apex, { x: near, y: rect.top - 8 }, { x: near, y: rect.bottom + 8 }) : inTriangle(point, apex, { x: rect.left - 8, y: near }, { x: rect.right + 8, y: near });
-      const progressing = !last || Math.abs(near - point[axis]) <= Math.abs(near - last[axis]) + 1;
-      last = point;
-      clearTimeout(restTimer);
-      if (!inside || !progressing) {
-        return false;
-      }
-      restTimer = setTimeout(() => {
-        expired = true;
-        onRest();
-      }, restTimeout);
-      return true;
-    }
-  };
-}
-function inTriangle(p, a, b, c) {
-  const sign = (p1, p2, p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
-  const d1 = sign(p, a, b);
-  const d2 = sign(p, b, c);
-  const d3 = sign(p, c, a);
-  const negative = d1 < 0 || d2 < 0 || d3 < 0;
-  const positive = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(negative && positive);
-}
-
-// node_modules/@ui-sdk/core/dist/components/menu/menu-api.js
+// node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
+init_dev_stub();
+init_env();
+init_presence();
 init_events();
+init_part();
 
 // node_modules/@ui-sdk/core/dist/foundation/shortcuts/shortcuts.js
 init_dev_stub();
@@ -17036,7 +18660,126 @@ function createShortcuts() {
 var shortcuts = globalThis[/* @__PURE__ */ Symbol.for("ui-sdk.shortcuts@1")] ??= createShortcuts();
 exposeShortcuts(() => shortcuts.list());
 
+// node_modules/@ui-sdk/core/dist/foundation/shortcuts/shortcut-slot.js
+function shortcutText(shortcut, apple) {
+  return shortcut ? formatShortcut(shortcut, apple) : "";
+}
+function adoptPlatform(store) {
+  queueMicrotask(() => store.get().apple !== isApple() && store.set({ apple: isApple() }));
+}
+function bindPartShortcut(keys, handler, options, onProps, store) {
+  let current;
+  let off;
+  const update = () => {
+    const next = keys() || undefined;
+    if (next === current) {
+      return;
+    }
+    off?.();
+    current = next;
+    if (next) {
+      if (store) {
+        adoptPlatform(store);
+      }
+      off = shortcuts.register(next, handler, options);
+    } else {
+      off = undefined;
+    }
+  };
+  update();
+  const unwatch = onProps(update);
+  return () => {
+    unwatch();
+    off?.();
+  };
+}
+function shortcutSlot(slot, inherited) {
+  return slot({
+    props: { shortcut: "string" },
+    state: (state, part) => ({
+      text: shortcutText(part.props.shortcut ?? inherited(state), state.apple)
+    }),
+    attrs: () => ({ "aria-hidden": "true", translate: "no" }),
+    asleep(el, part) {
+      const { store, props } = part;
+      adoptPlatform(store);
+      if (el.childNodes.length) {
+        return;
+      }
+      const write = () => {
+        const state = store.get();
+        el.textContent = shortcutText(props.shortcut ?? inherited(state, el, part), state.apple);
+      };
+      write();
+      const off = store.subscribe(write);
+      return () => {
+        off();
+        el.textContent = "";
+      };
+    }
+  });
+}
+
+// node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
+init_selects();
+
 // node_modules/@ui-sdk/core/dist/components/menu/menu-api.js
+init_env();
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/safe-area.js
+function createSafeArea({ restTimeout = 300 } = {}) {
+  let apex;
+  let popup;
+  let axis = "x";
+  let last;
+  let restTimer;
+  let expired = false;
+  return {
+    start(point, target, along = "x") {
+      apex = point;
+      last = point;
+      popup = target;
+      axis = along;
+      expired = false;
+    },
+    stop() {
+      apex = popup = last = undefined;
+      clearTimeout(restTimer);
+    },
+    active: () => !!apex && !expired,
+    contains(point, onRest) {
+      if (!apex || !popup || expired) {
+        return false;
+      }
+      const rect = popup.getBoundingClientRect();
+      const near = axis === "x" ? rect.left >= apex.x ? rect.left : rect.right : rect.top >= apex.y ? rect.top : rect.bottom;
+      const inside = axis === "x" ? inTriangle(point, apex, { x: near, y: rect.top - 8 }, { x: near, y: rect.bottom + 8 }) : inTriangle(point, apex, { x: rect.left - 8, y: near }, { x: rect.right + 8, y: near });
+      const progressing = !last || Math.abs(near - point[axis]) <= Math.abs(near - last[axis]) + 1;
+      last = point;
+      clearTimeout(restTimer);
+      if (!inside || !progressing) {
+        return false;
+      }
+      restTimer = setTimeout(() => {
+        expired = true;
+        onRest();
+      }, restTimeout);
+      return true;
+    }
+  };
+}
+function inTriangle(p, a, b, c) {
+  const sign = (p1, p2, p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+  const d1 = sign(p, a, b);
+  const d2 = sign(p, b, c);
+  const d3 = sign(p, c, a);
+  const negative = d1 < 0 || d2 < 0 || d3 < 0;
+  const positive = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(negative && positive);
+}
+
+// node_modules/@ui-sdk/core/dist/components/menu/menu-api.js
+init_events();
 var itemSelector = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]';
 function eachShortcut(items, run) {
   for (const item of items) {
@@ -17610,7 +19353,7 @@ function menuApiBody(context) {
   function shownEntries() {
     const list = entries.list();
     const el = popup.element();
-    return el && rendered(el) ? list.filter((entry) => rendered(entry.el)) : list;
+    return el && rendered2(el) ? list.filter((entry) => rendered2(entry.el)) : list;
   }
   function runPendingFocus() {
     const focus = pendingFocus;
@@ -17729,113 +19472,11 @@ function menuApiBody(context) {
   }
   return api;
 }
-var rendered = (el) => !el.closest("[inert]") && (el.checkVisibility?.({ visibilityProperty: true }) ?? !el.closest("[hidden]"));
+var rendered2 = (el) => !el.closest("[inert]") && (el.checkVisibility?.({ visibilityProperty: true }) ?? !el.closest("[hidden]"));
 var menuApi = menuApiBody;
 var triggerDisabled = (state, props) => !!props.disabled || state.barDisabled;
 
 // node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
-init_dev_stub();
-
-// node_modules/@ui-sdk/core/dist/foundation/platform/button.js
-function buttonElement(el) {
-  if (el.tagName === "BUTTON") {
-    return "button";
-  }
-  if (el.matches("a[href]")) {
-    return "link";
-  }
-  return "other";
-}
-function buttonElementAttrs(element, options) {
-  const native = element === "button";
-  const unknown = element === "unknown";
-  const mayBeNative = native || unknown;
-  const unfocusable = options.disabled && !options.focusable;
-  const leavesTabOrder = unfocusable && !mayBeNative;
-  const defaultTabindex = leavesTabOrder ? "-1" : element === "other" ? "0" : undefined;
-  return {
-    type: mayBeNative ? options.type : undefined,
-    disabled: mayBeNative && unfocusable ? "" : undefined,
-    "aria-disabled": options.disabled && (unknown || !(native && unfocusable)) ? "true" : undefined,
-    tabindex: options.tabindex ?? defaultTabindex
-  };
-}
-function opensElsewhere(event, el) {
-  if (!event || !el || !(event instanceof MouseEvent) || !el.matches("a[href]")) {
-    return false;
-  }
-  const target = el.getAttribute("target");
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0 || el.hasAttribute("download") || !!target && target !== "_self";
-}
-
-// node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
-init_env();
-init_presence();
-init_events();
-init_part();
-
-// node_modules/@ui-sdk/core/dist/foundation/shortcuts/shortcut-slot.js
-function shortcutText(shortcut, apple) {
-  return shortcut ? formatShortcut(shortcut, apple) : "";
-}
-function adoptPlatform(store) {
-  queueMicrotask(() => store.get().apple !== isApple() && store.set({ apple: isApple() }));
-}
-function bindPartShortcut(keys, handler, options, onProps, store) {
-  let current;
-  let off;
-  const update = () => {
-    const next = keys() || undefined;
-    if (next === current) {
-      return;
-    }
-    off?.();
-    current = next;
-    if (next) {
-      if (store) {
-        adoptPlatform(store);
-      }
-      off = shortcuts.register(next, handler, options);
-    } else {
-      off = undefined;
-    }
-  };
-  update();
-  const unwatch = onProps(update);
-  return () => {
-    unwatch();
-    off?.();
-  };
-}
-function shortcutSlot(slot, inherited) {
-  return slot({
-    props: { shortcut: "string" },
-    state: (state, part) => ({
-      text: shortcutText(part.props.shortcut ?? inherited(state), state.apple)
-    }),
-    attrs: () => ({ "aria-hidden": "true", translate: "no" }),
-    asleep(el, part) {
-      const { store, props } = part;
-      adoptPlatform(store);
-      if (el.childNodes.length) {
-        return;
-      }
-      const write = () => {
-        const state = store.get();
-        el.textContent = shortcutText(props.shortcut ?? inherited(state, el, part), state.apple);
-      };
-      write();
-      const off = store.subscribe(write);
-      return () => {
-        off();
-        el.textContent = "";
-      };
-    }
-  });
-}
-
-// node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
-init_selects();
 var menuGroupLabelledBy = (state, id, group) => state.groupLabels.includes(group) ? `${id}-label-${idPart(group)}` : undefined;
 var inMenubar = (state, part) => state.barred ? part.api.menubar() : undefined;
 var firstTrigger = (state, part) => state.trigger === null ? firstAsleep(part, "trigger") ?? part.api.internal.firstTrigger() : undefined;
@@ -18538,74 +20179,6 @@ function selectRadio(api, props, event) {
     api.action(undefined, event);
   }
 }
-
-// node_modules/@ui-sdk/core/dist/components/menu/menu.js
-var menuPrimitive = /* @__PURE__ */ definePrimitive({
-  name: "menu",
-  options: {
-    container: "value",
-    open: "boolean",
-    defaultOpen: "boolean",
-    onOpenChange: "callback",
-    onOpenChangeComplete: "callback",
-    onPayloadChange: "callback",
-    onAction: "action",
-    pendingAnnouncement: "string",
-    onCheckedChange: "callback",
-    onValueChange: "callback",
-    items: "value",
-    itemShortcuts: "boolean",
-    loop: "boolean",
-    delay: "number",
-    presentation: "string",
-    controller: "value",
-    modal: pointerModalAttribute,
-    dismissible: "boolean",
-    onDismissAttempt: "callback",
-    parent: "value",
-    menubar: "value"
-  },
-  state: (options) => ({
-    nested: !!options.parent,
-    barred: !options.parent && !!options.menubar,
-    open: options.defaultOpen ?? false,
-    mounted: options.open ?? options.defaultOpen ?? false,
-    highlighted: null,
-    values: {},
-    presentation: "popover",
-    openChild: null,
-    apple: initialApple(),
-    trigger: null,
-    payload: undefined,
-    barStop: null,
-    barDisabled: !options.parent && !!options.menubar?.()?.internal.disabled(),
-    groupLabels: [],
-    triggers: [],
-    triggerElements: {},
-    shortcutItems: undefined,
-    pending: [],
-    error: null
-  }),
-  live: ["highlighted", "shortcutItems"],
-  asleep: (options) => options.open === undefined && !options.defaultOpen && !options.controller && !options.parent && !options.menubar,
-  sync: (options) => ({
-    shortcutItems: options.itemShortcuts === false ? undefined : options.items,
-    ...options.open === undefined ? {} : { open: options.open }
-  }),
-  api: (context) => {
-    const api = menuApi(context);
-    const parent = context.options().parent;
-    parent?.internal.children.add(api);
-    context.onDestroy(() => parent?.internal.children.delete(api));
-    return api;
-  },
-  slots: menuSlots,
-  agent: { actions: ["setOpen"] }
-});
-var menu = menuPrimitive;
-
-// node_modules/@ui-sdk/solid/dist/menubar-context.js
-var MenubarContext = createContext2(null);
 
 // node_modules/@ui-sdk/core/dist/foundation/kernel/controlled-lists.js
 init_store();
@@ -19723,6 +21296,128 @@ function mayHaveProp(props, key, allowNull = false) {
   return untrack(() => !isStatic(props, key) || (allowNull ? props[key] !== undefined : props[key] != null));
 }
 
+// node_modules/@ui-sdk/solid/dist/tabs.js
+var parts = createParts(tabs, {
+  root: "div",
+  list: "div",
+  tab: "button",
+  "tab-icon": "span",
+  indicator: "span",
+  panel: "div"
+});
+var Tabs = parts.Root;
+var TabsList = parts.List;
+var TabsTab = parts.Tab;
+var TabsTabIcon = parts.TabIcon;
+var TabsIndicator = parts.Indicator;
+var TabsPanel = parts.Panel;
+
+// figma/src/ui/api/plugin.ts
+var PLUGIN_ID = "utsushi";
+var FIGMA = "https://www.figma.com";
+var last = 0;
+var waiting = new Map;
+window.addEventListener("message", (event) => {
+  if (event.origin !== FIGMA)
+    return;
+  const answer = event.data?.pluginMessage;
+  const hear = typeof answer?.id === "number" ? waiting.get(answer.id) : undefined;
+  if (hear === undefined)
+    return;
+  waiting.delete(answer.id);
+  hear(answer.answer);
+});
+function ask(kind, fields) {
+  const id = ++last;
+  return new Promise((resolve) => {
+    waiting.set(id, resolve);
+    const pluginMessage = { ...fields, id, ask: kind };
+    window.parent.postMessage({ pluginMessage, pluginId: PLUGIN_ID }, FIGMA);
+  });
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/popups/modal-attribute.js
+function pointerModalAttribute(attribute) {
+  if (attribute === null) {
+    return;
+  }
+  if (attribute === "false") {
+    return false;
+  }
+  if (attribute === "pointer") {
+    return "pointer";
+  }
+  return true;
+}
+
+// node_modules/@ui-sdk/core/dist/components/menu/menu.js
+var menuPrimitive = /* @__PURE__ */ definePrimitive({
+  name: "menu",
+  options: {
+    container: "value",
+    open: "boolean",
+    defaultOpen: "boolean",
+    onOpenChange: "callback",
+    onOpenChangeComplete: "callback",
+    onPayloadChange: "callback",
+    onAction: "action",
+    pendingAnnouncement: "string",
+    onCheckedChange: "callback",
+    onValueChange: "callback",
+    items: "value",
+    itemShortcuts: "boolean",
+    loop: "boolean",
+    delay: "number",
+    presentation: "string",
+    controller: "value",
+    modal: pointerModalAttribute,
+    dismissible: "boolean",
+    onDismissAttempt: "callback",
+    parent: "value",
+    menubar: "value"
+  },
+  state: (options) => ({
+    nested: !!options.parent,
+    barred: !options.parent && !!options.menubar,
+    open: options.defaultOpen ?? false,
+    mounted: options.open ?? options.defaultOpen ?? false,
+    highlighted: null,
+    values: {},
+    presentation: "popover",
+    openChild: null,
+    apple: initialApple(),
+    trigger: null,
+    payload: undefined,
+    barStop: null,
+    barDisabled: !options.parent && !!options.menubar?.()?.internal.disabled(),
+    groupLabels: [],
+    triggers: [],
+    triggerElements: {},
+    shortcutItems: undefined,
+    pending: [],
+    error: null
+  }),
+  live: ["highlighted", "shortcutItems"],
+  asleep: (options) => options.open === undefined && !options.defaultOpen && !options.controller && !options.parent && !options.menubar,
+  sync: (options) => ({
+    shortcutItems: options.itemShortcuts === false ? undefined : options.items,
+    ...options.open === undefined ? {} : { open: options.open }
+  }),
+  api: (context) => {
+    const api = menuApi(context);
+    const parent = context.options().parent;
+    parent?.internal.children.add(api);
+    context.onDestroy(() => parent?.internal.children.delete(api));
+    return api;
+  },
+  slots: menuSlots,
+  agent: { actions: ["setOpen"] }
+});
+var menu = menuPrimitive;
+
+// node_modules/@ui-sdk/solid/dist/menubar-context.js
+var MenubarContext = createContext2(null);
+
 // node_modules/@ui-sdk/solid/dist/controller-target.js
 var controlled = /* @__PURE__ */ new WeakMap;
 function controlledSignal(controller) {
@@ -19762,7 +21457,7 @@ function useControllerEntry(controller, value) {
 }
 
 // node_modules/@ui-sdk/solid/dist/popup.js
-var _tmpl$ = /* @__PURE__ */ template(`<div>`);
+var _tmpl$3 = /* @__PURE__ */ template(`<div>`);
 var noContainer = () => {
   return;
 };
@@ -19809,7 +21504,7 @@ function sheetViewport(popup, element) {
     return memo(() => {
       return !!popup.present("viewport");
     })() ? (() => {
-      var _el$ = getNextElement(_tmpl$);
+      var _el$ = getNextElement(_tmpl$3);
       spread(_el$, () => {
         return popup.slot("viewport");
       }, true);
@@ -19823,7 +21518,7 @@ function sheetViewport(popup, element) {
 }
 
 // node_modules/@ui-sdk/solid/dist/menu.js
-var parts = createParts(menu, {
+var parts2 = createParts(menu, {
   separator: "div",
   shortcut: "span"
 });
@@ -20010,7 +21705,7 @@ function MenuItem(props) {
   } });
   return usePart(menu, "item", item, withShortcut, "div");
 }
-var MenuShortcut = parts.Shortcut;
+var MenuShortcut = parts2.Shortcut;
 function MenuCheckboxItem(props) {
   const menu = useMenu();
   menu.instance.use(menuCheckable);
@@ -20121,7 +21816,7 @@ function MenuGroupLabel(props) {
     group: group()
   }), props, "div");
 }
-var MenuSeparator = parts.Separator;
+var MenuSeparator = parts2.Separator;
 var MenuSub = /* @__PURE__ */ rootScope(function MenuSub2(props) {
   const parent = useMenu();
   const options = omit(props, "children");
@@ -20450,102 +22145,21 @@ var meterPrimitive = /* @__PURE__ */ definePrimitive({
 var meter = meterPrimitive;
 
 // node_modules/@ui-sdk/solid/dist/meter.js
-var parts2 = createParts(meter, {
+var parts3 = createParts(meter, {
   root: "div",
   track: "div",
   indicator: "div",
   label: "span",
   value: "span"
 });
-var Meter = parts2.Root;
-var MeterTrack = parts2.Track;
-var MeterIndicator = parts2.Indicator;
-var MeterLabel = parts2.Label;
+var Meter = parts3.Root;
+var MeterTrack = parts3.Track;
+var MeterIndicator = parts3.Indicator;
+var MeterLabel = parts3.Label;
 function MeterValue(props) {
-  return createComponent(parts2.Value, merge3(props, { get children() {
+  return createComponent(parts3.Value, merge3(props, { get children() {
     return props.children ?? ((state) => state.text);
   } }));
-}
-
-// node_modules/@ui-sdk/solid/dist/preferences.js
-var _tmpl$2 = /* @__PURE__ */ template(`<div><!$><!/><!$><!/>`);
-var _tmpl$22 = /* @__PURE__ */ template(`<script>`);
-function Preferences(props) {
-  const rest = omit(props, "preferences", "nonce", "children");
-  let element;
-  const [mounted, setMounted] = createSignal2(false, { ownedWrite: true });
-  const server = () => {
-    const shown = {};
-    if (isServer) {
-      for (const preference of props.preferences) {
-        if (!preference.global) {
-          shown[preference.attribute] = preference.initialState.value;
-        }
-      }
-    }
-    return shown;
-  };
-  createEffect2(() => props.preferences, (list) => {
-    const write = () => {
-      for (const preference of list) {
-        (preference.global ? document.documentElement : element)?.setAttribute(preference.attribute, preference.get().value);
-      }
-    };
-    const stops = list.map((preference) => preference.subscribe(write));
-    write();
-    setMounted(true);
-    return () => stops.forEach((stop) => stop());
-  });
-  var _el$ = getNextElement(_tmpl$2);
-  var _el$2 = _el$.firstChild;
-  var [_el$3, _el$4] = getNextMarker(_el$2.nextSibling);
-  var _el$5 = _el$3.nextSibling;
-  var [_el$6, _el$7] = getNextMarker(_el$5.nextSibling);
-  spread(_el$, [
-    rest,
-    server,
-    {
-      "data-slot": "preferences",
-      style: { display: "contents" }
-    }
-  ], true);
-  ref(() => {
-    return (el) => element = el;
-  }, _el$);
-  insert(_el$, scope((() => {
-    var _c$ = memo(() => {
-      return !!mounted();
-    });
-    return () => {
-      return _c$() ? null : (() => {
-        var _el$8 = getNextElement(_tmpl$22);
-        effect2(() => {
-          return {
-            e: props.nonce,
-            t: preferencesScript(props.preferences)
-          };
-        }, ({ e, t }, _p$) => {
-          e !== _p$?.e && setAttribute(_el$8, "nonce", e);
-          t !== _p$?.t && setProperty(_el$8, "innerHTML", t);
-        });
-        return _el$8;
-      })();
-    };
-  })()), _el$3, _el$4);
-  insert(_el$, scope(() => {
-    return props.children;
-  }), _el$6, _el$7);
-  runHydrationEvents();
-  return _el$;
-}
-function usePreference(preference) {
-  const [state, setState] = createSignal2(preference.initialState, { ownedWrite: true });
-  createEffect2(() => preference, (current) => {
-    const stop = current.subscribe(() => setState(() => current.get()));
-    setState(() => current.get());
-    return stop;
-  });
-  return state;
 }
 
 // node_modules/@ui-sdk/core/dist/components/tooltip/tooltip.js
@@ -20833,7 +22447,7 @@ var tooltipPrimitive = /* @__PURE__ */ definePrimitive({
 var tooltip = tooltipPrimitive;
 
 // node_modules/@ui-sdk/solid/dist/tooltip.js
-var parts3 = createParts(tooltip, { arrow: "div" });
+var parts4 = createParts(tooltip, { arrow: "div" });
 var TooltipContext = createContext2(null);
 var ContainerContext = createContext2(noContainer);
 var TriggerContext = createContext2(null);
@@ -20908,31 +22522,7 @@ function TooltipContent(props) {
   const rest = omit(props, "side", "align", "sideOffset", "alignOffset", "collisionPadding", "arrowPadding", "anchor", "container");
   return renderPopup(() => usePart(tooltip, "content", content, rest, "div"), target);
 }
-var TooltipArrow = parts3.Arrow;
-
-// figma/src/ui/api/plugin.ts
-var PLUGIN_ID = "utsushi";
-var FIGMA = "https://www.figma.com";
-var last = 0;
-var waiting = new Map;
-window.addEventListener("message", (event) => {
-  if (event.origin !== FIGMA)
-    return;
-  const answer = event.data?.pluginMessage;
-  const hear = typeof answer?.id === "number" ? waiting.get(answer.id) : undefined;
-  if (hear === undefined)
-    return;
-  waiting.delete(answer.id);
-  hear(answer.answer);
-});
-function ask(kind, fields) {
-  const id = ++last;
-  return new Promise((resolve) => {
-    waiting.set(id, resolve);
-    const pluginMessage = { ...fields, id, ask: kind };
-    window.parent.postMessage({ pluginMessage, pluginId: PLUGIN_ID }, FIGMA);
-  });
-}
+var TooltipArrow = parts4.Arrow;
 
 // plugins/utsushi/protocol/index.ts
 var PORT = 7468;
@@ -21054,6 +22644,17 @@ function translator(dict, resolveTemplate = identityResolveTemplate, onMissingKe
 
 // figma/src/ui/i18n/en.ts
 var en = {
+  lanes: {
+    layers: "Layers",
+    inspect: "The selected layer, and the file's variables, styles, and components",
+    details: "Details",
+    variables: "Variables",
+    styles: "Styles",
+    components: "Components",
+    chat: "Chat",
+    fold: "Fold the chat away",
+    unfold: "Unfold the chat"
+  },
   header: {
     system: "System",
     light: "Light",
@@ -21120,6 +22721,17 @@ var en_default = en;
 
 // figma/src/ui/i18n/ja.ts
 var ja = {
+  lanes: {
+    layers: "レイヤー",
+    inspect: "選択したレイヤーと ファイルの変数・スタイル・コンポーネント",
+    details: "詳細",
+    variables: "変数",
+    styles: "スタイル",
+    components: "コンポーネント",
+    chat: "チャット",
+    fold: "チャットを畳む",
+    unfold: "チャットを開く"
+  },
   header: {
     system: "システム",
     light: "ライト",
@@ -21419,6 +23031,20 @@ var Moon = [
   ]
 ];
 
+// node_modules/lucide/dist/esm/icons/panel-right-close.mjs
+var PanelRightClose = [
+  ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+  ["path", { d: "M15 3v18" }],
+  ["path", { d: "m8 9 3 3-3 3" }]
+];
+
+// node_modules/lucide/dist/esm/icons/panel-right-open.mjs
+var PanelRightOpen = [
+  ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+  ["path", { d: "M15 3v18" }],
+  ["path", { d: "m10 15-3-3 3-3" }]
+];
+
 // node_modules/lucide/dist/esm/icons/sun.mjs
 var Sun = [
   ["circle", { cx: "12", cy: "12", r: "4" }],
@@ -21432,9 +23058,9 @@ var Sun = [
   ["path", { d: "m19.07 4.93-1.41 1.41" }]
 ];
 // figma/src/ui/Icons.tsx
-var _tmpl$3 = /* @__PURE__ */ template(`<svg class=icon viewBox="0 0 24 24"fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true>`);
+var _tmpl$4 = /* @__PURE__ */ template(`<svg class=icon viewBox="0 0 24 24"fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true>`);
 function Icon(props) {
-  var _el$ = _tmpl$3();
+  var _el$ = _tmpl$4();
   insert(_el$, createComponent(For, {
     get each() {
       return props.drawing;
@@ -21453,6 +23079,8 @@ var Moon2 = () => createComponent(Icon, { drawing: Moon });
 var Screen = () => createComponent(Icon, { drawing: Monitor });
 var Globe2 = () => createComponent(Icon, { drawing: Globe });
 var Eraser2 = () => createComponent(Icon, { drawing: Eraser });
+var Fold = () => createComponent(Icon, { drawing: PanelRightClose });
+var Unfold = () => createComponent(Icon, { drawing: PanelRightOpen });
 
 // node_modules/@ungap/structured-clone/esm/types.js
 var VOID = -1;
@@ -22233,17 +23861,17 @@ class DefinedInfo extends Info {
   constructor(property, attribute, mask, space) {
     let index = -1;
     super(property, attribute);
-    mark(this, "space", space);
+    mark2(this, "space", space);
     if (typeof mask === "number") {
       while (++index < checks.length) {
         const check = checks[index];
-        mark(this, checks[index], (mask & exports_types[check]) === exports_types[check]);
+        mark2(this, checks[index], (mask & exports_types[check]) === exports_types[check]);
       }
     }
   }
 }
 DefinedInfo.prototype.defined = true;
-function mark(values, key, value) {
+function mark2(values, key, value) {
   if (value) {
     values[key] = value;
   }
@@ -31692,12 +33320,12 @@ function htmlOf(text) {
   return toHtml(sanitize(toHast(tree)));
 }
 
-// figma/src/ui/App.tsx
-var _tmpl$4 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code`);
-var _tmpl$23 = /* @__PURE__ */ template(`<div class=pending><span class=spinner role=img>`);
+// figma/src/ui/Chat.tsx
+var _tmpl$5 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code`);
+var _tmpl$22 = /* @__PURE__ */ template(`<div class=pending><span class=spinner role=img>`);
 var _tmpl$32 = /* @__PURE__ */ template(`<div class="reply interim">`);
 var _tmpl$42 = /* @__PURE__ */ template(`<div class=reply>`);
-var _tmpl$5 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
+var _tmpl$52 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
 var _tmpl$6 = /* @__PURE__ */ template(`<kbd>`);
 var _tmpl$7 = /* @__PURE__ */ template(`<p class=keys>`);
 var _tmpl$8 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
@@ -31713,17 +33341,16 @@ var _tmpl$17 = /* @__PURE__ */ template(`<span class=item-name>`);
 var _tmpl$18 = /* @__PURE__ */ template(`<span class=item-does>`);
 var _tmpl$19 = /* @__PURE__ */ template(`<span>`);
 var _tmpl$20 = /* @__PURE__ */ template(`<header class=session><div class=looks><!><!>`);
-var _tmpl$21 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
-var _tmpl$222 = /* @__PURE__ */ template(`<main><section class=talk><!><ol></ol><!></section><!><!>`);
-var _tmpl$232 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$21 = /* @__PURE__ */ template(`<section class=talk><!><ol></ol><!>`);
+var _tmpl$222 = /* @__PURE__ */ template(`<p role=status>`);
 function Reply(props) {
-  var _el$ = _tmpl$4();
+  var _el$ = _tmpl$5();
   insert(_el$, createComponent(Show, {
     get when() {
       return props.entry.reply;
     },
     get fallback() {
-      var _el$3 = _tmpl$23();
+      var _el$3 = _tmpl$22();
       var _el$4 = _el$3.firstChild;
       insert(_el$3, createComponent(Show, {
         get when() {
@@ -31753,7 +33380,7 @@ function Reply(props) {
   return _el$;
 }
 function Exchange(props) {
-  var _el$7 = _tmpl$5();
+  var _el$7 = _tmpl$52();
   var _el$8 = _el$7.firstChild;
   var _el$9 = _el$8.firstChild;
   insert(_el$9, () => {
@@ -32246,6 +33873,101 @@ function Header() {
   }), _el$38);
   return _el$35;
 }
+function Chat() {
+  let talk;
+  createEffect2(() => [entries(), asking()], () => {
+    talk.scrollTop = talk.scrollHeight;
+  });
+  return [
+    createComponent(Header, {}),
+    (() => {
+      var _el$39 = _tmpl$21();
+      var _el$40 = _el$39.firstChild;
+      var _el$41 = _el$40.nextSibling;
+      var _el$42 = _el$41.nextSibling;
+      ref(() => {
+        return (element) => talk = element;
+      }, _el$39);
+      insert(_el$39, createComponent(Show, {
+        get when() {
+          return noticeOf(status());
+        },
+        children: (notice) => (() => {
+          var _el$43 = _tmpl$222();
+          insert(_el$43, notice);
+          return _el$43;
+        })()
+      }), _el$40);
+      insert(_el$39, (() => {
+        var _c$5 = memo(() => {
+          return status().is === "asking-key";
+        });
+        return () => {
+          return _c$5() ? createComponent(Form, {
+            get label() {
+              return t("key.label");
+            },
+            get placeholder() {
+              return t("key.placeholder");
+            },
+            get button() {
+              return t("key.button");
+            },
+            act: giveKey
+          }) : undefined;
+        };
+      })(), _el$41);
+      insert(_el$41, createComponent(For, {
+        get each() {
+          return entries();
+        },
+        children: (entry) => createComponent(Exchange, { entry })
+      }));
+      insert(_el$39, createComponent(Asking, {}), _el$42);
+      return _el$39;
+    })(),
+    memo(() => {
+      return memo(() => {
+        return status().is === "connected";
+      })() ? createComponent(Form, {
+        get label() {
+          return t("message.label");
+        },
+        get placeholder() {
+          return t("message.placeholder");
+        },
+        get button() {
+          return t("message.button");
+        },
+        byKeys: true,
+        get under() {
+          return createComponent(Actions, {});
+        },
+        act: send
+      }) : undefined;
+    })
+  ];
+}
+delegateEvents([
+  "input",
+  "keydown",
+  "click"
+]);
+
+// figma/src/ui/App.tsx
+var _tmpl$23 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
+var _tmpl$24 = /* @__PURE__ */ template(`<section class="lane layers"aria-labelledby=layers-title><h2 id=layers-title class=lane-title>`);
+var _tmpl$33 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
+var _tmpl$43 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
+var LANES_WIDTH_PX = 1000;
+var CHAT_WIDTH_PX = 360;
+var FOLDED_CHAT_WIDTH_PX = 36;
+function widen(byPx) {
+  ask("resize", {
+    width: innerWidth + byPx,
+    height: innerHeight
+  });
+}
 function Grip() {
   const start = (event) => {
     const grip = event.currentTarget;
@@ -32267,102 +33989,143 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$39 = _tmpl$21();
-  _el$39._$$pointerdown = start;
+  var _el$ = _tmpl$23();
+  _el$._$$pointerdown = start;
   effect2(() => t("grip"), (_v$) => {
-    setAttribute(_el$39, "title", _v$);
+    setAttribute(_el$, "title", _v$);
   });
-  return _el$39;
+  return _el$;
 }
-function App() {
-  let talk;
-  createEffect2(() => [entries(), asking()], () => {
-    talk.scrollTop = talk.scrollHeight;
+function Layers() {
+  var _el$2 = _tmpl$24();
+  var _el$3 = _el$2.firstChild;
+  insert(_el$3, () => {
+    return t("lanes.layers");
   });
-  return createComponent(Preferences, {
-    preferences: [scheme],
+  return _el$2;
+}
+function Inspect() {
+  return createComponent(Tabs, {
+    class: "lane inspect",
+    defaultValue: "details",
     get children() {
-      var _el$40 = _tmpl$222();
-      var _el$41 = _el$40.firstChild;
-      var _el$42 = _el$41.firstChild;
-      var _el$43 = _el$42.nextSibling;
-      var _el$44 = _el$43.nextSibling;
-      var _el$45 = _el$41.nextSibling;
-      var _el$46 = _el$45.nextSibling;
-      insert(_el$40, createComponent(Header, {}), _el$41);
-      ref(() => {
-        return (element) => talk = element;
-      }, _el$41);
-      insert(_el$41, createComponent(Show, {
-        get when() {
-          return noticeOf(status());
-        },
-        children: (notice) => (() => {
-          var _el$47 = _tmpl$232();
-          insert(_el$47, notice);
-          return _el$47;
-        })()
-      }), _el$42);
-      insert(_el$41, (() => {
-        var _c$5 = memo(() => {
-          return status().is === "asking-key";
-        });
-        return () => {
-          return _c$5() ? createComponent(Form, {
-            get label() {
-              return t("key.label");
-            },
-            get placeholder() {
-              return t("key.placeholder");
-            },
-            get button() {
-              return t("key.button");
-            },
-            act: giveKey
-          }) : undefined;
-        };
-      })(), _el$43);
-      insert(_el$43, createComponent(For, {
-        get each() {
-          return entries();
-        },
-        children: (entry) => createComponent(Exchange, { entry })
-      }));
-      insert(_el$41, createComponent(Asking, {}), _el$44);
-      insert(_el$40, (() => {
-        var _c$6 = memo(() => {
-          return status().is === "connected";
-        });
-        return () => {
-          return _c$6() ? createComponent(Form, {
-            get label() {
-              return t("message.label");
-            },
-            get placeholder() {
-              return t("message.placeholder");
-            },
-            get button() {
-              return t("message.button");
-            },
-            byKeys: true,
-            get under() {
-              return createComponent(Actions, {});
-            },
-            act: send
-          }) : undefined;
-        };
-      })(), _el$45);
-      insert(_el$40, createComponent(Grip, {}), _el$46);
-      return _el$40;
+      return [
+        createComponent(TabsList, {
+          class: "lane-title tabs",
+          get "aria-label"() {
+            return t("lanes.inspect");
+          },
+          get children() {
+            return [
+              createComponent(TabsTab, {
+                value: "details",
+                get children() {
+                  return t("lanes.details");
+                }
+              }),
+              createComponent(TabsTab, {
+                value: "variables",
+                get children() {
+                  return t("lanes.variables");
+                }
+              }),
+              createComponent(TabsTab, {
+                value: "styles",
+                get children() {
+                  return t("lanes.styles");
+                }
+              }),
+              createComponent(TabsTab, {
+                value: "components",
+                get children() {
+                  return t("lanes.components");
+                }
+              })
+            ];
+          }
+        }),
+        createComponent(TabsPanel, {
+          value: "details",
+          class: "panel"
+        }),
+        createComponent(TabsPanel, {
+          value: "variables",
+          class: "panel"
+        }),
+        createComponent(TabsPanel, {
+          value: "styles",
+          class: "panel"
+        }),
+        createComponent(TabsPanel, {
+          value: "components",
+          class: "panel"
+        })
+      ];
     }
   });
 }
-delegateEvents([
-  "input",
-  "keydown",
-  "click",
-  "pointerdown"
-]);
+function ChatLane() {
+  const [folded, setFolded] = createSignal2(false);
+  const turn = () => {
+    const folding = !folded();
+    setFolded(folding);
+    widen((folding ? -1 : 1) * (CHAT_WIDTH_PX - FOLDED_CHAT_WIDTH_PX));
+  };
+  var _el$4 = _tmpl$33();
+  var _el$5 = _el$4.firstChild;
+  var _el$6 = _el$5.firstChild;
+  var _el$7 = _el$6.firstChild;
+  var _el$8 = _el$5.nextSibling;
+  _el$6._$$click = turn;
+  insert(_el$6, (() => {
+    var _c$ = memo(() => {
+      return !!folded();
+    });
+    return () => {
+      return _c$() ? createComponent(Unfold, {}) : createComponent(Fold, {});
+    };
+  })(), _el$7);
+  insert(_el$7, () => {
+    return t("lanes.chat");
+  });
+  insert(_el$8, createComponent(Chat, {}));
+  effect2(() => {
+    return {
+      e: readShallow(folded() ? "lane chat folded" : "lane chat"),
+      t: `${folded() ? FOLDED_CHAT_WIDTH_PX : CHAT_WIDTH_PX}px`,
+      a: folded() ? "false" : "true",
+      o: folded() ? t("lanes.unfold") : t("lanes.fold"),
+      i: folded()
+    };
+  }, ({ e, t, a, o, i }, _p$) => {
+    className(_el$4, e, _p$?.e);
+    t !== _p$?.t && setStyleProperty(_el$4, "width", t);
+    a !== _p$?.a && setAttribute(_el$6, "aria-expanded", a);
+    o !== _p$?.o && setAttribute(_el$6, "title", o);
+    i !== _p$?.i && setAttribute(_el$8, "hidden", i);
+  });
+  return _el$4;
+}
+function App() {
+  if (innerWidth < LANES_WIDTH_PX)
+    widen(LANES_WIDTH_PX - innerWidth);
+  return createComponent(Preferences, {
+    preferences: [scheme],
+    get children() {
+      var _el$9 = _tmpl$43();
+      var _el$10 = _el$9.firstChild;
+      var _el$11 = _el$10.nextSibling;
+      var _el$12 = _el$11.nextSibling;
+      var _el$13 = _el$12.nextSibling;
+      insert(_el$9, createComponent(Layers, {}), _el$10);
+      insert(_el$9, createComponent(Inspect, {}), _el$11);
+      insert(_el$9, createComponent(ChatLane, {}), _el$12);
+      insert(_el$9, createComponent(Grip, {}), _el$13);
+      return _el$9;
+    }
+  });
+}
+delegateEvents(["pointerdown", "click"]);
 
 // figma/src/ui/index.tsx
 render(() => createComponent(App, {}), document.body);

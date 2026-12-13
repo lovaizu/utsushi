@@ -10,6 +10,8 @@ import {
   Globe as GlobeNode,
   Monitor,
   Moon as MoonNode,
+  PanelRightClose,
+  PanelRightOpen,
   Sun as SunNode,
 } from "lucide";
 
@@ -53,3 +55,9 @@ export const Globe = () => <Icon drawing={GlobeNode} />;
 
 /** An eraser, as its button wipes the talk off the plugin UI. */
 export const Eraser = () => <Icon drawing={EraserNode} />;
+
+/** A panel at the right closing, as its button folds the chat lane away. */
+export const Fold = () => <Icon drawing={PanelRightClose} />;
+
+/** A panel at the right opening, as its button unfolds the chat lane. */
+export const Unfold = () => <Icon drawing={PanelRightOpen} />;

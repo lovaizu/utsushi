@@ -4,6 +4,17 @@ import type { Messages } from "./en";
 
 /** The words of the plugin UI in Japanese. */
 const ja: Messages = {
+  lanes: {
+    layers: "レイヤー",
+    inspect: "選択したレイヤーと ファイルの変数・スタイル・コンポーネント",
+    details: "詳細",
+    variables: "変数",
+    styles: "スタイル",
+    components: "コンポーネント",
+    chat: "チャット",
+    fold: "チャットを畳む",
+    unfold: "チャットを開く",
+  },
   header: {
     system: "システム",
     light: "ライト",
