@@ -14,7 +14,10 @@ const FILE = { name: "Landing page", selection: [{ id: "1:23", name: "Hero" }] }
 // The size of happy-dom's window, which a test that sets its own gives back as it ends.
 const WINDOW = { width: innerWidth, height: innerHeight };
 
+let dispose = () => {};
+
 afterEach(() => {
+  dispose();
   (
     window as unknown as Window & { happyDOM: { setWindowSize: (size: object) => void } }
   ).happyDOM.setWindowSize(WINDOW);
@@ -34,7 +37,7 @@ function shown(): HTMLElement {
   document.body.innerHTML = "";
   const root = document.createElement("div");
   document.body.append(root);
-  render(() => createComponent(App, {}), root);
+  dispose = render(() => createComponent(App, {}), root);
   flush();
   return root;
 }

@@ -19,6 +19,31 @@ const en = {
     fold: "Fold the chat away",
     unfold: "Unfold the chat",
   },
+  layers: {
+    offline: "Connect to Claude Code in the chat to see the layers of the frame selected.",
+    none: "Select a frame in Figma to see its layers.",
+    reading: (frames: string) => `Reading ${frames}…`,
+    failed: (said: string) => `The layers can't be shown: ${said}`,
+    tree: "Layers of the frames selected",
+    legend: "Conditions for building",
+    problemsOnly: "Problems only",
+    noProblems: "No layer has a problem.",
+    conditions: {
+      blocks: "Blocks building",
+      improve: "Can improve",
+      fine: "Fine",
+    },
+    inside: (blocks: number, improve: number, fine: number) =>
+      `Inside: ${blocks} blocking building, ${improve} that can improve, ${fine} fine`,
+    rules: {
+      "no-auto-layout": "Its layers are placed without Auto Layout",
+      "unread-value": "Utsushi couldn't read a value of it",
+      "raw-color": "A color is tied to no variable or style",
+      "raw-spacing": "A gap or a padding is tied to no variable",
+      "raw-radius": "A corner radius is tied to no variable",
+      "no-text-style": "The text has no text style",
+    },
+  },
   header: {
     system: "System",
     light: "Light",

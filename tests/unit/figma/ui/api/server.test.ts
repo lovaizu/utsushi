@@ -5,6 +5,7 @@ import { expect, test } from "bun:test";
 import {
   answer,
   events,
+  judge,
   post,
   Refused,
   WrongVersion,
@@ -48,7 +49,7 @@ test("Given no server, when the plugin UI posts a draft, then it throws TypeErro
 test("Given a message of the run and its reply, when the plugin UI follows the stream, then it gives the ready event, then each event as the server tells it", async () => {
   const server = startServer();
   const id = await post(KEY, DRAFT);
-  const stream = events(KEY, 9, "Landing page");
+  const stream = events(KEY, 10, "Landing page");
 
   const ready = await stream.next();
   await server.tell("/replies", { method: "POST", body: JSON.stringify({ id, reply: "Yes" }) });
@@ -70,7 +71,7 @@ test("Given a message of the run and its reply, when the plugin UI follows the s
 test("Given the server, when the plugin UI follows the stream with another key, then it throws Refused", async () => {
   startServer();
 
-  await expect(events("BBBBBBBBBBBBBBBBBBBBBB", 9, "Landing page").next()).rejects.toBeInstanceOf(
+  await expect(events("BBBBBBBBBBBBBBBBBBBBBB", 10, "Landing page").next()).rejects.toBeInstanceOf(
     Refused,
   );
 });
@@ -80,7 +81,7 @@ test("Given the server, when the plugin UI follows the stream for a plugin main 
 
   await expect(events(KEY, 1, "Landing page").next()).rejects.toThrow(
     new WrongVersion(
-      "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 9",
+      "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 10",
     ),
   );
 });
@@ -92,7 +93,7 @@ test("Given a server that ends the stream after its ready event, when the plugin
     )) as unknown as typeof fetch;
 
   const given = [];
-  for await (const event of events(KEY, 9, "Landing page")) given.push(event);
+  for await (const event of events(KEY, 10, "Landing page")) given.push(event);
 
   expect(given).toEqual([
     {
@@ -104,7 +105,7 @@ test("Given a server that ends the stream after its ready event, when the plugin
 
 test("Given the plugin UI following the stream in a file, when the mod asks a read of that file, then the stream gives the server's ask", async () => {
   const server = startServer();
-  const stream = events(KEY, 9, "Landing page");
+  const stream = events(KEY, 10, "Landing page");
   await stream.next();
 
   void server.tell("/reads", {
@@ -121,7 +122,7 @@ test("Given the plugin UI following the stream in a file, when the mod asks a re
 
 test("Given an ask of the server that waits, when the plugin UI posts the answer under its id, then the server's read takes it", async () => {
   const server = startServer();
-  const stream = events(KEY, 9, "Landing page");
+  const stream = events(KEY, 10, "Landing page");
   await stream.next();
   const reading = server.tell("/reads", {
     method: "POST",
@@ -148,4 +149,58 @@ test("Given the server, when the plugin UI posts an answer with another key, the
   startServer();
 
   await expect(answer("BBBBBBBBBBBBBBBBBBBBBB", "a1", {})).rejects.toBeInstanceOf(Refused);
+});
+
+// The plugin main's answer that the frame 1:1 is gone.
+const GONE = { missing: ["1:1"] };
+
+test("Given the server, when the plugin UI has it judge the capture of a frame, then it gives the frame with its condition", async () => {
+  startServer();
+  const capture = {
+    file: "Landing page",
+    page: { id: "0:1", name: "Home", frames: [{ id: "1:1", name: "Hero" }] },
+    layers: [
+      { id: "1:1", top: "1:1", json: { document: { id: "1:1", name: "Hero", type: "FRAME" } } },
+    ],
+    components: [],
+    variables: [],
+    collections: [],
+    styles: [],
+    modes: "",
+  };
+
+  expect(await judge(KEY, { capture })).toEqual([
+    {
+      id: "1:1",
+      name: "Hero",
+      condition: "fine",
+      reasons: [],
+      inside: { blocks: 0, improve: 0, fine: 0 },
+      children: [],
+    },
+  ]);
+});
+
+test("Given the server, when the plugin UI has it judge a capture with another key, then it throws Refused with the server's words", async () => {
+  startServer();
+
+  await expect(judge("BBBBBBBBBBBBBBBBBBBBBB", GONE)).rejects.toThrow(
+    new Refused("utsushi: refused a request without this server's key"),
+  );
+});
+
+test("Given the server, when the plugin UI has it judge a frame that the file no longer holds, then it throws Error, naming the status and the server's words", async () => {
+  startServer();
+
+  await expect(judge(KEY, GONE)).rejects.toThrow(
+    new Error(
+      "the server answered 422: utsushi: the Figma file holds no layer of the ids 1:1 any longer; select the frame again",
+    ),
+  );
+});
+
+test("Given no server, when the plugin UI has a capture judged, then it throws TypeError", async () => {
+  reachPort(freePort());
+
+  await expect(judge(KEY, GONE)).rejects.toBeInstanceOf(TypeError);
 });

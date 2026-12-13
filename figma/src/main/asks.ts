@@ -9,7 +9,7 @@ import {
   type Ask,
   type Preferences,
 } from "../../../plugins/utsushi/protocol";
-import { captureOf, type CaptureFigma } from "./capture";
+import { captureOf, placeOf, type CaptureFigma } from "./capture";
 import { changedOf, type ChangeFigma } from "./change";
 import { drawnOf, looksOf, type DrawFigma } from "./draw";
 
@@ -53,13 +53,33 @@ function madeOf(figma: Figma, ask: FileAsk): Promise<Answer["answer"]> {
   return changedOf(figma, ask.changes, ask.undo);
 }
 
+function layerOf({ id, name }: BaseNode): { id: string; name: string } {
+  return { id, name };
+}
+
+// Whether `node` lies on the page `page`, at any depth.
+function isOn(page: PageNode, node: BaseNode): boolean {
+  let at = node.parent;
+  while (at !== null && at.type !== "PAGE") at = at.parent;
+  return at?.id === page.id;
+}
+
+// Has Figma select the layers of the ids `ids` that lie on the page shown, as Figma throws where a
+// selection holds a layer of another page.
+async function select(figma: Figma, ids: string[]): Promise<void> {
+  const page = figma.currentPage;
+  const found = await Promise.all(ids.map((id) => figma.getNodeByIdAsync(id)));
+  page.selection = found.filter((node): node is SceneNode => node !== null && isOn(page, node));
+}
+
 /**
  * Answers the ask: to `hello`, this plugin main's version of the protocol, the key kept in the
  * plugin's storage, or null where none is, the file's name, and the preferences kept, or none where
  * none are; to `selection`, the file's name,
- * each layer selected on the page shown, and each layer at the top of that page, each by its id and
- * name, in the order Figma gives them; to `select`, an empty answer, once Figma selects the layers
- * at the top of the page shown that the ask names; to
+ * each layer selected on the page shown, each layer at the top of that page, each by its id and
+ * name, in the order Figma gives them, and each of the latter that holds a layer selected, or is
+ * one, once each, in the order of the selection; to `select`, an empty answer, once Figma selects
+ * the layers of the page shown that the ask names, at any depth; to
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
  * `keep-preferences`, the same of the preferences; to
  * `resize`, an empty answer, once the window is the size asked; to
@@ -87,14 +107,15 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
     return { id: ask.id, answer: { version: VERSION, key, file: figma.root.name, preferences } };
   }
   if (ask.ask === "selection") {
-    const layerOf = ({ id, name }: BaseNode) => ({ id, name });
-    const layers = figma.currentPage.selection.map(layerOf);
-    const frames = figma.currentPage.children.map(layerOf);
-    return { id: ask.id, answer: { file: figma.root.name, layers, frames } };
+    const { selection, children } = figma.currentPage;
+    const layers = selection.map(layerOf);
+    const frames = children.map(layerOf);
+    const tops = new Map(selection.map((layer) => placeOf(layer).top).map((top) => [top.id, top]));
+    const answer = { file: figma.root.name, layers, frames, tops: [...tops.values()].map(layerOf) };
+    return { id: ask.id, answer };
   }
   if (ask.ask === "select") {
-    const page = figma.currentPage;
-    page.selection = page.children.filter((layer) => ask.layers.includes(layer.id));
+    await select(figma, ask.layers);
     return { id: ask.id, answer: {} };
   }
   if (ask.ask === "resize") {

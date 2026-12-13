@@ -15,6 +15,31 @@ const ja: Messages = {
     fold: "チャットを畳む",
     unfold: "チャットを開く",
   },
+  layers: {
+    offline: "チャットで Claude Code につなぐと 選択したフレームのレイヤーが見えます",
+    none: "Figma でフレームを選択すると そのレイヤーが見えます",
+    reading: (frames) => `${frames} を読んでいます…`,
+    failed: (said) => `レイヤーを表示できません: ${said}`,
+    tree: "選択したフレームのレイヤー",
+    legend: "実装できる状態",
+    problemsOnly: "問題のあるレイヤーだけ",
+    noProblems: "問題のあるレイヤーはありません",
+    conditions: {
+      blocks: "実装を妨げる",
+      improve: "改善できる",
+      fine: "問題なし",
+    },
+    inside: (blocks, improve, fine) =>
+      `内側: 実装を妨げる ${blocks}・改善できる ${improve}・問題なし ${fine}`,
+    rules: {
+      "no-auto-layout": "Auto Layout なしでレイヤーを並べている",
+      "unread-value": "Utsushi が読めない値がある",
+      "raw-color": "色が変数にもスタイルにも結び付いていない",
+      "raw-spacing": "間隔か余白が変数に結び付いていない",
+      "raw-radius": "角の丸みが変数に結び付いていない",
+      "no-text-style": "テキストスタイルがない",
+    },
+  },
   header: {
     system: "システム",
     light: "ライト",

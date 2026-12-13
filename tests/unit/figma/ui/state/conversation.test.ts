@@ -9,6 +9,7 @@ import {
   emptyTalk,
   entries,
   giveKey,
+  judgeLayers,
   noticeOf,
   send,
   status,
@@ -100,7 +101,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
 
   expect(status()).toEqual({
     is: "wrong-version",
-    said: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 9",
+    said: "utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 10",
   });
 });
 
@@ -390,4 +391,62 @@ test("Given the plugin UI connected, when a server of another key takes the empt
   flush();
 
   expect(status()).toEqual({ is: "asking-key", isRefused: true });
+});
+
+// The plugin main's capture of the frame Hero, which holds no layer.
+const HERO_CAPTURED = {
+  capture: {
+    file: "Landing page",
+    page: { id: "0:1", name: "Home", frames: [{ id: "1:1", name: "Hero" }] },
+    layers: [
+      { id: "1:1", top: "1:1", json: { document: { id: "1:1", name: "Hero", type: "FRAME" } } },
+    ],
+    components: [],
+    variables: [],
+    collections: [],
+    styles: [],
+    modes: "",
+  },
+};
+
+test("Given the plugin UI connected, when it has the server judge the capture of a frame, then it gives the frame with its condition", async () => {
+  startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+
+  expect(await judgeLayers(HERO_CAPTURED)).toEqual([
+    {
+      id: "1:1",
+      name: "Hero",
+      condition: "fine",
+      reasons: [],
+      inside: { blocks: 0, improve: 0, fine: 0 },
+      children: [],
+    },
+  ]);
+});
+
+test("Given the plugin UI connected, when a server of another key takes the capture to judge, then it gives nothing, and asks the designer for the key", async () => {
+  startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+  startServer("BBBBBBBBBBBBBBBBBBBBBB");
+
+  const judged = await judgeLayers(HERO_CAPTURED);
+  flush();
+
+  expect(judged).toBeUndefined();
+  expect(status()).toEqual({ is: "asking-key", isRefused: true });
+});
+
+test("Given the plugin UI connected, when it has the server judge what Figma failed to capture, then it rejects with the server's words", async () => {
+  startServer();
+  openIn({ ...FILE, key: KEY });
+  await connected();
+
+  await expect(judgeLayers({ failed: "Error: export failed" })).rejects.toThrow(
+    new Error(
+      "the server answered 422: utsushi: Figma failed to capture the frame, saying: Error: export failed; mend its layers in Figma, and select it again",
+    ),
+  );
 });

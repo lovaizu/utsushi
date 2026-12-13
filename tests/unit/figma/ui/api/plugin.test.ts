@@ -37,9 +37,9 @@ test("Given two asks waiting, when Figma's window hands the answer of the second
   const second = ask("selection", {});
   const id = (posted[1]![0] as { pluginMessage: { id: number } }).pluginMessage.id;
 
-  hand({ id, answer: { file: "Landing page", layers: [], frames: [] } });
+  hand({ id, answer: { file: "Landing page", layers: [], frames: [], tops: [] } });
 
-  expect(await second).toEqual({ file: "Landing page", layers: [], frames: [] });
+  expect(await second).toEqual({ file: "Landing page", layers: [], frames: [], tops: [] });
   expect(first).toBeUndefined();
 });
 

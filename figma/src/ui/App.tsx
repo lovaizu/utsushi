@@ -9,6 +9,7 @@ import { ask } from "./api/plugin";
 import { Chat } from "./Chat";
 import { t } from "./i18n/language";
 import { Fold, Unfold } from "./Icons";
+import { Layers } from "./Layers";
 import { scheme } from "./state/preferences";
 
 // The width of the window in which the three lanes show side by side, the tree and the chat at their
@@ -46,21 +47,6 @@ function Grip() {
     grip.addEventListener("pointerup", end);
   };
   return <div class="grip" title={t("grip")} aria-hidden="true" onPointerDown={start} />;
-}
-
-// The left lane, under its name.
-function Layers() {
-  return (
-    <section class="lane layers" aria-labelledby="layers-title">
-      <h2 id="layers-title" class="lane-title">
-        {t("lanes.layers")}
-      </h2>
-      {/* TODO(rn@ccpm): the layer tree of the frame selected in Figma, each layer marked with its
-          condition for building by shape and words as well as color, each parent with the count of
-          each condition inside it, a filter to show only layers with a problem, and a click that
-          selects the layer in Figma (task 028). */}
-    </section>
-  );
 }
 
 // The middle lane, as tabs, so that the designer turns between the layer selected and what the file

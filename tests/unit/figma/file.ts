@@ -8,9 +8,11 @@ import type { Figma } from "../../../figma/src/main/asks";
  * A layer of a test's file: its id, name, and type; its layers; for a text, its vertical trim,
  * hanging punctuation, hanging list, and text wrap, as Figma's leadingTrim, hangingPunctuation,
  * hangingList, and textWrapStyle give them, figma.mixed being any symbol; for a use of a component,
- * the id of the component it uses; the SVG and the PNG that Figma draws of it, where the case names them; and what Figma
- * says where it fails to export the layer, where the case has it fail. Its export in the format
- * JSON_REST_V1 holds its id, name, type, and the ids of its layers, as `document`.
+ * the id of the component it uses; the SVG and the PNG that Figma draws of it, where the case names them; what Figma
+ * says where it fails to export the layer, where the case has it fail; and the fields of its export
+ * besides, as Figma's REST API names them, such as its layoutMode, where the case names them. Its
+ * export in the format JSON_REST_V1 holds its id, name, type, those fields, and its layers, as
+ * `document`.
  */
 export type Shape = {
   id: string;
@@ -25,11 +27,12 @@ export type Shape = {
   svg?: string;
   png?: Uint8Array;
   fails?: string;
+  values?: Record<string, unknown>;
 };
 
 /**
  * What a test's file holds: the key kept in the plugin's storage, its name, and the selection, each
- * a layer of its pages by its id, or a layer of its own; its pages, the first of them shown, and
+ * a layer of its pages by its id, or a layer of its own at the top of its first page; its pages, the first of them shown, and
  * each other one not loaded until the plugin loads it; its
  * variables, collections, text styles, and effect styles, each with the fields that the case names;
  * the plugin data of its widths and themes; and the bytes of each picture, by its image hash.
@@ -62,8 +65,8 @@ function descendantsOf(node: Node): Node[] {
 }
 
 function documentOf(node: Node): object {
-  const { id, name, type, children } = node;
-  return { id, name, type, children: children?.map(documentOf) };
+  const { id, name, type, values, children } = node;
+  return { id, name, type, ...values, children: children?.map(documentOf) };
 }
 
 // What Figma throws where the plugin reads the layers of a page that it hasn't loaded, as the
@@ -135,7 +138,7 @@ export function figmaOf(file: File): Figma & {
   root.children = pages;
   const selection = file.selection.map((each) => {
     const node = nodes.get(each.id);
-    return node === undefined ? each : apiOf(node, nodes);
+    return node === undefined ? { ...each, parent: apiOf(pages[0]!, nodes) } : apiOf(node, nodes);
   });
   return {
     storage,

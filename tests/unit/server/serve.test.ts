@@ -76,7 +76,7 @@ async function read(reader: ReadableStreamDefaultReader<string>, events: number)
 // Opens the stream as the plugin UI does.
 async function follow(served: Served): Promise<ReadableStreamDefaultReader<string>> {
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "9", "X-Utsushi-File": "Landing%20page" },
+    headers: { "X-Utsushi-Version": "10", "X-Utsushi-File": "Landing%20page" },
   });
   return response.body!.pipeThrough(new TextDecoderStream()).getReader();
 }
@@ -224,7 +224,7 @@ test("Given the server, when the plugin UI connects, then it answers 200 with a 
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "9", "X-Utsushi-File": "Landing%20page" },
+    headers: { "X-Utsushi-Version": "10", "X-Utsushi-File": "Landing%20page" },
   });
 
   expect({
@@ -498,7 +498,7 @@ test("Given a plugin UI that connects without naming its file, when the server t
   const served = started();
 
   const response = await served.askWithKey("/api/events", {
-    headers: { "X-Utsushi-Version": "9" },
+    headers: { "X-Utsushi-Version": "10" },
   });
 
   expect({ status: response.status, text: await response.text() }).toEqual({
@@ -534,6 +534,77 @@ test("Given a frame that the file no longer holds, when the mod asks a read of i
   expect({ status: response.status, text: await response.text() }).toEqual({
     status: 422,
     text: 'utsushi: the Figma file "Landing page" holds no layer of the ids 1:1 any longer; ask the designer to select the layers again',
+  });
+});
+
+// Posts the plugin main's answer `answer` to an ask of a capture, as the plugin UI does for the
+// layers' conditions.
+function judged(served: Served, answer: unknown): Promise<Response> {
+  return served.askWithKey("/api/conditions", { method: "POST", body: JSON.stringify(answer) });
+}
+
+test("Given the capture of a frame without Auto Layout that holds a text, when the plugin UI posts it for the layers' conditions, then the server answers 200 with the condition of each layer", async () => {
+  const served = started();
+  const title = { id: "1:2", name: "Title", type: "TEXT", style: { lineHeightPx: 24 } };
+  const hero = { ...HERO, children: [title] };
+  const capture = { ...CAPTURE, layers: [{ id: "1:1", top: "1:1", json: { document: hero } }] };
+
+  const response = await judged(served, { capture });
+
+  expect({ status: response.status, body: await response.json() }).toEqual({
+    status: 200,
+    body: [
+      {
+        id: "1:1",
+        name: "Hero",
+        condition: "blocks",
+        reasons: ["no-auto-layout"],
+        inside: { blocks: 0, improve: 1, fine: 0 },
+        children: [
+          {
+            id: "1:2",
+            name: "Title",
+            condition: "improve",
+            reasons: ["no-text-style"],
+            inside: { blocks: 0, improve: 0, fine: 0 },
+            children: [],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("Given a frame that the file no longer holds, when the plugin UI posts the plugin main's answer for the layers' conditions, then the server answers 422, naming the frame", async () => {
+  const served = started();
+
+  const response = await judged(served, { missing: ["1:1"] });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 422,
+    text: "utsushi: the Figma file holds no layer of the ids 1:1 any longer; select the frame again",
+  });
+});
+
+test("Given a frame that Figma failed to capture, when the plugin UI posts the plugin main's answer for the layers' conditions, then the server answers 422 with what Figma said", async () => {
+  const served = started();
+
+  const response = await judged(served, { failed: "Error: export failed" });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 422,
+    text: "utsushi: Figma failed to capture the frame, saying: Error: export failed; mend its layers in Figma, and select it again",
+  });
+});
+
+test("Given the server, when the plugin UI posts what isn't a capture for the layers' conditions, then it answers 400, naming what a capture takes", async () => {
+  const served = started();
+
+  const response = await judged(served, { layers: [] });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: a capture must be the plugin main\'s answer to an ask "capture": { "capture": { "layers": [...], ... } }, { "missing": [<id>, ...] }, or { "failed": <what Figma said> }',
   });
 });
 

@@ -4,14 +4,17 @@
 import {
   ANSWERS_PATH,
   COMMANDS_PATH,
+  CONDITIONS_PATH,
   EVENTS_PATH,
   FILE_HEADER,
   KEY_HEADER,
   MESSAGES_PATH,
   TALK_PATH,
   VERSION_HEADER,
+  type Answers,
   type Command,
   type Draft,
+  type LayerCondition,
   type ServerEvents,
 } from "../../../../plugins/utsushi/protocol";
 
@@ -91,6 +94,21 @@ export async function order(key: string, command: Command): Promise<void> {
  */
 export async function empty(key: string): Promise<void> {
   await checked(await fetch(TALK_PATH, { method: "DELETE", headers: { [KEY_HEADER]: key } }));
+}
+
+/**
+ * The condition of each layer of the frames that the plugin main captured, as the server under
+ * `key` judges them, so that the decision lies in code that a test runs without Figma.
+ */
+export async function judge(key: string, capture: Answers["capture"]): Promise<LayerCondition[]> {
+  const response = await checked(
+    await fetch(CONDITIONS_PATH, {
+      method: "POST",
+      headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
+      body: JSON.stringify(capture),
+    }),
+  );
+  return (await response.json()) as LayerCondition[];
 }
 
 // One server-sent event, as the server's conversation.ts writes each block of the stream.

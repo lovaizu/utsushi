@@ -1735,7 +1735,108 @@ function bindFindable(el, panel) {
     el.removeEventListener("beforematch", panel.reveal);
   }, { check: keep });
 }
-var init_panel = () => {};
+function bindPanel(el, panel) {
+  const cleanups = [];
+  const size = (height, width = height) => panel.size(el, height, width);
+  const shown = () => panel.isOpen() || panel.isExiting();
+  const findable = bindFindable(el, {
+    shown,
+    findable: panel.isFindable,
+    reveal: panel.reveal
+  });
+  cleanups.push(findable);
+  let stop;
+  const halt = () => {
+    stop?.();
+    stop = undefined;
+  };
+  const opening = () => {
+    halt();
+    const how = panel.opening();
+    if (how !== "animate") {
+      const finish = () => {
+        for (const animation of el.getAnimations()) {
+          animation.finish();
+        }
+      };
+      if (how === "mount") {
+        const frame = requestAnimationFrame(finish);
+        stop = () => cancelAnimationFrame(frame);
+      } else {
+        finish();
+      }
+      size("auto");
+      if (how === "instant") {
+        panel.settled(true);
+      }
+      return;
+    }
+    el.removeAttribute("hidden");
+    el.removeAttribute("data-closed");
+    el.setAttribute("data-open", "");
+    stop = animateIn(el, () => {
+      stop = undefined;
+      size("auto");
+      panel.settled(true);
+    });
+    size(`${el.scrollHeight}px`, `${el.scrollWidth}px`);
+  };
+  const closing = () => {
+    halt();
+    if (el.contains(document.activeElement)) {
+      panel.trigger()?.focus({ preventScroll: true });
+    }
+    if (!panel.isExiting()) {
+      size("0px");
+      panel.settled(false);
+      return;
+    }
+    el.removeAttribute("data-open");
+    el.setAttribute("data-closed", "");
+    const style = getComputedStyle(el);
+    size(style.height, style.width);
+    el.offsetHeight;
+    stop = animateOut(el, () => {
+      size("0px");
+      panel.exited();
+      panel.settled(false);
+    });
+  };
+  let open = panel.isOpen();
+  if (open) {
+    opening();
+  } else {
+    size("0px");
+  }
+  cleanups.push(panel.subscribe(() => {
+    findable.check();
+    if (panel.isOpen() === open) {
+      return;
+    }
+    open = !open;
+    if (open) {
+      opening();
+    } else {
+      closing();
+    }
+  }));
+  cleanups.push(halt);
+  return () => cleanups.forEach((cleanup) => cleanup());
+}
+function stateAndRenders(store, part) {
+  return (listener) => {
+    const offState = store.subscribe(listener);
+    const offProps = onProps(part, listener);
+    return () => {
+      offState();
+      offProps();
+    };
+  };
+}
+var init_panel = __esm(() => {
+  init_part();
+  init_presence();
+});
 
 // node_modules/@ui-sdk/core/dist/foundation/motion/rubber-band.js
 function rubberBand(overshoot, dimension, coefficient = iosRubberBandCoefficient) {
@@ -12663,6 +12764,9 @@ function normalize2(text) {
   }
   return folded.trim();
 }
+function isTypeaheadKey(event) {
+  return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+}
 function collectText(node) {
   let text = "";
   for (let child = node.firstChild;child; child = child.nextSibling) {
@@ -12732,6 +12836,159 @@ function createTypeahead(timeout = 500) {
     return scan(labels, query, searchStart(current, query));
   }
   return Object.assign(search, { reset, active: () => query.length > 0 });
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/selection/listbox-range.js
+function keysBetween(order, from, to) {
+  const start = order.indexOf(from);
+  const end = order.indexOf(to);
+  if (start === -1 || end === -1) {
+    return [];
+  }
+  return order.slice(Math.min(start, end), Math.max(start, end) + 1);
+}
+function rangeSelection(order, anchor, to, {
+  additive,
+  selectable
+}) {
+  const range = keysBetween(order, anchor.key, to).filter(selectable);
+  const base = additive ? anchor.base : [];
+  const kept = new Set(base);
+  return [...base, ...range.filter((key) => !kept.has(key))];
+}
+function toggledKeys(selected, key) {
+  return selected.includes(key) ? selected.filter((item) => item !== key) : [...selected, key];
+}
+function allToggled(selected, selectable) {
+  const current = new Set(selected);
+  if (selectable.length && selectable.every((key) => current.has(key))) {
+    const removed = new Set(selectable);
+    return selected.filter((key) => !removed.has(key));
+  }
+  return [...selected, ...selectable.filter((key) => !current.has(key))];
+}
+function isSameKeys(a, b) {
+  return a.length === b.length && a.every((key, index) => key === b[index]);
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/selection/selection-model.js
+function createKeySelection(config) {
+  const { keys, set, order, selectable } = config;
+  let anchor = null;
+  return {
+    toggle(key, why) {
+      if (!selectable(key)) {
+        return;
+      }
+      const next = toggledKeys(keys(), key);
+      if (set(next, why)) {
+        anchor = { key, base: next };
+      }
+    },
+    replace(key, why) {
+      if (!selectable(key)) {
+        return;
+      }
+      if (!isSameKeys(keys(), [key]) && !set([key], why)) {
+        return;
+      }
+      anchor = { key, base: [key] };
+    },
+    extend(to, { from, additive }, why) {
+      const list = order();
+      if (!anchor || !list.includes(anchor.key)) {
+        anchor = { key: from ?? to, base: keys() };
+      }
+      const next = rangeSelection(list, anchor, to, { additive, selectable });
+      if (!isSameKeys(next, keys())) {
+        set(next, why);
+      }
+    },
+    toggleAll(why) {
+      const next = allToggled(keys(), order().filter(selectable));
+      if (!isSameKeys(next, keys())) {
+        set(next, why);
+      }
+    },
+    anchor: () => anchor?.key ?? null,
+    setAnchor(key) {
+      anchor = key === null ? null : { key, base: [...keys()] };
+    },
+    resetAnchor() {
+      anchor = null;
+    }
+  };
+}
+function sameMembers(a, b) {
+  const members = new Set(b);
+  return a.length === b.length && a.every((key) => members.has(key));
+}
+function createSelection(context, options) {
+  const { store } = context;
+  const keys = () => store.get()[options.key] ?? [];
+  const multiple = () => options.multiple?.() ?? false;
+  const selectable = (key) => options.selectable?.(key) ?? true;
+  let requested = null;
+  const model = createKeySelection({
+    keys,
+    order: options.order,
+    selectable,
+    set(next, why) {
+      requested = next;
+      const done = options.set(next, why);
+      if (!done) {
+        requested = null;
+      }
+      return done;
+    }
+  });
+  let previous = keys();
+  context.onDestroy(store.subscribe(() => {
+    const current = keys();
+    if (current === previous) {
+      return;
+    }
+    const kept = sameMembers(current, previous);
+    previous = current;
+    if (kept) {
+      return;
+    }
+    const own = requested !== null && sameMembers(requested, current);
+    requested = null;
+    if (!own || !current.length) {
+      model.resetAnchor();
+    }
+  }));
+  return {
+    isSelected: (key) => keys().includes(key),
+    choose: (key, why) => model.replace(key, why),
+    toggle(key, why) {
+      if (multiple()) {
+        return model.toggle(key, why);
+      }
+      if (!selectable(key)) {
+        return;
+      }
+      if (isSameKeys(keys(), [key])) {
+        model.toggle(key, why);
+      } else {
+        model.replace(key, why);
+      }
+    },
+    extend(key, why) {
+      if (!multiple()) {
+        return model.replace(key, why);
+      }
+      model.extend(key, { from: why.from ?? null, additive: why.additive ?? true }, why);
+    },
+    toggleAll(why) {
+      if (multiple()) {
+        model.toggleAll(why);
+      }
+    },
+    anchor: model.anchor,
+    setAnchor: model.setAnchor
+  };
 }
 
 // node_modules/@ui-sdk/core/dist/foundation/focus/collection.js
@@ -13163,6 +13420,230 @@ function matchesShortcut(event, shortcut, apple2 = isApple()) {
 }
 function hasCommandModifier(keys) {
   return /(^|\+)(Meta|Control|Alt)(\+|$)/.test(ariaKeyshortcuts(keys, true));
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/lists/tree-collection.js
+init_store();
+function createTreeCollection(nodes) {
+  const entries = /* @__PURE__ */ new Map;
+  const roots = [];
+  for (const node of nodes) {
+    if (entries.has(node.key)) {
+      continue;
+    }
+    entries.set(node.key, {
+      parent: node.parent,
+      children: [],
+      branch: !!node.branch,
+      index: 0
+    });
+  }
+  for (const [key, entry] of entries) {
+    const parent2 = entry.parent === null ? undefined : entries.get(entry.parent);
+    if (!parent2) {
+      entry.parent = null;
+    }
+    const siblings = parent2 ? parent2.children : roots;
+    entry.index = siblings.push(key);
+  }
+  const none = [];
+  const children = (key) => key === null ? roots : entries.get(key)?.children ?? none;
+  const parent = (key) => entries.get(key)?.parent ?? null;
+  function ancestors(key) {
+    const found = [];
+    for (let up = parent(key);up !== null; up = parent(up)) {
+      found.unshift(up);
+    }
+    return found;
+  }
+  function walk(key, enter, into) {
+    for (const child of children(key)) {
+      into.push(child);
+      if (enter(child)) {
+        walk(child, enter, into);
+      }
+    }
+    return into;
+  }
+  let lastExpanded;
+  let lastVisible = none;
+  return {
+    size: entries.size,
+    has: (key) => entries.has(key),
+    parent,
+    children,
+    isBranch: (key) => {
+      const entry = entries.get(key);
+      return !!entry && (entry.branch || entry.children.length > 0);
+    },
+    level: (key) => ancestors(key).length + 1,
+    position(key) {
+      const entry = entries.get(key);
+      if (!entry) {
+        return { index: 0, size: 0 };
+      }
+      return { index: entry.index, size: children(entry.parent).length };
+    },
+    ancestors,
+    descendants: (key) => walk(key, () => true, []),
+    keys: () => walk(null, () => true, []),
+    visible(expanded) {
+      if (lastExpanded && sameValue(lastExpanded, expanded)) {
+        return lastVisible;
+      }
+      const open = new Set(expanded);
+      lastExpanded = [...expanded];
+      return lastVisible = walk(null, (key) => open.has(key), []);
+    }
+  };
+}
+function treeDataNodes(items) {
+  const nodes = [];
+  const add = (list, parent) => {
+    for (const item of list) {
+      nodes.push({
+        key: item.value,
+        parent,
+        branch: item.children !== undefined,
+        item
+      });
+      if (item.children) {
+        add(item.children, item.value);
+      }
+    }
+  };
+  add(items, null);
+  return nodes;
+}
+function treeFromPaths(paths) {
+  const top = [];
+  const folders = /* @__PURE__ */ new Map;
+  const folder = (path, label, into) => {
+    let children = folders.get(path);
+    if (!children) {
+      folders.set(path, children = []);
+      into.push({ value: path, label, children });
+    }
+    return children;
+  };
+  for (const path of paths) {
+    const segments = path.split("/");
+    const isFolder = segments.at(-1) === "";
+    if (isFolder) {
+      segments.pop();
+    }
+    let into = top;
+    let prefix = "";
+    segments.forEach((segment, index) => {
+      prefix = prefix ? `${prefix}/${segment}` : segment;
+      if (index < segments.length - 1 || isFolder) {
+        into = folder(prefix, segment, into);
+      } else if (!into.some((item) => item.value === prefix)) {
+        into.push({ value: prefix, label: segment });
+      }
+    });
+  }
+  const foldersFirst = (items) => [
+    ...items.filter((item) => item.children),
+    ...items.filter((item) => !item.children)
+  ].map((item) => item.children ? { ...item, children: foldersFirst(item.children) } : item);
+  return foldersFirst(top);
+}
+
+// node_modules/@ui-sdk/core/dist/foundation/lists/tree-checked.js
+var isLeaf = (tree, key) => tree.children(key).length === 0;
+function checkedLeaves(tree, value) {
+  const leaves = /* @__PURE__ */ new Set;
+  for (const key of value) {
+    if (!tree.has(key)) {
+      continue;
+    }
+    if (isLeaf(tree, key)) {
+      leaves.add(key);
+    } else {
+      for (const below of tree.descendants(key)) {
+        if (isLeaf(tree, below)) {
+          leaves.add(below);
+        }
+      }
+    }
+  }
+  return leaves;
+}
+function treeCheckedStates(tree, value, strategy = "leaf") {
+  const states = /* @__PURE__ */ new Map;
+  if (strategy === "independent") {
+    for (const key of value) {
+      states.set(key, true);
+    }
+    return (key) => states.get(key) ?? false;
+  }
+  const leaves = checkedLeaves(tree, value);
+  const count = (key) => {
+    if (isLeaf(tree, key)) {
+      const checked2 = leaves.has(key);
+      if (checked2) {
+        states.set(key, true);
+      }
+      return [1, checked2 ? 1 : 0];
+    }
+    let total = 0;
+    let checked = 0;
+    for (const child of tree.children(key)) {
+      const [childTotal, childChecked] = count(child);
+      total += childTotal;
+      checked += childChecked;
+    }
+    if (checked) {
+      states.set(key, checked === total ? true : "indeterminate");
+    }
+    return [total, checked];
+  };
+  for (const root of tree.children(null)) {
+    count(root);
+  }
+  return (key) => states.get(key) ?? false;
+}
+function report(tree, leaves, strategy) {
+  const state = treeCheckedStates(tree, [...leaves], "leaf");
+  const keys = tree.keys();
+  if (strategy === "leaf") {
+    return keys.filter((key) => leaves.has(key));
+  }
+  if (strategy === "branch") {
+    return keys.filter((key) => state(key) === true);
+  }
+  return keys.filter((key) => {
+    if (state(key) !== true) {
+      return false;
+    }
+    const parent = tree.parent(key);
+    return parent === null || state(parent) !== true;
+  });
+}
+function toggleTreeChecked(tree, value, key, {
+  strategy = "leaf",
+  checkable = () => true
+} = {}) {
+  if (!checkable(key)) {
+    return [...value];
+  }
+  if (strategy === "independent") {
+    return value.includes(key) ? value.filter((checked) => checked !== key) : [...value, key];
+  }
+  const leaves = checkedLeaves(tree, value);
+  const below = isLeaf(tree, key) ? [key] : tree.descendants(key).filter((node) => isLeaf(tree, node));
+  const depth = tree.ancestors(key).length + 1;
+  const affected = below.filter((leaf) => checkable(leaf) && tree.ancestors(leaf).slice(depth).every((node) => checkable(node)));
+  const check = !affected.every((leaf) => leaves.has(leaf));
+  for (const leaf of affected) {
+    if (check) {
+      leaves.add(leaf);
+    } else {
+      leaves.delete(leaf);
+    }
+  }
+  return report(tree, leaves, strategy);
 }
 
 // node_modules/@ui-sdk/core/dist/foundation/focus/roving-focus.js
@@ -13622,6 +14103,61 @@ function bindTabStop(el, wanted, {
   return { check, stop: () => observer.disconnect() };
 }
 
+// node_modules/@ui-sdk/core/dist/foundation/focus/focus-recovery.js
+function createFocusRecovery(options) {
+  const bound = /* @__PURE__ */ new WeakMap;
+  let holder = null;
+  const innermost = (node) => {
+    for (let el = node instanceof Element ? node : null;el; el = el.parentElement) {
+      if (bound.has(el)) {
+        return el;
+      }
+    }
+    return null;
+  };
+  return {
+    bind(el, part) {
+      bound.set(el, part);
+      const focusin = (event) => {
+        if (innermost(event.target) === el) {
+          holder = el;
+        }
+      };
+      const focusout = () => queueMicrotask(() => {
+        if (holder === el && el.isConnected && !el.contains(document.activeElement)) {
+          holder = null;
+        }
+      });
+      el.addEventListener("focusin", focusin);
+      el.addEventListener("focusout", focusout);
+      return () => {
+        el.removeEventListener("focusin", focusin);
+        el.removeEventListener("focusout", focusout);
+        bound.delete(el);
+        const active = typeof document === "undefined" ? null : document.activeElement;
+        const held = el.contains(active) || holder === el && (!active || active === document.body);
+        if (holder === el) {
+          holder = null;
+        }
+        if (!held) {
+          return;
+        }
+        const lost = { key: part.key, props: part.props, el };
+        queueMicrotask(() => {
+          const now = document.activeElement;
+          if (now && now !== document.body && now.isConnected && !el.contains(now)) {
+            return;
+          }
+          const target = options.fallback(lost);
+          if (target?.isConnected) {
+            target.focus({ preventScroll: true });
+          }
+        });
+      };
+    }
+  };
+}
+
 // node_modules/@ui-sdk/core/dist/foundation/kernel/elements.js
 function elements(context, slot) {
   const bound = [...context.parts()].filter((part) => part.slot === slot && !!part.el?.isConnected);
@@ -13874,7 +14410,7 @@ function markClosed(target) {
 function lastClosed() {
   return realm.closed;
 }
-function report() {
+function report2() {
   if (!dev) {
     return;
   }
@@ -13930,7 +14466,7 @@ function pushLayer(layer) {
   layer.order = realm.pushed;
   realm.stack.push(layer);
   const stopListening = listenIn(documentOf(layer));
-  report();
+  report2();
   let popped = false;
   return () => {
     if (popped) {
@@ -13942,7 +14478,7 @@ function pushLayer(layer) {
       realm.stack.splice(index, 1);
     }
     stopListening();
-    report();
+    report2();
   };
 }
 
@@ -18483,6 +19019,67 @@ var menuPreset = {
   presentation: sheetPresentation
 };
 
+// node_modules/@ui-sdk/core/dist/foundation/forms/form.js
+var moves = /* @__PURE__ */ new WeakMap;
+function watchFieldsets(el, onChange) {
+  let disabled;
+  let observer;
+  let active = true;
+  const check = () => {
+    let lastFieldset = null;
+    let now = false;
+    for (let node = el.parentElement;node; node = node.parentElement) {
+      if (node instanceof HTMLFieldSetElement) {
+        lastFieldset = node;
+        if (!now && node.disabled) {
+          const legend = node.querySelector(":scope > legend");
+          if (!legend?.contains(el)) {
+            now = true;
+          }
+        }
+      }
+    }
+    if (lastFieldset && typeof MutationObserver !== "undefined") {
+      observer ??= new MutationObserver(check);
+      observer.disconnect();
+      for (let node = el.parentElement;node; node = node.parentElement) {
+        observer.observe(node, {
+          childList: true,
+          attributeFilter: ["disabled"]
+        });
+        if (node === lastFieldset) {
+          break;
+        }
+      }
+    } else {
+      observer?.disconnect();
+    }
+    if (now !== disabled) {
+      onChange(disabled = now);
+    }
+  };
+  const watch = () => {
+    if (!active) {
+      return;
+    }
+    check();
+    moves.set(el, check);
+  };
+  if (el.isConnected) {
+    watch();
+  } else {
+    queueMicrotask(watch);
+  }
+  return () => {
+    active = false;
+    observer?.disconnect();
+    moves.delete(el);
+  };
+}
+var isDisabled = (state) => state.disabled || state.formDisabled;
+var watchFormDisabled = (el, store) => watchFieldsets(el, (formDisabled) => store.set({ formDisabled }));
+var labelCount = globalThis[/* @__PURE__ */ Symbol.for("ui-sdk.label-ids@1")] ??= { count: 0 };
+
 // node_modules/@ui-sdk/core/dist/components/menu/menu-parts.js
 init_dev_stub();
 init_env();
@@ -21181,6 +21778,13 @@ function usePart(handle, slot, part = noProps, props = {}, tag = "div") {
 function useNearest(primitive) {
   return useContext(scopeOf2(primitive))?.handle;
 }
+function useHandle(primitive) {
+  const handle = useNearest(primitive);
+  if (!handle) {
+    throw new Error(`A ${primitive.name} part must be used inside its root.`);
+  }
+  return handle;
+}
 function providePrimitive(handle, children2) {
   const Scope = scopeOf2(handle.primitive);
   const scope = {
@@ -22535,6 +23139,7 @@ var MESSAGES_PATH = "/api/messages";
 var ANSWERS_PATH = "/api/answers";
 var COMMANDS_PATH = "/api/commands";
 var TALK_PATH = "/api/talk";
+var CONDITIONS_PATH = "/api/conditions";
 
 // figma/src/ui/api/server.ts
 class Refused extends Error {
@@ -22577,6 +23182,14 @@ async function order(key, command) {
 }
 async function empty(key) {
   await checked(await fetch(TALK_PATH, { method: "DELETE", headers: { [KEY_HEADER]: key } }));
+}
+async function judge2(key, capture) {
+  const response = await checked(await fetch(CONDITIONS_PATH, {
+    method: "POST",
+    headers: { [KEY_HEADER]: key, "Content-Type": "application/json" },
+    body: JSON.stringify(capture)
+  }));
+  return await response.json();
 }
 function eventOf(block) {
   const [, event, data] = /^event: (.*)\ndata: (.*)$/.exec(block);
@@ -22655,6 +23268,30 @@ var en = {
     fold: "Fold the chat away",
     unfold: "Unfold the chat"
   },
+  layers: {
+    offline: "Connect to Claude Code in the chat to see the layers of the frame selected.",
+    none: "Select a frame in Figma to see its layers.",
+    reading: (frames) => `Reading ${frames}…`,
+    failed: (said) => `The layers can't be shown: ${said}`,
+    tree: "Layers of the frames selected",
+    legend: "Conditions for building",
+    problemsOnly: "Problems only",
+    noProblems: "No layer has a problem.",
+    conditions: {
+      blocks: "Blocks building",
+      improve: "Can improve",
+      fine: "Fine"
+    },
+    inside: (blocks, improve, fine) => `Inside: ${blocks} blocking building, ${improve} that can improve, ${fine} fine`,
+    rules: {
+      "no-auto-layout": "Its layers are placed without Auto Layout",
+      "unread-value": "Utsushi couldn't read a value of it",
+      "raw-color": "A color is tied to no variable or style",
+      "raw-spacing": "A gap or a padding is tied to no variable",
+      "raw-radius": "A corner radius is tied to no variable",
+      "no-text-style": "The text has no text style"
+    }
+  },
   header: {
     system: "System",
     light: "Light",
@@ -22731,6 +23368,30 @@ var ja = {
     chat: "チャット",
     fold: "チャットを畳む",
     unfold: "チャットを開く"
+  },
+  layers: {
+    offline: "チャットで Claude Code につなぐと 選択したフレームのレイヤーが見えます",
+    none: "Figma でフレームを選択すると そのレイヤーが見えます",
+    reading: (frames) => `${frames} を読んでいます…`,
+    failed: (said) => `レイヤーを表示できません: ${said}`,
+    tree: "選択したフレームのレイヤー",
+    legend: "実装できる状態",
+    problemsOnly: "問題のあるレイヤーだけ",
+    noProblems: "問題のあるレイヤーはありません",
+    conditions: {
+      blocks: "実装を妨げる",
+      improve: "改善できる",
+      fine: "問題なし"
+    },
+    inside: (blocks, improve, fine) => `内側: 実装を妨げる ${blocks}・改善できる ${improve}・問題なし ${fine}`,
+    rules: {
+      "no-auto-layout": "Auto Layout なしでレイヤーを並べている",
+      "unread-value": "Utsushi が読めない値がある",
+      "raw-color": "色が変数にもスタイルにも結び付いていない",
+      "raw-spacing": "間隔か余白が変数に結び付いていない",
+      "raw-radius": "角の丸みが変数に結び付いていない",
+      "no-text-style": "テキストスタイルがない"
+    }
   },
   header: {
     system: "システム",
@@ -22993,6 +23654,14 @@ async function emptyTalk() {
     await empty(key);
   } catch (error) {
     setStatus(statusOf(error));
+  }
+}
+async function judgeLayers(capture) {
+  try {
+    return await judge2(key, capture);
+  } catch (error) {
+    setStatus(statusOf(error));
+    return;
   }
 }
 
@@ -33954,11 +34623,1676 @@ delegateEvents([
   "click"
 ]);
 
+// node_modules/@ui-sdk/core/dist/components/tree/tree.js
+init_panel();
+init_selects();
+
+// node_modules/@ui-sdk/core/dist/components/tree/tree-api.js
+init_dev_stub();
+init_announce();
+init_env();
+init_panel();
+var sameChecks = (a, b) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+};
+var toKeys = (value) => Array.isArray(value) ? value : value == null ? [] : [value];
+var defaultAnnouncement = ({ type, label }) => type === "expanded" ? "Expanded" : type === "collapsed" ? "Collapsed" : type === "loading" ? "Loading" : `Couldn't load ${label}.`;
+function treeApiBody(context) {
+  const { id, store, options } = context;
+  announcePending(context, () => store.get().pending.length > 0);
+  const change = createChange(context);
+  const typeahead = createTypeahead();
+  const itemProps = (key) => context.props("item", key);
+  const itemElement = (key) => key == null ? undefined : context.element("item", key);
+  const built = /* @__PURE__ */ new WeakMap;
+  function fromData() {
+    const { items, paths } = store.get();
+    const next = items ?? paths;
+    if (!next) {
+      return;
+    }
+    let data = built.get(next);
+    if (!data) {
+      const list = items ?? treeFromPaths(paths);
+      const nodes = treeDataNodes(list);
+      data = {
+        items: list,
+        tree: createTreeCollection(nodes),
+        byKey: new Map(nodes.map((node) => [node.key, node.item]))
+      };
+      built.set(next, data);
+    }
+    return data;
+  }
+  let composed;
+  let composedAt = -1;
+  function fromParts(version = store.get().version) {
+    if (composed && composedAt === version) {
+      return composed;
+    }
+    composedAt = version;
+    const bound = elements(context, "item");
+    const keys = new Set(bound.map((entry) => entry.key));
+    const nodes = bound.map(({ key, props }) => ({
+      key,
+      parent: props.parent ?? null,
+      branch: props.branch
+    }));
+    for (const part of context.parts()) {
+      if (part.slot === "item" && !keys.has(part.key)) {
+        const props = part.props;
+        nodes.push({
+          key: part.key,
+          parent: props.parent ?? null,
+          branch: props.branch
+        });
+      }
+    }
+    return composed = createTreeCollection(nodes);
+  }
+  const shape = () => fromData()?.tree ?? fromParts();
+  const lastParent = /* @__PURE__ */ new Map;
+  function parentInProps(key, props = itemProps(key)) {
+    if (!props) {
+      return lastParent.get(key) ?? null;
+    }
+    const parent = props.parent ?? null;
+    lastParent.set(key, parent);
+    return parent;
+  }
+  function parentOf(key) {
+    const known = fromData();
+    return known ? known.tree.parent(key) : parentInProps(key);
+  }
+  function ancestors(key) {
+    const found = [];
+    const seen2 = /* @__PURE__ */ new Set([key]);
+    for (let up = parentOf(key);up !== null && !seen2.has(up); up = parentOf(up)) {
+      seen2.add(up);
+      found.unshift(up);
+    }
+    return found;
+  }
+  const isBranch = (key, props = itemProps(key)) => props?.branch ?? fromData()?.tree.isBranch(key) ?? false;
+  function isDisabled(state, key, props = itemProps(key)) {
+    return state.disabled || state.formDisabled || !!props?.disabled || !!fromData()?.byKey.get(key)?.disabled;
+  }
+  let openFor;
+  let open = /* @__PURE__ */ new Set;
+  function shows(key, expanded) {
+    if (expanded !== openFor) {
+      open = new Set(openFor = expanded);
+    }
+    return ancestors(key).every((ancestor) => open.has(ancestor));
+  }
+  const focusable = (state, item) => shows(item.key, state.expanded) && (state.focusableWhenDisabled || !isDisabled(state, item.key, item.props));
+  const preferredKey = (state) => state.current ?? state.selected[0] ?? null;
+  const roving = createRovingFocus(context, {
+    slot: "item",
+    key: "active",
+    disabled: (item) => isDisabled(store.get(), item.key, item.props),
+    focusable: (item) => focusable(store.get(), item),
+    preferred: (item) => {
+      const state = store.get();
+      return state.current === item.key || state.selected.includes(item.key);
+    },
+    claims: (state, item) => {
+      if (!focusable(state, item) || isDisabled(state, item.key, item.props)) {
+        return false;
+      }
+      const preferred = preferredKey(state);
+      const known = fromData();
+      if (preferred === null || known && !(known.tree.has(preferred) && shows(preferred, state.expanded))) {
+        return true;
+      }
+      return item.key === preferred;
+    },
+    move: (event, { from, items }) => {
+      wanted = moveTarget(event, from.key, dataKeys() ?? items.map((item) => item.key));
+      return wanted;
+    },
+    onItemsChange: () => focusLandedChild()
+  });
+  function dataKeys() {
+    const state = store.get();
+    return fromData()?.tree.visible(state.expanded).filter((key) => state.focusableWhenDisabled || !isDisabled(state, key));
+  }
+  const visibleKeys = () => dataKeys() ?? roving.items().map((item) => item.key);
+  let wanted;
+  function moveTarget(event, from, keys) {
+    const index = keys.indexOf(from);
+    if (event.key === "ArrowDown") {
+      return keys[index + 1];
+    }
+    if (event.key === "ArrowUp") {
+      return index > 0 ? keys[index - 1] : undefined;
+    }
+    if (event.key === "Home") {
+      return keys[0];
+    }
+    if (event.key === "End") {
+      return keys.at(-1);
+    }
+  }
+  const selection = createSelection(context, {
+    key: "selected",
+    set: (keys, details) => setValue(store.get().mode === "multiple" ? keys : keys[0] ?? null, details),
+    order: visibleKeys,
+    multiple: () => store.get().mode === "multiple",
+    selectable: (key) => store.get().mode !== "none" && !isDisabled(store.get(), key)
+  });
+  function setValue(value, why) {
+    return change("value", value, why);
+  }
+  const recovery = createFocusRecovery({
+    fallback: ({ key }) => {
+      const { expanded } = store.get();
+      const path = ancestors(key);
+      const collapsed = path.find((ancestor) => !expanded.includes(ancestor));
+      return itemElement(collapsed ?? path.at(-1)) ?? roving.items().find((item) => item.key !== key)?.el;
+    }
+  });
+  function checksFor(state) {
+    if (!state.checkable) {
+      return {};
+    }
+    const known = fromData();
+    const tree = known?.tree ?? fromParts(state.version);
+    const read = treeCheckedStates(tree, state.checked, state.checkStrategy);
+    const checks = {};
+    for (const key of tree.keys()) {
+      const checked = read(key);
+      if (checked) {
+        checks[key] = checked;
+      }
+    }
+    for (const key of state.checked) {
+      if (!tree.has(key)) {
+        checks[key] = true;
+      }
+    }
+    return checks;
+  }
+  function followUp(before, state) {
+    const patch = {};
+    if (state.value !== before.value) {
+      patch.selected = toKeys(state.value);
+    }
+    if ((state.checkable || before.checkable) && (state.checked !== before.checked || state.checkable !== before.checkable || state.checkStrategy !== before.checkStrategy || state.items !== before.items || state.paths !== before.paths || state.version !== before.version)) {
+      const checks = checksFor(state);
+      if (!sameChecks(checks, state.checks)) {
+        patch.checks = checks;
+      }
+    }
+    if (state.expanded !== before.expanded) {
+      const closed = before.expanded.filter((key) => !state.expanded.includes(key) && context.element("group", key));
+      patch.exiting = [
+        .../* @__PURE__ */ new Set([
+          ...state.exiting.filter((key) => !state.expanded.includes(key)),
+          ...closed
+        ])
+      ];
+    }
+    return patch;
+  }
+  deriveFromOptions(context, ["value", "selected"], (synced, state, next) => {
+    const several = synced.mode === "multiple";
+    if (synced.mode === undefined || several === (state.mode === "multiple")) {
+      return;
+    }
+    if (next.value !== undefined) {
+      return;
+    }
+    const value = several ? toKeys(state.value) : toKeys(state.value)[0] ?? null;
+    return { value, selected: toKeys(value) };
+  });
+  deriveFromOptions(context, ["selected", "checks", "exiting"], (synced, state) => followUp(state, { ...state, ...synced }));
+  let seen = store.get();
+  function derive() {
+    const state = store.get();
+    const before = seen;
+    seen = state;
+    store.set(followUp(before, state));
+    const dataArrived = !(before.items ?? before.paths) && !!(state.items ?? state.paths);
+    if (state.current !== null && (state.current !== before.current || dataArrived)) {
+      revealCurrent(state.current);
+    }
+  }
+  context.onDestroy(store.subscribe(derive));
+  function revealCurrent(current) {
+    const known = fromData();
+    const path = known ? known.tree.has(current) ? known.tree.ancestors(current) : [] : ancestors(current);
+    const { expanded } = store.get();
+    const hidden = path.filter((ancestor) => !expanded.includes(ancestor));
+    if (hidden.length) {
+      setExpanded([...expanded, ...hidden], { reason: "imperative" });
+    }
+  }
+  {
+    const state = store.get();
+    const first = { selected: toKeys(state.value) };
+    const known = fromData();
+    if (known && state.current !== null && options().expanded === undefined && known.tree.has(state.current)) {
+      first.expanded = [
+        .../* @__PURE__ */ new Set([...state.expanded, ...known.tree.ancestors(state.current)])
+      ];
+    }
+    store.set(first);
+    store.set({ checks: checksFor(store.get()) });
+    seen = store.get();
+  }
+  if (store.get().checkable && store.get().mode !== "none") {
+    warn('has checkboxes and a selection, so items are both checked and selected. Pass `mode="none"` unless both mean something.', { component: "tree", id });
+  }
+  let bumpQueued = false;
+  function bump() {
+    if (bumpQueued) {
+      return;
+    }
+    bumpQueued = true;
+    queueMicrotask(() => {
+      bumpQueued = false;
+      store.set({ version: store.get().version + 1 });
+    });
+  }
+  const byParent = /* @__PURE__ */ new Map;
+  const boundParent = /* @__PURE__ */ new WeakMap;
+  const orders = /* @__PURE__ */ new Map;
+  let movedParents = /* @__PURE__ */ new Set;
+  function bumpSiblings(parent) {
+    if (!movedParents.size) {
+      queueMicrotask(() => {
+        const parents = movedParents;
+        movedParents = /* @__PURE__ */ new Set;
+        const siblings = { ...store.get().siblings };
+        for (const key of parents) {
+          siblings[key] = (siblings[key] ?? 0) + 1;
+        }
+        store.set({ siblings });
+      });
+    }
+    movedParents.add(parent);
+  }
+  function siblingOrder(parent, revision) {
+    const known = orders.get(parent);
+    if (known && known.revision === revision) {
+      return known;
+    }
+    const entries = [...byParent.get(parent)?.keys() ?? []].flatMap((key) => {
+      const el = itemElement(key);
+      return el?.isConnected ? [{ key, el }] : [];
+    });
+    const sorted = inDocumentOrder(entries);
+    const order = {
+      revision,
+      index: new Map(sorted.map((entry, index) => [entry.key, index + 1])),
+      size: sorted.length
+    };
+    orders.set(parent, order);
+    return order;
+  }
+  const labelText = (key) => {
+    const label = context.element("label", key);
+    if (label) {
+      return labelOf(label);
+    }
+    return itemProps(key)?.label ?? fromData()?.byKey.get(key)?.label ?? key;
+  };
+  function say(type, key) {
+    if ((type === "expanded" || type === "collapsed") && !isApple()) {
+      return;
+    }
+    const text = (options().announcement ?? defaultAnnouncement)({
+      type,
+      value: key,
+      label: labelText(key)
+    });
+    if (text) {
+      announce(text);
+    }
+  }
+  const deep = /* @__PURE__ */ new Set;
+  let deepAll = false;
+  let deepWhy = { reason: "imperative" };
+  const inDeep = (key) => deepAll || ancestors(key).some((ancestor) => deep.has(ancestor));
+  const loaded = /* @__PURE__ */ new Set;
+  const loads = /* @__PURE__ */ new Map;
+  context.onDestroy(() => loads.forEach((load2) => load2.abort()));
+  const needsLoad = (key) => !!options().loadChildren && !loaded.has(key) && isBranch(key) && shape().children(key).length === 0;
+  function setLoading(key, on, failed = store.get().failed.includes(key)) {
+    const { loading, failed: before } = store.get();
+    store.set({
+      loading: on ? [...loading, key] : loading.filter((other) => other !== key),
+      failed: failed ? [.../* @__PURE__ */ new Set([...before, key])] : before.filter((other) => other !== key)
+    });
+  }
+  let stepInto = null;
+  let stepIntoEvent;
+  function load(key, why) {
+    const running = loads.get(key);
+    if (running) {
+      running.abort();
+      loads.delete(key);
+      setLoading(key, false);
+      return false;
+    }
+    const controller = new AbortController;
+    const done = (ok) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+      loads.delete(key);
+      setLoading(key, false, !ok);
+      if (!ok) {
+        return say("load-failed", key);
+      }
+      loaded.add(key);
+      setExpanded([...store.get().expanded, key], why);
+    };
+    let result;
+    try {
+      result = options().loadChildren(key, { signal: controller.signal });
+    } catch {
+      setLoading(key, false, true);
+      say("load-failed", key);
+      return false;
+    }
+    if (!isPromise(result)) {
+      loaded.add(key);
+      return setExpanded([...store.get().expanded, key], why);
+    }
+    loads.set(key, controller);
+    setLoading(key, true, false);
+    say("loading", key);
+    result.then(() => done(true), () => done(false));
+    return false;
+  }
+  function setExpanded(expanded, why) {
+    return change("expanded", [...new Set(expanded)], why);
+  }
+  function setOpen(key, opening, why) {
+    const { expanded } = store.get();
+    if (!opening) {
+      deep.delete(key);
+      loads.get(key)?.abort();
+      loads.delete(key);
+      if (stepInto === key) {
+        stepInto = null;
+        stepIntoEvent = undefined;
+      }
+    }
+    if (expanded.includes(key) === opening && !loads.has(key)) {
+      return false;
+    }
+    if (opening && needsLoad(key)) {
+      return load(key, why);
+    }
+    const changed = setExpanded(opening ? [...expanded, key] : expanded.filter((other) => other !== key), why);
+    if (changed && typeof document !== "undefined" && itemElement(key) === document.activeElement) {
+      say(opening ? "expanded" : "collapsed", key);
+    }
+    return changed;
+  }
+  function expandDeep(key, why) {
+    deep.add(key);
+    deepWhy = why;
+    const below = shape().descendants(key).filter((child) => isBranch(child) && !needsLoad(child));
+    const changed = setExpanded([...store.get().expanded, ...needsLoad(key) ? [] : [key], ...below], why);
+    if (needsLoad(key)) {
+      load(key, why);
+    }
+    return changed;
+  }
+  function collapseDeep(key, why) {
+    const below = /* @__PURE__ */ new Set([key, ...shape().descendants(key)]);
+    for (const branch of below) {
+      deep.delete(branch);
+    }
+    return setExpanded(store.get().expanded.filter((other) => !below.has(other)), why);
+  }
+  let deepQueued = [];
+  function queueDeep(key) {
+    if (!deepQueued.length) {
+      queueMicrotask(() => {
+        const keys = deepQueued.filter((branch) => !store.get().expanded.includes(branch) && !needsLoad(branch));
+        deepQueued = [];
+        if (keys.length) {
+          setExpanded([...store.get().expanded, ...keys], deepWhy);
+        }
+      });
+    }
+    deepQueued.push(key);
+  }
+  function follow(key, event) {
+    const { mode, activation } = store.get();
+    if (mode === "single" && activation === "automatic") {
+      selection.choose(key, { reason: "list-navigation", event });
+    }
+  }
+  function focusLandedChild() {
+    if (stepInto === null || loads.has(stepInto)) {
+      return;
+    }
+    const parent = stepInto;
+    const child = roving.items().find((item) => parentOf(item.key) === parent);
+    if (child) {
+      const from = itemElement(parent);
+      const stayed = !!from && from.getRootNode().activeElement === from;
+      stepInto = null;
+      child.el.focus();
+      if (stayed) {
+        follow(child.key, stepIntoEvent);
+      }
+      stepIntoEvent = undefined;
+    }
+  }
+  function setChecked(checked, why) {
+    return change("checked", checked, why);
+  }
+  function toggleChecked(key, why) {
+    const state = store.get();
+    if (!state.checkable || isDisabled(state, key)) {
+      return false;
+    }
+    const next = toggleTreeChecked(shape(), state.checked, key, {
+      strategy: state.checkStrategy,
+      checkable: (other) => !isDisabled(state, other)
+    });
+    return setChecked(next, why);
+  }
+  function act(key, event) {
+    const action = options().onAction;
+    if (!action || store.get().pending.includes(key)) {
+      return;
+    }
+    const result = action(key, { event });
+    if (!isPromise(result)) {
+      return;
+    }
+    store.set({ pending: [...store.get().pending, key] });
+    const settled = () => store.set({
+      pending: store.get().pending.filter((other) => other !== key)
+    });
+    result.then(settled, settled);
+  }
+  function press(key, el, event) {
+    const state = store.get();
+    const active = typeof document === "undefined" ? null : document.activeElement;
+    const editing = active instanceof HTMLElement && active !== el && (active.isContentEditable || active.matches("input, textarea, select"));
+    if (el && active !== el && !editing) {
+      el.focus({ preventScroll: true });
+    }
+    if (state.active !== key) {
+      roving.remember(key);
+    }
+    if (isDisabled(state, key) || state.pending.includes(key)) {
+      return;
+    }
+    const mouse = event;
+    const why = { reason: "item-press", event };
+    if (state.mode === "multiple" && mouse?.shiftKey) {
+      selection.extend(key, { ...why, from: state.active });
+    } else if (state.mode === "multiple" || mouse?.ctrlKey || mouse?.metaKey) {
+      selection.toggle(key, why);
+    } else {
+      selection.choose(key, why);
+    }
+    if (isBranch(key) && state.expandOnPress) {
+      setOpen(key, !state.expanded.includes(key), why);
+    }
+    act(key, event);
+  }
+  function keydown(event, el, key) {
+    if (!el || event.defaultPrevented) {
+      return;
+    }
+    const state = store.get();
+    const mod = event.ctrlKey || event.metaKey;
+    wanted = undefined;
+    const moved = roving.keydown(event, el);
+    const target = moved?.key ?? (wanted !== undefined && wanted !== key ? wanted : undefined);
+    if (target !== undefined) {
+      if (!moved) {
+        event.preventDefault();
+        roving.focus(target);
+      }
+      const index = visibleKeys().indexOf(target);
+      options().onHighlight?.(target, { index, event });
+      const homeOrEnd = event.key === "Home" || event.key === "End";
+      const why = { reason: "list-navigation", event };
+      if (state.mode === "multiple" && event.shiftKey && (!homeOrEnd || mod)) {
+        selection.extend(target, { ...why, from: key });
+      } else if (!event.shiftKey) {
+        follow(target, event);
+      }
+      return;
+    }
+    if (wanted !== undefined) {
+      return;
+    }
+    const rtl = isRTL(el);
+    const forward = rtl ? "ArrowLeft" : "ArrowRight";
+    const backward = rtl ? "ArrowRight" : "ArrowLeft";
+    const branch = isBranch(key);
+    const expanded = branch && state.expanded.includes(key);
+    const disabled = isDisabled(state, key);
+    const nav = { reason: "list-navigation", event };
+    if (event.key === forward && !mod) {
+      if (!branch) {
+        return;
+      }
+      if (event.altKey) {
+        if (!disabled) {
+          expandDeep(key, nav);
+        }
+      } else if (!expanded) {
+        if (disabled) {
+          return;
+        }
+        if (loads.has(key)) {
+          stepInto = key;
+          stepIntoEvent = event;
+        } else {
+          setOpen(key, true, nav);
+        }
+      } else {
+        const child = roving.items().find((item) => parentOf(item.key) === key);
+        const first = child?.key ?? fromData()?.tree.children(key)[0];
+        if (child) {
+          child.el.focus();
+          options().onHighlight?.(child.key, {
+            index: visibleKeys().indexOf(child.key),
+            event
+          });
+        } else if (first !== undefined) {
+          roving.focus(first);
+        }
+        if (first !== undefined) {
+          follow(first, event);
+        }
+      }
+    } else if (event.key === backward && !mod) {
+      if (branch && event.altKey && !disabled) {
+        collapseDeep(key, nav);
+      } else if (expanded && !disabled) {
+        setOpen(key, false, nav);
+      } else {
+        const parent = parentOf(key);
+        if (parent === null) {
+          return;
+        }
+        if (itemElement(parent)) {
+          itemElement(parent).focus();
+        } else {
+          roving.focus(parent);
+        }
+        options().onHighlight?.(parent, {
+          index: visibleKeys().indexOf(parent),
+          event
+        });
+        follow(parent, event);
+      }
+    } else if (event.key === "*") {
+      const parent = parentOf(key);
+      const siblings = shape().children(parent).filter((sibling) => isBranch(sibling) && !isDisabled(state, sibling) && !needsLoad(sibling));
+      setExpanded([...state.expanded, ...siblings], nav);
+    } else if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "a") {
+      if (state.mode !== "multiple") {
+        return;
+      }
+      selection.toggleAll(nav);
+    } else if (event.key === "Enter" && !mod && !event.altKey) {
+      const label = context.element("label", key);
+      if (label?.matches("a[href]")) {
+        label.click();
+      } else {
+        press(key, el, event);
+      }
+    } else if (event.key === " " && !typeahead.active()) {
+      const why = { reason: "item-press", event };
+      if (state.checkable) {
+        toggleChecked(key, why);
+      } else if (state.mode === "multiple" && event.shiftKey) {
+        selection.extend(key, { ...why, from: key });
+      } else if (state.mode !== "none") {
+        selection.toggle(key, why);
+      } else {
+        return;
+      }
+    } else if (isTypeaheadKey(event)) {
+      const keys = fromData() ? visibleKeys() : roving.items().map((item) => item.key);
+      const found = typeahead(event.key, keys.map(labelText), keys.indexOf(key));
+      if (found === -1) {
+        return;
+      }
+      const to = keys[found];
+      if (itemElement(to)) {
+        itemElement(to).focus();
+      } else {
+        roving.focus(to);
+      }
+      options().onHighlight?.(to, { index: found, event });
+      follow(to, event);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  }
+  const imperative = (why) => ({
+    reason: why?.reason ?? "imperative",
+    event: why?.event
+  });
+  const api = {
+    id,
+    roving,
+    getExpanded: () => store.get().expanded,
+    setExpanded: (expanded, why) => setExpanded(expanded, imperative(why)),
+    isExpanded: (value) => store.get().expanded.includes(value),
+    expand: (value, why) => setOpen(value, true, imperative(why)),
+    collapse: (value, why) => setOpen(value, false, imperative(why)),
+    toggle: (value, why) => setOpen(value, !store.get().expanded.includes(value), imperative(why)),
+    expandAll(why) {
+      deepAll = true;
+      deepWhy = imperative(why);
+      const branches = shape().keys().filter((key) => isBranch(key) && !needsLoad(key));
+      return setExpanded([...store.get().expanded, ...branches], deepWhy);
+    },
+    collapseAll(why) {
+      deepAll = false;
+      deep.clear();
+      return setExpanded([], imperative(why));
+    },
+    getValue: () => store.get().value,
+    setValue: (value, why) => setValue(value, imperative(why)),
+    getChecked: () => store.get().checked,
+    setChecked: (checked, why) => setChecked(checked, imperative(why)),
+    checkedState: (value) => store.get().checks[value] ?? false,
+    reveal(value) {
+      const land = () => {
+        const index = visibleKeys().indexOf(value);
+        if (index !== -1) {
+          options().onHighlight?.(value, { index });
+        }
+        roving.focus(value);
+        queueMicrotask(() => itemElement(value)?.scrollIntoView?.({ block: "nearest" }));
+      };
+      const before = store.get().expanded;
+      const hidden = ancestors(value).filter((ancestor) => !before.includes(ancestor));
+      if (hidden.length && !setExpanded([...before, ...hidden], { reason: "imperative" })) {
+        return;
+      }
+      if (shows(value, store.get().expanded)) {
+        return land();
+      }
+      const stop = store.subscribe(() => {
+        const { expanded } = store.get();
+        if (expanded === before) {
+          return;
+        }
+        stop();
+        if (shows(value, expanded)) {
+          queueMicrotask(land);
+        }
+      });
+    },
+    focus: (value) => roving.focus(value),
+    internal: {
+      mode: () => store.get().mode,
+      isBranch,
+      isDisabled,
+      level(key, props = itemProps(key)) {
+        const known = fromData();
+        if (known?.tree.has(key)) {
+          return known.tree.level(key);
+        }
+        let level = 1;
+        const seen2 = /* @__PURE__ */ new Set([key]);
+        for (let up = parentInProps(key, props);up !== null && !seen2.has(up); up = parentInProps(up)) {
+          seen2.add(up);
+          level++;
+        }
+        return level;
+      },
+      dataPosition(key) {
+        const known = fromData();
+        return known?.tree.has(key) ? known.tree.position(key) : undefined;
+      },
+      composedPosition(siblings, key, props) {
+        const parent = props.parent ?? "";
+        const order = siblingOrder(parent, siblings[parent] ?? 0);
+        const index = order.index.get(key);
+        return index === undefined ? undefined : { index, size: order.size };
+      },
+      tabIndex: (state, part) => !state.focusableWhenDisabled && isDisabled(state, part.key, part.props) ? "-1" : roving.tabIndex(state, part),
+      items: () => fromData()?.items,
+      press,
+      keydown,
+      pressIndicator(key, event) {
+        event?.preventDefault();
+        const state = store.get();
+        if (isDisabled(state, key)) {
+          return;
+        }
+        if (state.active !== key) {
+          roving.remember(key);
+        }
+        const why = { reason: "trigger-press", event };
+        const expanded = state.expanded.includes(key);
+        if (event?.altKey) {
+          expanded ? collapseDeep(key, why) : expandDeep(key, why);
+        } else {
+          setOpen(key, !expanded, why);
+        }
+      },
+      pressCheckbox(key, event) {
+        event?.preventDefault();
+        const el = itemElement(key);
+        if (el && document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+        toggleChecked(key, { reason: "item-press", event });
+      },
+      bindItem(el, part) {
+        const cleanups = [roving.bind(el, part), recovery.bind(el, part)];
+        const parent = part.props.parent ?? "";
+        let siblings = byParent.get(parent);
+        if (!siblings) {
+          byParent.set(parent, siblings = /* @__PURE__ */ new Map);
+        }
+        siblings.set(part.key, (siblings.get(part.key) ?? 0) + 1);
+        boundParent.set(el, parent);
+        bumpSiblings(parent);
+        bump();
+        if (isBranch(part.key, part.props) && inDeep(part.key)) {
+          queueDeep(part.key);
+        }
+        return () => {
+          cleanups.forEach((cleanup) => cleanup());
+          const count = siblings.get(part.key) - 1;
+          if (count) {
+            siblings.set(part.key, count);
+          } else {
+            siblings.delete(part.key);
+          }
+          boundParent.delete(el);
+          bumpSiblings(parent);
+          bump();
+        };
+      },
+      bindRoot(el) {
+        if (typeof MutationObserver === "undefined") {
+          return;
+        }
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            for (const node of record.addedNodes) {
+              const parent = boundParent.get(node);
+              if (parent === undefined) {
+                continue;
+              }
+              bumpSiblings(parent);
+              bump();
+            }
+          }
+        });
+        observer.observe(el, { childList: true, subtree: true });
+        return () => observer.disconnect();
+      },
+      bindGroup(el, key, isFindable, part) {
+        let initial = store.get().active === null && store.get().expanded.includes(key);
+        let found = false;
+        return bindPanel(el, {
+          size: (el2, height) => el2.style.setProperty("--tree-group-height", height),
+          isOpen: () => store.get().expanded.includes(key),
+          isExiting: () => store.get().exiting.includes(key),
+          isFindable,
+          opening: () => initial ? "mount" : found ? "instant" : "animate",
+          reveal(event) {
+            found = true;
+            setOpen(key, true, { reason: "find-in-page", event });
+          },
+          trigger: () => itemElement(key),
+          subscribe: (listener) => stateAndRenders(store, part)(() => {
+            if (!store.get().expanded.includes(key)) {
+              initial = false;
+            }
+            listener();
+          }),
+          settled: () => {
+            initial = found = false;
+          },
+          exited: () => store.set({
+            exiting: store.get().exiting.filter((other) => other !== key)
+          })
+        });
+      }
+    }
+  };
+  return api;
+}
+var treeApi = treeApiBody;
+
+// node_modules/@ui-sdk/core/dist/components/tree/tree.js
+function itemState(state, key, props, api) {
+  const branch = api.internal.isBranch(key, props);
+  return {
+    expanded: branch && state.expanded.includes(key),
+    selected: state.selected.includes(key),
+    checked: state.checks[key] ?? false,
+    disabled: api.internal.isDisabled(state, key, props),
+    branch,
+    level: api.internal.level(key, props),
+    current: state.current === key,
+    loading: state.loading.includes(key),
+    failed: state.failed.includes(key),
+    pending: state.pending.includes(key)
+  };
+}
+var flag = (on) => on ? "" : undefined;
+var ownEvent = (el, event) => !el || !(event?.target instanceof Element) || event.target.closest('[role="treeitem"]') === el;
+function itemDataAttrs(item) {
+  return {
+    "data-level": String(item.level),
+    "data-branch": flag(item.branch),
+    "data-expanded": flag(item.expanded),
+    "data-selected": flag(item.selected),
+    "data-disabled": flag(item.disabled),
+    "data-current": flag(item.current),
+    "data-loading": flag(item.loading),
+    "data-failed": flag(item.failed),
+    "data-pending": flag(item.pending)
+  };
+}
+var itemOf = (props) => props.value;
+var byItem = ({ props }) => [itemOf(props)];
+var itemReads = {
+  selected: ({ key }) => [key],
+  expanded: ({ key }) => [key],
+  checks: ({ key }) => [key],
+  current: ({ key }) => [key],
+  loading: ({ key }) => [key],
+  failed: ({ key }) => [key],
+  pending: ({ key }) => [key],
+  value: [],
+  checked: [],
+  exiting: [],
+  version: []
+};
+var partReads = {
+  selected: byItem,
+  expanded: byItem,
+  checks: byItem,
+  current: byItem,
+  loading: byItem,
+  failed: byItem,
+  pending: byItem,
+  value: [],
+  checked: [],
+  exiting: [],
+  active: [],
+  version: [],
+  siblings: []
+};
+var keepsMounted = (state, props) => props.keepMounted ?? state.keepMounted;
+var findable2 = (state, props) => props.hiddenUntilFound ?? state.hiddenUntilFound;
+var treePrimitive = /* @__PURE__ */ definePrimitive({
+  name: "tree",
+  options: {
+    items: "value",
+    paths: "value",
+    mode: "string",
+    value: "string",
+    defaultValue: "string",
+    onValueChange: "callback",
+    activation: "string",
+    expanded: "list",
+    defaultExpanded: "list",
+    onExpandedChange: "callback",
+    expandOnPress: "boolean",
+    checkable: "boolean",
+    checked: "list",
+    defaultChecked: "list",
+    onCheckedChange: "callback",
+    checkStrategy: "string",
+    onAction: "action",
+    pendingAnnouncement: "string",
+    loadChildren: "value",
+    current: "string",
+    onHighlight: "callback",
+    disabled: "boolean",
+    focusableWhenDisabled: "boolean",
+    keepMounted: "boolean",
+    hiddenUntilFound: "boolean",
+    announcement: "value",
+    controller: "value"
+  },
+  controlled: ["value", "expanded", "checked"],
+  state: (options) => ({
+    value: options.defaultValue ?? (options.mode === "multiple" ? [] : null),
+    selected: [],
+    expanded: options.defaultExpanded ?? [],
+    checked: options.defaultChecked ?? [],
+    checks: {},
+    mode: "single",
+    checkable: false,
+    checkStrategy: "leaf",
+    activation: "manual",
+    expandOnPress: true,
+    disabled: false,
+    formDisabled: false,
+    focusableWhenDisabled: true,
+    keepMounted: false,
+    hiddenUntilFound: false,
+    current: null,
+    items: undefined,
+    paths: undefined,
+    active: null,
+    exiting: [],
+    loading: [],
+    failed: [],
+    pending: [],
+    version: 0,
+    siblings: {}
+  }),
+  live: ["version", "siblings"],
+  sync: (options) => ({
+    mode: options.mode ?? "single",
+    checkable: options.checkable ?? false,
+    checkStrategy: options.checkStrategy ?? "leaf",
+    activation: options.activation ?? "manual",
+    expandOnPress: options.expandOnPress ?? true,
+    disabled: options.disabled ?? false,
+    focusableWhenDisabled: options.focusableWhenDisabled ?? true,
+    keepMounted: options.keepMounted ?? false,
+    hiddenUntilFound: options.hiddenUntilFound ?? false,
+    current: options.current ?? null,
+    items: options.items,
+    paths: options.paths,
+    ...options.value === undefined ? {} : { value: options.value },
+    ...options.expanded === undefined ? {} : { expanded: options.expanded },
+    ...options.checked === undefined ? {} : { checked: options.checked }
+  }),
+  api: treeApi,
+  slots: (slot) => ({
+    root: slot({
+      role: "tree",
+      keys: { none: "Focus stays on an item, whose keydown handles them." },
+      state: (state) => ({
+        mode: state.mode,
+        checkable: state.checkable,
+        disabled: isDisabled(state)
+      }),
+      attrs: (state) => ({
+        "aria-multiselectable": state.mode === "multiple" ? "true" : undefined,
+        "aria-disabled": isDisabled(state) ? "true" : undefined,
+        "data-disabled": flag(isDisabled(state))
+      }),
+      bind(el, { api, store }) {
+        const cleanups = [
+          watchFormDisabled(el, store),
+          api.internal.bindRoot(el)
+        ];
+        return () => cleanups.forEach((cleanup) => cleanup?.());
+      }
+    }),
+    item: slot({
+      role: "treeitem",
+      focus: "roving",
+      keys: (state) => [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+        "*",
+        "Enter",
+        ...state.checkable || state.mode !== "none" ? [" "] : [],
+        "typeahead",
+        ...state.mode === "multiple" ? ["mod+a"] : []
+      ],
+      props: {
+        value: "string",
+        parent: { kind: "string", from: "item.value" },
+        branch: "boolean",
+        disabled: "boolean",
+        label: "string"
+      },
+      selects: selects({
+        ...itemReads,
+        active: ({ key }) => [key, null],
+        siblings: ({ props }) => [props.parent ?? ""]
+      }),
+      state: (state, { key, props, api }) => itemState(state, key, props, api),
+      attrs: (state, part) => {
+        const { id, key, props, api } = part;
+        const item = itemState(state, key, props, api);
+        const position = api.internal.dataPosition(key);
+        return {
+          id: `${id}-item-${idPart(key)}`,
+          tabindex: api.internal.tabIndex(state, part),
+          "aria-labelledby": `${id}-label-${idPart(key)}`,
+          "aria-level": String(item.level),
+          "aria-posinset": position && String(position.index),
+          "aria-setsize": position && String(position.size),
+          "aria-expanded": item.branch ? String(item.expanded) : undefined,
+          "aria-selected": state.mode === "none" ? undefined : String(item.selected),
+          "aria-checked": state.checkable ? item.checked === "indeterminate" ? "mixed" : String(item.checked) : undefined,
+          "aria-disabled": item.disabled ? "true" : undefined,
+          "aria-current": item.current ? "page" : undefined,
+          "aria-busy": item.loading || item.pending ? "true" : undefined,
+          ...itemDataAttrs(item),
+          ...state.checkable ? checkedAttrs(item.checked) : {},
+          style: `--tree-level:${item.level}`
+        };
+      },
+      live: live((state, { key, props, api }) => {
+        if (api.internal.dataPosition(key)) {
+          return {};
+        }
+        const position = api.internal.composedPosition(state.siblings, key, props);
+        return position ? {
+          "aria-posinset": String(position.index),
+          "aria-setsize": String(position.size)
+        } : {};
+      }),
+      press: ({ api, key, el }, event) => ownEvent(el, event) && api.internal.press(key, el, event),
+      on: {
+        keydown: (event, { api, el, key }) => ownEvent(el, event) && api.internal.keydown(event, el, key)
+      },
+      bind: (el, part) => part.api.internal.bindItem(el, part)
+    }),
+    label: slot({
+      props: { value: { kind: "string", from: "item" } },
+      selects: selects(partReads),
+      state: (state, { props, api }) => itemState(state, itemOf(props), undefined, api),
+      attrs: (state, { id, props, api }) => ({
+        id: `${id}-label-${idPart(itemOf(props))}`,
+        ...itemDataAttrs(itemState(state, itemOf(props), undefined, api))
+      }),
+      bind: (el) => {
+        if (el.matches("a[href]") && !el.hasAttribute("tabindex")) {
+          el.tabIndex = -1;
+        }
+      }
+    }),
+    indicator: slot({
+      props: { value: { kind: "string", from: "item" } },
+      selects: selects(partReads),
+      state: (state, { props, api }) => itemState(state, itemOf(props), undefined, api),
+      attrs: (state, { props, api }) => ({
+        "aria-hidden": "true",
+        ...itemDataAttrs(itemState(state, itemOf(props), undefined, api))
+      }),
+      press: ({ api, props }, event) => api.internal.pressIndicator(itemOf(props), event)
+    }),
+    checkbox: slot({
+      props: { value: { kind: "string", from: "item" } },
+      selects: selects(partReads),
+      state: (state, { props, api }) => itemState(state, itemOf(props), undefined, api),
+      attrs: (state, { props, api }) => {
+        const item = itemState(state, itemOf(props), undefined, api);
+        return {
+          "aria-hidden": "true",
+          ...checkedAttrs(item.checked),
+          "data-disabled": flag(item.disabled)
+        };
+      },
+      press: ({ api, props }, event) => api.internal.pressCheckbox(itemOf(props), event)
+    }),
+    group: slot({
+      role: "group",
+      props: {
+        value: { kind: "string", from: "item" },
+        keepMounted: "boolean",
+        hiddenUntilFound: "boolean"
+      },
+      selects: selects({ ...partReads, exiting: byItem }),
+      present: (state, { props }) => state.expanded.includes(itemOf(props)) || state.exiting.includes(itemOf(props)) || keepsMounted(state, props) || findable2(state, props),
+      state: (state, { props, api }) => ({
+        expanded: state.expanded.includes(itemOf(props)),
+        level: api.internal.level(itemOf(props)) + 1
+      }),
+      attrs: (state, { id, props }) => {
+        const open = state.expanded.includes(itemOf(props));
+        return {
+          id: `${id}-group-${idPart(itemOf(props))}`,
+          ...hiddenAttrs(open || state.exiting.includes(itemOf(props)), findable2(state, props)),
+          ...openAttrs(open)
+        };
+      },
+      bind: (el, part) => part.api.internal.bindGroup(el, itemOf(part.props), () => findable2(part.store.get(), part.props), part)
+    })
+  }),
+  agent: {
+    actions: [
+      "setExpanded",
+      "expand",
+      "collapse",
+      "expandAll",
+      "collapseAll",
+      "setValue",
+      "setChecked"
+    ],
+    closed: true,
+    items: (api) => api.internal.items()
+  }
+});
+var tree = treePrimitive;
+
+// node_modules/@ui-sdk/solid/dist/tree.js
+var _tmpl$23 = /* @__PURE__ */ template(`<a>`);
+var parts5 = createParts(tree, { root: "div" });
+var CheckableContext = createContext2(() => false);
+var ItemContext2 = createContext2(null);
+function useItem() {
+  const item = useContext(ItemContext2);
+  if (!item) {
+    throw new Error("Tree labels, indicators, checkboxes and groups must be used inside <TreeItem>.");
+  }
+  return item;
+}
+function Tree(props) {
+  const data = createMemo2(() => props.items ?? (props.paths && treeFromPaths(props.paths)));
+  return createComponent(CheckableContext, {
+    value: () => !!props.checkable,
+    get children() {
+      return createComponent(ItemContext2, {
+        value: null,
+        get children() {
+          return createComponent(parts5.Root, merge3(props, { get children() {
+            return props.children ?? createComponent(Show, {
+              get when() {
+                return data();
+              },
+              children: (items) => createComponent(TreeItems, { get items() {
+                return items();
+              } })
+            });
+          } }));
+        }
+      });
+    }
+  });
+}
+function TreeItem(props) {
+  const parent = useContext(ItemContext2);
+  const [grouped, setGrouped] = createSignal2(false, { ownedWrite: true });
+  const item = () => ({
+    value: props.value,
+    parent: parent ? parent.value() : null,
+    branch: props.branch ?? (grouped() || undefined),
+    disabled: props.disabled,
+    label: props.label
+  });
+  const rest = omit(props, "value", "branch", "disabled", "label");
+  const context = {
+    value: () => props.value,
+    props: item,
+    setGrouped
+  };
+  return provided(createComponent(ItemContext2, {
+    value: context,
+    get children() {
+      return usePart(tree, "item", item, rest, "div");
+    }
+  }));
+}
+function useItemPart(slot, props) {
+  const item = useItem();
+  const { instance } = useHandle(tree);
+  return usePart(tree, slot, () => {
+    instance.part("item", item.props());
+    return { value: item.value() };
+  }, props, "span");
+}
+function TreeItemLabel(props) {
+  return useItemPart("label", props);
+}
+function TreeItemIndicator(props) {
+  return useItemPart("indicator", props);
+}
+function TreeItemCheckbox(props) {
+  return useItemPart("checkbox", props);
+}
+function TreeGroup(props) {
+  const item = useItem();
+  if (!isServer) {
+    item.setGrouped(true);
+    onCleanup(() => item.setGrouped(false));
+  }
+  const group = () => ({
+    value: item.value(),
+    keepMounted: props.keepMounted,
+    hiddenUntilFound: props.hiddenUntilFound
+  });
+  return usePart(tree, "group", group, omit(props, "keepMounted", "hiddenUntilFound"), "div");
+}
+function TreeItems(props) {
+  const checkable = useContext(CheckableContext);
+  return createComponent(For, {
+    get each() {
+      return props.items;
+    },
+    children: (item) => createComponent(TreeItem, {
+      get value() {
+        return item.value;
+      },
+      get branch() {
+        return item.children !== undefined;
+      },
+      get disabled() {
+        return item.disabled;
+      },
+      get children() {
+        return [
+          createComponent(Show, {
+            get when() {
+              return checkable();
+            },
+            get children() {
+              return createComponent(TreeItemCheckbox, {});
+            }
+          }),
+          createComponent(TreeItemLabel, {
+            get render() {
+              return item.href ? (label) => (() => {
+                var _el$ = getNextElement(_tmpl$23);
+                spread(_el$, [label, { get href() {
+                  return item.href;
+                } }], false);
+                runHydrationEvents();
+                return _el$;
+              })() : undefined;
+            },
+            get children() {
+              return item.label;
+            }
+          }),
+          createComponent(Show, {
+            get when() {
+              return item.children;
+            },
+            children: (children) => createComponent(TreeGroup, { get children() {
+              return createComponent(TreeItems, { get items() {
+                return children();
+              } });
+            } })
+          })
+        ];
+      }
+    })
+  });
+}
+
+// figma/src/ui/state/layers.ts
+var [lane, setLane] = createSignal2({ is: "offline" });
+var [selected, setSelected] = createSignal2(null);
+var [expanded, setExpanded] = createSignal2([]);
+var FOLLOW_MS = 500;
+var shownKey;
+async function judgedOf(capture) {
+  try {
+    const frames = await judgeLayers(capture);
+    return frames === undefined ? undefined : { is: "read", frames };
+  } catch (error) {
+    return { is: "failed", said: error.message };
+  }
+}
+async function read2(frames, key) {
+  setLane({ is: "reading", frames });
+  const judged = await judgedOf(await ask("capture", { layers: frames.map(({ id }) => id) }));
+  if (judged === undefined || shownKey !== key)
+    return;
+  if (judged.is === "read")
+    setExpanded(judged.frames.map(({ id }) => id));
+  setLane(judged);
+}
+async function look() {
+  if (status().is !== "connected") {
+    shownKey = undefined;
+    if (lane().is !== "offline")
+      setLane({ is: "offline" });
+    return;
+  }
+  const { layers, tops } = await ask("selection", {});
+  setSelected(layers[0]?.id ?? null);
+  const key = tops.map(({ id }) => id).join(" ");
+  if (key === shownKey)
+    return;
+  shownKey = key;
+  if (tops.length === 0)
+    setLane({ is: "none" });
+  else
+    await read2(tops, key);
+}
+function follow() {
+  shownKey = undefined;
+  look();
+  const timer = setInterval(() => void look(), FOLLOW_MS);
+  return () => clearInterval(timer);
+}
+async function selectLayer(id) {
+  setSelected(id);
+  await ask("select", { layers: [id] });
+}
+
+// figma/src/ui/Layers.tsx
+var _tmpl$24 = /* @__PURE__ */ template(`<span role=img>`);
+var _tmpl$25 = /* @__PURE__ */ template(`<ul class=legend>`);
+var _tmpl$33 = /* @__PURE__ */ template(`<li><span aria-hidden=true>`);
+var _tmpl$43 = /* @__PURE__ */ template(`<span class=counts role=img>`);
+var _tmpl$53 = /* @__PURE__ */ template(`<span><!><!>`);
+var _tmpl$62 = /* @__PURE__ */ template(`<span class=layer-name>`);
+var _tmpl$72 = /* @__PURE__ */ template(`<div class=line><!><!>`);
+var _tmpl$82 = /* @__PURE__ */ template(`<span class=twisty>`);
+var _tmpl$92 = /* @__PURE__ */ template(`<div class=filter-bar><label class=filter><input type=checkbox>`);
+var _tmpl$102 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$112 = /* @__PURE__ */ template(`<section class="lane layers"aria-labelledby=layers-title><h2 id=layers-title class=lane-title></h2><div class=panel>`);
+var MARKS = {
+  blocks: "✕",
+  improve: "▲",
+  fine: "✓"
+};
+var CONDITIONS = Object.keys(MARKS);
+function Mark(props) {
+  var _el$ = _tmpl$24();
+  insert(_el$, () => {
+    return MARKS[props.condition];
+  });
+  effect2(() => {
+    return {
+      e: `mark ${props.condition}`,
+      t: t(`layers.conditions.${props.condition}`)
+    };
+  }, ({ e, t }, _p$) => {
+    className(_el$, e, _p$?.e);
+    t !== _p$?.t && setAttribute(_el$, "aria-label", t);
+  });
+  return _el$;
+}
+function Legend() {
+  var _el$2 = _tmpl$25();
+  insert(_el$2, createComponent(For, {
+    each: CONDITIONS,
+    children: (condition) => (() => {
+      var _el$3 = _tmpl$33();
+      var _el$4 = _el$3.firstChild;
+      insert(_el$4, () => {
+        return MARKS[condition];
+      });
+      insert(_el$3, () => {
+        return t(`layers.conditions.${condition}`);
+      }, null);
+      effect2(() => `mark ${condition}`, (_v$, _$p) => {
+        className(_el$4, _v$, _$p);
+      });
+      return _el$3;
+    })()
+  }));
+  effect2(() => t("layers.legend"), (_v$) => {
+    setAttribute(_el$2, "aria-label", _v$);
+  });
+  return _el$2;
+}
+function Counts(props) {
+  const said = () => t("layers.inside", props.inside.blocks, props.inside.improve, props.inside.fine);
+  var _el$5 = _tmpl$43();
+  insert(_el$5, createComponent(For, {
+    get each() {
+      return CONDITIONS.filter((condition) => props.inside[condition] > 0);
+    },
+    children: (condition) => (() => {
+      var _el$6 = _tmpl$53();
+      var _el$7 = _el$6.firstChild;
+      var _el$8 = _el$7.nextSibling;
+      insert(_el$6, () => {
+        return MARKS[condition];
+      }, _el$7);
+      insert(_el$6, () => {
+        return props.inside[condition];
+      }, _el$8);
+      effect2(() => `count ${condition}`, (_v$, _$p) => {
+        className(_el$6, _v$, _$p);
+      });
+      return _el$6;
+    })()
+  }));
+  effect2(() => {
+    return {
+      e: said(),
+      t: said()
+    };
+  }, ({ e, t }, _p$) => {
+    e !== _p$?.e && setAttribute(_el$5, "aria-label", e);
+    t !== _p$?.t && setAttribute(_el$5, "title", t);
+  });
+  return _el$5;
+}
+function reasonsOf(layer) {
+  const reasons = layer.reasons.map((reason) => t(`layers.rules.${reason}`));
+  return [t(`layers.conditions.${layer.condition}`), ...reasons].join(`
+`);
+}
+function holdsLayers(layer) {
+  return CONDITIONS.some((condition) => layer.inside[condition] > 0);
+}
+function Row(props) {
+  return createComponent(TreeItem, {
+    get value() {
+      return props.layer.id;
+    },
+    get label() {
+      return props.layer.name;
+    },
+    class: "row",
+    get children() {
+      return [(() => {
+        var _el$9 = _tmpl$72();
+        var _el$10 = _el$9.firstChild;
+        var _el$12 = _el$10.nextSibling;
+        insert(_el$9, (() => {
+          var _c$ = memo(() => {
+            return props.layer.children.length > 0;
+          });
+          return () => {
+            return _c$() ? createComponent(TreeItemIndicator, { class: "twisty" }) : _tmpl$82();
+          };
+        })(), _el$10);
+        insert(_el$9, createComponent(TreeItemLabel, {
+          class: "label",
+          get title() {
+            return reasonsOf(props.layer);
+          },
+          get children() {
+            return [
+              createComponent(Mark, { get condition() {
+                return props.layer.condition;
+              } }),
+              (() => {
+                var _el$11 = _tmpl$62();
+                insert(_el$11, () => {
+                  return props.layer.name;
+                });
+                return _el$11;
+              })(),
+              createComponent(Show, {
+                get when() {
+                  return holdsLayers(props.layer);
+                },
+                get children() {
+                  return createComponent(Counts, { get inside() {
+                    return props.layer.inside;
+                  } });
+                }
+              })
+            ];
+          }
+        }), _el$12);
+        return _el$9;
+      })(), createComponent(Show, {
+        get when() {
+          return props.layer.children.length > 0;
+        },
+        get children() {
+          return createComponent(TreeGroup, {
+            class: "group",
+            get children() {
+              return createComponent(For, {
+                get each() {
+                  return props.layer.children;
+                },
+                children: (child) => createComponent(Row, { layer: child })
+              });
+            }
+          });
+        }
+      })];
+    }
+  });
+}
+function hasProblem(layer) {
+  return layer.condition !== "fine" || layer.inside.blocks + layer.inside.improve > 0;
+}
+function problemsOf(layers) {
+  return layers.filter(hasProblem).map((layer) => ({
+    ...layer,
+    children: problemsOf(layer.children)
+  }));
+}
+function LayerTree(props) {
+  const [isFiltered, setFiltered] = createSignal2(false);
+  const shown = () => isFiltered() ? problemsOf(props.frames) : props.frames;
+  return [(() => {
+    var _el$14 = _tmpl$92();
+    var _el$15 = _el$14.firstChild;
+    var _el$16 = _el$15.firstChild;
+    insert(_el$14, createComponent(Legend, {}), _el$15);
+    _el$16.addEventListener("change", (event) => setFiltered(event.currentTarget.checked));
+    insert(_el$15, () => {
+      return t("layers.problemsOnly");
+    }, null);
+    effect2(() => isFiltered(), (_v$) => {
+      _el$16.checked = _v$;
+    });
+    return _el$14;
+  })(), memo(() => {
+    return memo(() => {
+      return shown().length > 0;
+    })() ? createComponent(Tree, {
+      class: "tree",
+      get "aria-label"() {
+        return t("layers.tree");
+      },
+      get value() {
+        return selected();
+      },
+      onValueChange: (value) => {
+        if (value !== null)
+          selectLayer(value);
+      },
+      get expanded() {
+        return expanded();
+      },
+      onExpandedChange: setExpanded,
+      expandOnPress: false,
+      get children() {
+        return createComponent(For, {
+          get each() {
+            return shown();
+          },
+          children: (frame) => createComponent(Row, { layer: frame })
+        });
+      }
+    }) : (() => {
+      var _el$17 = _tmpl$102();
+      insert(_el$17, () => {
+        return t("layers.noProblems");
+      });
+      return _el$17;
+    })();
+  })];
+}
+function shownAs(is) {
+  const shown = lane();
+  return shown.is === is ? shown : undefined;
+}
+function Layers() {
+  onCleanup(follow());
+  var _el$18 = _tmpl$112();
+  var _el$19 = _el$18.firstChild;
+  var _el$20 = _el$19.nextSibling;
+  insert(_el$19, () => {
+    return t("lanes.layers");
+  });
+  insert(_el$20, createComponent(Switch, { get children() {
+    return [
+      createComponent(Match, {
+        get when() {
+          return shownAs("offline");
+        },
+        get children() {
+          var _el$21 = _tmpl$102();
+          insert(_el$21, () => {
+            return t("layers.offline");
+          });
+          return _el$21;
+        }
+      }),
+      createComponent(Match, {
+        get when() {
+          return shownAs("none");
+        },
+        get children() {
+          var _el$22 = _tmpl$102();
+          insert(_el$22, () => {
+            return t("layers.none");
+          });
+          return _el$22;
+        }
+      }),
+      createComponent(Match, {
+        get when() {
+          return shownAs("reading");
+        },
+        children: (reading) => (() => {
+          var _el$23 = _tmpl$102();
+          insert(_el$23, () => {
+            return t("layers.reading", reading().frames.map(({ name }) => name).join(" · "));
+          });
+          return _el$23;
+        })()
+      }),
+      createComponent(Match, {
+        get when() {
+          return shownAs("failed");
+        },
+        children: (failed) => (() => {
+          var _el$24 = _tmpl$102();
+          insert(_el$24, () => {
+            return t("layers.failed", failed().said);
+          });
+          return _el$24;
+        })()
+      }),
+      createComponent(Match, {
+        get when() {
+          return shownAs("read");
+        },
+        children: (read) => createComponent(LayerTree, { get frames() {
+          return read().frames;
+        } })
+      })
+    ];
+  } }));
+  return _el$18;
+}
+
 // figma/src/ui/App.tsx
-var _tmpl$23 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
-var _tmpl$24 = /* @__PURE__ */ template(`<section class="lane layers"aria-labelledby=layers-title><h2 id=layers-title class=lane-title>`);
-var _tmpl$33 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
-var _tmpl$43 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
+var _tmpl$26 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
+var _tmpl$27 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
+var _tmpl$34 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
 var LANES_WIDTH_PX = 1000;
 var CHAT_WIDTH_PX = 360;
 var FOLDED_CHAT_WIDTH_PX = 36;
@@ -33989,20 +36323,12 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$ = _tmpl$23();
+  var _el$ = _tmpl$26();
   _el$._$$pointerdown = start;
   effect2(() => t("grip"), (_v$) => {
     setAttribute(_el$, "title", _v$);
   });
   return _el$;
-}
-function Layers() {
-  var _el$2 = _tmpl$24();
-  var _el$3 = _el$2.firstChild;
-  insert(_el$3, () => {
-    return t("lanes.layers");
-  });
-  return _el$2;
 }
 function Inspect() {
   return createComponent(Tabs, {
@@ -34071,24 +36397,24 @@ function ChatLane() {
     setFolded(folding);
     widen((folding ? -1 : 1) * (CHAT_WIDTH_PX - FOLDED_CHAT_WIDTH_PX));
   };
-  var _el$4 = _tmpl$33();
+  var _el$2 = _tmpl$27();
+  var _el$3 = _el$2.firstChild;
+  var _el$4 = _el$3.firstChild;
   var _el$5 = _el$4.firstChild;
-  var _el$6 = _el$5.firstChild;
-  var _el$7 = _el$6.firstChild;
-  var _el$8 = _el$5.nextSibling;
-  _el$6._$$click = turn;
-  insert(_el$6, (() => {
+  var _el$6 = _el$3.nextSibling;
+  _el$4._$$click = turn;
+  insert(_el$4, (() => {
     var _c$ = memo(() => {
       return !!folded();
     });
     return () => {
       return _c$() ? createComponent(Unfold, {}) : createComponent(Fold, {});
     };
-  })(), _el$7);
-  insert(_el$7, () => {
+  })(), _el$5);
+  insert(_el$5, () => {
     return t("lanes.chat");
   });
-  insert(_el$8, createComponent(Chat, {}));
+  insert(_el$6, createComponent(Chat, {}));
   effect2(() => {
     return {
       e: readShallow(folded() ? "lane chat folded" : "lane chat"),
@@ -34098,13 +36424,13 @@ function ChatLane() {
       i: folded()
     };
   }, ({ e, t, a, o, i }, _p$) => {
-    className(_el$4, e, _p$?.e);
-    t !== _p$?.t && setStyleProperty(_el$4, "width", t);
-    a !== _p$?.a && setAttribute(_el$6, "aria-expanded", a);
-    o !== _p$?.o && setAttribute(_el$6, "title", o);
-    i !== _p$?.i && setAttribute(_el$8, "hidden", i);
+    className(_el$2, e, _p$?.e);
+    t !== _p$?.t && setStyleProperty(_el$2, "width", t);
+    a !== _p$?.a && setAttribute(_el$4, "aria-expanded", a);
+    o !== _p$?.o && setAttribute(_el$4, "title", o);
+    i !== _p$?.i && setAttribute(_el$6, "hidden", i);
   });
-  return _el$4;
+  return _el$2;
 }
 function App() {
   if (innerWidth < LANES_WIDTH_PX)
@@ -34112,16 +36438,16 @@ function App() {
   return createComponent(Preferences, {
     preferences: [scheme],
     get children() {
-      var _el$9 = _tmpl$43();
-      var _el$10 = _el$9.firstChild;
+      var _el$7 = _tmpl$34();
+      var _el$8 = _el$7.firstChild;
+      var _el$9 = _el$8.nextSibling;
+      var _el$10 = _el$9.nextSibling;
       var _el$11 = _el$10.nextSibling;
-      var _el$12 = _el$11.nextSibling;
-      var _el$13 = _el$12.nextSibling;
-      insert(_el$9, createComponent(Layers, {}), _el$10);
-      insert(_el$9, createComponent(Inspect, {}), _el$11);
-      insert(_el$9, createComponent(ChatLane, {}), _el$12);
-      insert(_el$9, createComponent(Grip, {}), _el$13);
-      return _el$9;
+      insert(_el$7, createComponent(Layers, {}), _el$8);
+      insert(_el$7, createComponent(Inspect, {}), _el$9);
+      insert(_el$7, createComponent(ChatLane, {}), _el$10);
+      insert(_el$7, createComponent(Grip, {}), _el$11);
+      return _el$7;
     }
   });
 }

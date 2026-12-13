@@ -6,7 +6,7 @@
  * another. The plugin UI comes from the server, and the plugin main from the designer's import, so
  * an ask of `HELLO` keeps its form in every version, as it's how the two find that they differ.
  */
-export const VERSION = 9;
+export const VERSION = 10;
 
 /** The port that the server listens on, as figma/manifest.json names it. */
 export const PORT = 7468;
@@ -47,6 +47,12 @@ export const COMMANDS_PATH = "/api/commands";
 
 /** The path of the talk that the plugin UI shows, which the plugin UI deletes to empty it. */
 export const TALK_PATH = "/api/talk";
+
+/**
+ * The path at which the plugin UI posts the plugin main's capture of the frames selected, for the
+ * condition of each of their layers.
+ */
+export const CONDITIONS_PATH = "/api/conditions";
 
 /** A layer of the Figma file, by Figma's id of the node and the name that the designer gave it. */
 export type Layer = { id: string; name: string };
@@ -266,8 +272,9 @@ export type Preferences = { scheme?: Scheme; language?: Language };
 /**
  * The fields of each kind of ask of the plugin UI to the plugin main, by its name: `hello`, for the
  * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
- * for the file, the layers selected now, and the layers at the top of the page shown; `select`, to
- * select the layers `layers` at the top of the page shown in Figma; `keep-key`, to keep `key` as the plugin's key;
+ * for the file, the layers selected now, the layers at the top of the page shown, and those of them
+ * that hold a layer selected; `select`, to select the layers `layers` of the page shown in Figma, at
+ * any depth; `keep-key`, to keep `key` as the plugin's key;
  * `keep-preferences`, to keep `preferences` as the designer's preferences; `resize`,
  * to make the plugin's window `width` by `height`;
  * and each ask of the server, which the plugin UI carries, as ServerAsks gives it.
@@ -377,7 +384,7 @@ export type Failed = { failed: string };
 export type Answers = {
   /** `preferences` is missing where the plugin main is of a version before 5. */
   hello: { version: number; key: string | null; file: string; preferences?: Preferences };
-  selection: { file: string; layers: Layer[]; frames: Layer[] };
+  selection: { file: string; layers: Layer[]; frames: Layer[]; tops: Layer[] };
   select: Record<string, never>;
   "keep-key": Record<string, never>;
   "keep-preferences": Record<string, never>;
@@ -405,6 +412,41 @@ export type Answers = {
 
 /** The plugin main's answer to the ask `id`. */
 export type Answer = { id: number; answer: Answers[keyof Answers] };
+
+/**
+ * A layer's condition for building, as the designer sees it before handing the layer to Claude
+ * Code: `blocks`, where Claude Code can't build the layer faithfully as it stands; `improve`, where
+ * it builds the layer, but the code gets a value that the file doesn't name for reuse; and `fine`.
+ */
+export type Condition = "blocks" | "improve" | "fine";
+
+/**
+ * Why a layer is in its condition: `no-auto-layout`, its layers placed without Auto Layout;
+ * `unread-value`, a value of it that Utsushi couldn't read; `raw-color`, a color of a fill or a
+ * stroke tied to no variable or style; `raw-spacing`, a gap or a padding of its Auto Layout tied to
+ * no variable; `raw-radius`, a corner radius tied to no variable; and `no-text-style`, a text with
+ * no text style.
+ */
+export type Rule =
+  | "no-auto-layout"
+  | "unread-value"
+  | "raw-color"
+  | "raw-spacing"
+  | "raw-radius"
+  | "no-text-style";
+
+/**
+ * A layer of a frame selected, with its condition for building, each reason for it, the count of
+ * the layers inside it in each condition, at any depth, and its layers, each as this one.
+ */
+export type LayerCondition = {
+  id: string;
+  name: string;
+  condition: Condition;
+  reasons: Rule[];
+  inside: Record<Condition, number>;
+  children: LayerCondition[];
+};
 
 /** A message that doesn't take the protocol's form, named with the form that it takes. */
 export class WrongMessage extends Error {}
@@ -541,4 +583,21 @@ export function stepAskOf(text: string): StepAsk {
     throw new WrongMessage('a step\'s "changes" must be a list of its changes');
   }
   return { file, step: step as Step, changes };
+}
+
+/**
+ * The plugin main's answer to an ask `capture`, of the plugin UI's JSON: `{ "capture": { "layers":
+ * [...], ... } }`, `{ "missing": [<id>, ...] }`, or `{ "failed": <what Figma said> }`.
+ */
+export function captureAnswerOf(text: string): Answers["capture"] {
+  const answer = objectOf(text, "a capture");
+  const { capture, missing, failed } = answer;
+  const isCapture = isObject(capture) && Array.isArray(capture.layers);
+  const isMissing = Array.isArray(missing) && missing.every((id) => typeof id === "string");
+  if (!isCapture && !isMissing && typeof failed !== "string") {
+    throw new WrongMessage(
+      'a capture must be the plugin main\'s answer to an ask "capture": { "capture": { "layers": [...], ... } }, { "missing": [<id>, ...] }, or { "failed": <what Figma said> }',
+    );
+  }
+  return answer as Answers["capture"];
 }

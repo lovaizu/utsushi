@@ -22,6 +22,8 @@
         --tint: light-dark(#ebe4d6, #3a352e);
         --seal: light-dark(#c8442e, #e2684f);
         --on-seal: light-dark(#ffffff, #1f1d1a);
+        --amber: light-dark(#9a6200, #e0a84a);
+        --moss: light-dark(#4b7a45, #8fbf88);
       }
       /* The scheme shown: the system's until the designer picks one in the header. */
       :root,
@@ -94,6 +96,112 @@
       .panel {
         flex: 1;
         overflow-y: auto;
+      }
+      /* The layer lane: what keeps it from showing the tree, in the ink's soft tone; the marks with
+         their words and the filter above the tree; and each row of the tree, indented by its depth,
+         with its arrow, its mark, its name, and the counts inside it at the right. A mark's shape
+         tells its condition, and its color only adds to it: the seal's for what blocks building,
+         amber for what can improve, and moss for what's fine. */
+      .layers .notice {
+        margin: 12px;
+        color: var(--ink-soft);
+      }
+      .filter-bar {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 12px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        margin: 0 0 6px;
+        padding: 0;
+        list-style: none;
+        color: var(--ink-soft);
+      }
+      .legend li {
+        flex-direction: row;
+        align-items: center;
+        gap: 0;
+      }
+      .filter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .mark.blocks,
+      .count.blocks {
+        color: var(--seal);
+      }
+      .mark.improve,
+      .count.improve {
+        color: var(--amber);
+      }
+      .mark.fine,
+      .count.fine {
+        color: var(--moss);
+      }
+      .mark {
+        display: inline-block;
+        width: 1.2em;
+        margin-right: 4px;
+        text-align: center;
+        font-weight: 600;
+      }
+      .tree {
+        padding: 4px 0;
+      }
+      .tree [role="treeitem"] {
+        outline: none;
+      }
+      .tree .line {
+        display: flex;
+        align-items: center;
+        padding: 2px 8px 2px calc((var(--tree-level) - 1) * 14px + 4px);
+        cursor: default;
+      }
+      .tree [role="treeitem"][aria-selected="true"] > .line {
+        background: var(--tint);
+      }
+      .tree [role="treeitem"]:focus-visible > .line {
+        outline: 2px solid var(--seal);
+        outline-offset: -2px;
+      }
+      .tree .line:hover {
+        background: var(--sheet);
+      }
+      .twisty {
+        flex: none;
+        width: 14px;
+        color: var(--ink-soft);
+        text-align: center;
+      }
+      .twisty[data-slot="tree-indicator"]::before {
+        content: "▸";
+      }
+      .twisty[data-expanded]::before {
+        content: "▾";
+      }
+      .tree .label {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        min-width: 0;
+      }
+      .layer-name {
+        flex: 1;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .counts {
+        display: flex;
+        flex: none;
+        gap: 6px;
+        margin-left: 6px;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
       }
       /* The tabs of the middle lane: the selected one is underlined in the seal's color and set in
          the ink, so that it shows by its shape as well as its color. */

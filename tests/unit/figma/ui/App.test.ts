@@ -1,7 +1,7 @@
 // The unit tests of what the designer sees and does in the plugin's window: what to do where the
 // plugin can't connect, the key, and the conversation, on a server of the test's own.
 import "./browser";
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { createComponent, render } from "@solidjs/web";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,12 +16,17 @@ import { openIn, settle, startServer, type Server } from "./browser";
 const KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 const FILE = { name: "Landing page", selection: [{ id: "1:23", name: "Hero" }] };
 
+let dispose = () => {};
+
+// The plugin UI of the test stops following Figma.
+afterEach(() => dispose());
+
 // The plugin UI shown in a new part of the page, which goes once the test ends.
 function shown(): HTMLElement {
   document.body.innerHTML = "";
   const root = document.createElement("div");
   document.body.append(root);
-  render(() => createComponent(App, {}), root);
+  dispose = render(() => createComponent(App, {}), root);
   return root;
 }
 
@@ -421,7 +426,7 @@ test("Given a plugin main of another version, when the plugin UI connects, then 
   await settled();
 
   expect(seen(root)).toEqual([
-    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 9. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
+    "notice: utsushi: the plugin speaks version 1 of Utsushi's protocol, and the server speaks version 10. Import the plugin again in the Figma desktop app, from the manifest that /utsushi:up named, and open it again.",
   ]);
 });
 

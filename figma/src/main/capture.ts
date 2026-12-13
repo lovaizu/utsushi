@@ -23,8 +23,8 @@ export type CaptureFigma = Pick<
   | "getLocalEffectStylesAsync"
 >;
 
-// The page that holds `node`, and the layer at the top of that page that holds it.
-function placeOf(node: SceneNode): { page: PageNode; top: SceneNode } {
+/** The page that holds `node`, and the layer at the top of that page that holds it. */
+export function placeOf(node: SceneNode): { page: PageNode; top: SceneNode } {
   let top: BaseNode = node;
   while (top.parent !== null && top.parent.type !== "PAGE") top = top.parent;
   return { page: top.parent as PageNode, top: top as SceneNode };

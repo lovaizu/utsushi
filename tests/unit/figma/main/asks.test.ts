@@ -7,8 +7,9 @@ import { figmaOf } from "../file";
 
 const ADDRESS = "http://localhost:7468";
 
-// Two frames at the top of a page.
-const HERO = { id: "1:23", name: "Hero", type: "FRAME" };
+// Two frames at the top of a page, the first holding a title.
+const TITLE = { id: "1:30", name: "Title", type: "TEXT" };
+const HERO = { id: "1:23", name: "Hero", type: "FRAME", children: [TITLE] };
 const FOOTER = { id: "1:24", name: "Footer", type: "FRAME" };
 
 test("Given an ask of the key, the file, and the version from the server's page, when the plugin main reads it, then it takes it", () => {
@@ -24,7 +25,7 @@ test("Given a plugin that keeps a key, when the plugin UI asks hello, then the p
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 9, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
+    answer: { version: 10, key: "AAAAAAAAAAAAAAAAAAAAAA", file: "Landing page", preferences: {} },
   });
 });
 
@@ -33,11 +34,11 @@ test("Given a plugin that keeps no key, when the plugin UI asks hello, then the 
 
   expect(await answerOf(figma, { id: 1, ask: "hello" })).toEqual({
     id: 1,
-    answer: { version: 9, key: null, file: "Landing page", preferences: {} },
+    answer: { version: 10, key: null, file: "Landing page", preferences: {} },
   });
 });
 
-test("Given two layers selected, when the plugin UI asks the selection, then the plugin main answers the file's name and each layer's id and name, in Figma's order", async () => {
+test("Given two frames selected, when the plugin UI asks the selection, then the plugin main answers the file's name, each layer's id and name, in Figma's order, and each as a frame that holds a layer selected", async () => {
   const figma = figmaOf({
     name: "Landing page",
     selection: [
@@ -55,7 +56,42 @@ test("Given two layers selected, when the plugin UI asks the selection, then the
         { id: "1:23", name: "Hero" },
       ],
       frames: [],
+      tops: [
+        { id: "4:56", name: "Button" },
+        { id: "1:23", name: "Hero" },
+      ],
     },
+  });
+});
+
+test("Given a title selected with the frame that holds it, and another frame, when the plugin UI asks the selection, then the plugin main answers each frame that holds a layer selected once, in the order of the selection", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [
+      { id: "1:30", name: "Title" },
+      { id: "1:24", name: "Footer" },
+      { id: "1:23", name: "Hero" },
+    ],
+    pages: [{ id: "0:1", name: "Page 1", children: [HERO, FOOTER] }],
+  });
+
+  const { answer } = await answerOf(figma, { id: 2, ask: "selection" });
+
+  expect(answer).toEqual({
+    file: "Landing page",
+    layers: [
+      { id: "1:30", name: "Title" },
+      { id: "1:24", name: "Footer" },
+      { id: "1:23", name: "Hero" },
+    ],
+    frames: [
+      { id: "1:23", name: "Hero" },
+      { id: "1:24", name: "Footer" },
+    ],
+    tops: [
+      { id: "1:23", name: "Hero" },
+      { id: "1:24", name: "Footer" },
+    ],
   });
 });
 
@@ -64,7 +100,7 @@ test("Given no layer selected, when the plugin UI asks the selection, then the p
 
   expect(await answerOf(figma, { id: 2, ask: "selection" })).toEqual({
     id: 2,
-    answer: { file: "Landing page", layers: [], frames: [] },
+    answer: { file: "Landing page", layers: [], frames: [], tops: [] },
   });
 });
 
@@ -84,11 +120,12 @@ test("Given a page of two frames, when the plugin UI asks the selection, then th
         { id: "1:23", name: "Hero" },
         { id: "1:24", name: "Footer" },
       ],
+      tops: [],
     },
   });
 });
 
-test("Given a page of two frames, when the plugin UI asks to select one of them and a layer of no frame, then Figma selects that frame alone, and the plugin main answers", async () => {
+test("Given a page of two frames, when the plugin UI asks to select one of them and a layer that the file doesn't hold, then Figma selects that frame alone, and the plugin main answers", async () => {
   const figma = figmaOf({
     name: "Landing page",
     selection: [],
@@ -99,6 +136,41 @@ test("Given a page of two frames, when the plugin UI asks to select one of them 
 
   expect(answer).toEqual({ id: 2, answer: {} });
   expect(figma.currentPage.selection.map(({ id }) => id)).toEqual(["1:24"]);
+});
+
+test("Given a frame that holds a title, when the plugin UI asks to select the title, then Figma selects the title", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [{ id: "0:1", name: "Page 1", children: [HERO, FOOTER] }],
+  });
+
+  await answerOf(figma, { id: 2, ask: "select", layers: ["1:30"] });
+
+  expect(figma.currentPage.selection.map(({ id }) => id)).toEqual(["1:30"]);
+});
+
+test("Given a frame on a page not shown, when the plugin UI asks to select it with a frame of the page shown, then Figma selects the frame of the page shown alone", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [],
+    pages: [
+      { id: "0:1", name: "Page 1", children: [HERO] },
+      { id: "0:2", name: "Page 2", children: [FOOTER] },
+    ],
+  });
+
+  await answerOf(figma, { id: 2, ask: "select", layers: ["1:24", "1:23"] });
+
+  expect(figma.currentPage.selection.map(({ id }) => id)).toEqual(["1:23"]);
+});
+
+test("Given a file, when the plugin UI asks to select the page shown itself, then Figma selects nothing", async () => {
+  const figma = figmaOf({ name: "Landing page", selection: [] });
+
+  await answerOf(figma, { id: 2, ask: "select", layers: ["0:1"] });
+
+  expect(figma.currentPage.selection).toEqual([]);
 });
 
 test("Given a plugin that keeps a key, when the plugin UI asks it to keep another, then the plugin main keeps the other in its place and answers", async () => {

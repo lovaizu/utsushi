@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   ADDRESS,
   answerOf,
+  captureAnswerOf,
   draftOf,
   readAskOf,
   stepAskOf,
@@ -203,4 +204,37 @@ test("Given a step whose changes aren't a list, when the server reads it, then i
   expect(() =>
     stepAskOf(JSON.stringify({ file: "Landing page", step: "variables", changes: {} })),
   ).toThrow(new WrongMessage('a step\'s "changes" must be a list of its changes'));
+});
+
+test("Given the plugin main's capture of a frame, when the server reads it, then it gives it as it came", () => {
+  const answer = { capture: { file: "Landing page", layers: [{ id: "1:1" }] } };
+
+  expect(captureAnswerOf(JSON.stringify(answer)) as unknown).toEqual(answer);
+});
+
+test("Given the plugin main's answer that a frame is missing, when the server reads it as a capture, then it gives the ids as they came", () => {
+  expect(captureAnswerOf('{"missing":["1:1"]}')).toEqual({ missing: ["1:1"] });
+});
+
+test("Given the plugin main's answer that Figma failed, when the server reads it as a capture, then it gives what Figma said", () => {
+  expect(captureAnswerOf('{"failed":"Error: export failed"}')).toEqual({
+    failed: "Error: export failed",
+  });
+});
+
+const NOT_A_CAPTURE =
+  'a capture must be the plugin main\'s answer to an ask "capture": { "capture": { "layers": [...], ... } }, { "missing": [<id>, ...] }, or { "failed": <what Figma said> }';
+
+test("Given a capture whose layers aren't a list, when the server reads it, then it refuses, naming what a capture takes", () => {
+  expect(() => captureAnswerOf('{"capture":{"layers":{}}}')).toThrow(
+    new WrongMessage(NOT_A_CAPTURE),
+  );
+});
+
+test("Given missing layers that aren't ids, when the server reads them as a capture, then it refuses, naming what a capture takes", () => {
+  expect(() => captureAnswerOf('{"missing":[1]}')).toThrow(new WrongMessage(NOT_A_CAPTURE));
+});
+
+test("Given a capture that isn't JSON, when the server reads it, then it refuses, saying that a capture must be JSON", () => {
+  expect(() => captureAnswerOf("capture")).toThrow(new WrongMessage("a capture must be JSON"));
 });

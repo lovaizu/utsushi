@@ -2,12 +2,20 @@
 // Code's session, and where the plugin stands with the server, with what the designer does next where it can't connect; and
 // each ask of the server, carried to the plugin main and its answer back.
 import { createSignal } from "solid-js";
-import type { Command, Entry, ServerAsk, Session } from "../../../../plugins/utsushi/protocol";
+import type {
+  Answers,
+  Command,
+  Entry,
+  LayerCondition,
+  ServerAsk,
+  Session,
+} from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
 import {
   answer,
   empty,
   events,
+  judge,
   order,
   post,
   Refused,
@@ -179,5 +187,21 @@ export async function emptyTalk(): Promise<void> {
     await empty(key);
   } catch (error) {
     setStatus(statusOf(error));
+  }
+}
+
+/**
+ * The condition of each layer of the frames that the plugin main captured, as the server judges
+ * them; undefined where the server refused the key or can't be reached, as the status then tells
+ * the designer what to do.
+ */
+export async function judgeLayers(
+  capture: Answers["capture"],
+): Promise<LayerCondition[] | undefined> {
+  try {
+    return await judge(key, capture);
+  } catch (error) {
+    setStatus(statusOf(error));
+    return undefined;
   }
 }

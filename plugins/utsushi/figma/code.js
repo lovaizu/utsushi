@@ -1,6 +1,6 @@
 (() => {
   // plugins/utsushi/protocol/index.ts
-  var VERSION = 9;
+  var VERSION = 10;
   var PORT = 7468;
   var ADDRESS = `http://localhost:${PORT}`;
 
@@ -542,6 +542,20 @@
       return looksOf(figma2, ask.layers);
     return changedOf(figma2, ask.changes, ask.undo);
   }
+  function layerOf2({ id, name }) {
+    return { id, name };
+  }
+  function isOn(page, node) {
+    let at = node.parent;
+    while (at !== null && at.type !== "PAGE")
+      at = at.parent;
+    return at?.id === page.id;
+  }
+  async function select(figma2, ids) {
+    const page = figma2.currentPage;
+    const found = await Promise.all(ids.map((id) => figma2.getNodeByIdAsync(id)));
+    page.selection = found.filter((node) => node !== null && isOn(page, node));
+  }
   async function answerOf(figma2, ask) {
     if (isFileAsk(ask)) {
       try {
@@ -557,14 +571,15 @@
       return { id: ask.id, answer: { version: VERSION, key, file: figma2.root.name, preferences } };
     }
     if (ask.ask === "selection") {
-      const layerOf = ({ id, name }) => ({ id, name });
-      const layers = figma2.currentPage.selection.map(layerOf);
-      const frames = figma2.currentPage.children.map(layerOf);
-      return { id: ask.id, answer: { file: figma2.root.name, layers, frames } };
+      const { selection, children } = figma2.currentPage;
+      const layers = selection.map(layerOf2);
+      const frames = children.map(layerOf2);
+      const tops = new Map(selection.map((layer) => placeOf(layer).top).map((top) => [top.id, top]));
+      const answer = { file: figma2.root.name, layers, frames, tops: [...tops.values()].map(layerOf2) };
+      return { id: ask.id, answer };
     }
     if (ask.ask === "select") {
-      const page = figma2.currentPage;
-      page.selection = page.children.filter((layer) => ask.layers.includes(layer.id));
+      await select(figma2, ask.layers);
       return { id: ask.id, answer: {} };
     }
     if (ask.ask === "resize") {

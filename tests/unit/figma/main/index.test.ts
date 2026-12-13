@@ -33,7 +33,7 @@ test("Given the plugin UI at the server's address, when it asks hello, then the 
       {
         id: 1,
         answer: {
-          version: 9,
+          version: 10,
           key: "AAAAAAAAAAAAAAAAAAAAAA",
           file: "Landing page",
           preferences: {},
