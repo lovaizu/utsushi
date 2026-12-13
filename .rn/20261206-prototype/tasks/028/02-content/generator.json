@@ -1,0 +1,18 @@
+{
+  "result": "made",
+  "files": [
+    "plugins/utsushi/server/conditions.ts",
+    "plugins/utsushi/protocol/index.ts",
+    "figma/src/main/asks.ts",
+    "figma/src/ui/state/layers.ts",
+    "plugins/utsushi/figma/code.js",
+    "plugins/utsushi/figma/page/index.js",
+    "tests/unit/server/conditions.test.ts",
+    "tests/unit/protocol/protocol.test.ts",
+    "tests/unit/server/serve.test.ts",
+    "tests/unit/figma/file.ts",
+    "tests/unit/figma/main/asks.test.ts",
+    "tests/unit/figma/ui/api/plugin.test.ts",
+    "tests/unit/figma/ui/layers.test.ts"
+  ]
+}

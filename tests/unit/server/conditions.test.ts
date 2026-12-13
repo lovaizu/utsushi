@@ -503,7 +503,7 @@ test("Given a hidden frame without Auto Layout whose fill is tied to nothing, ho
   ]);
 });
 
-test("Given a use of a component whose fill and padding are tied to nothing, when the server judges the read, then it's fine, as its values are its component's to name", () => {
+test("Given a use of a component that changes nothing, whose fill and padding are tied to nothing, when the server judges the read, then it's fine, as its values are its component's to name", () => {
   const read = readOf([
     {
       id: "1:2",
@@ -514,6 +514,61 @@ test("Given a use of a component whose fill and padding are tied to nothing, whe
       cornerRadius: 8,
       fills: [SOLID],
     },
+  ]);
+
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine")]);
+});
+
+// A use of a component, whose values are those of its component but for the changes `changes`.
+function button(changes: ReadLayer["changes"]): ReadLayer {
+  return {
+    id: "1:2",
+    name: "Button",
+    type: "INSTANCE",
+    layoutMode: "HORIZONTAL",
+    paddingLeft: 12,
+    fills: [SOLID],
+    component: { name: "Button" },
+    changes,
+  };
+}
+
+test("Given a use of a component whose change sets its label's color tied to nothing, when the server judges the read, then the use can improve, as its component doesn't give that color", () => {
+  const read = readOf([button([{ layer: "I1:2;3:1", name: "Label", values: { fills: [SOLID] } }])]);
+
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-color"])]);
+});
+
+test("Given a use of a component whose change sets its label's color from a variable, when the server judges the read, then the use is fine", () => {
+  const read = readOf([
+    button([
+      {
+        layer: "I1:2;3:1",
+        name: "Label",
+        values: { fills: [SOLID] },
+        names: { "fills/0/color": { token: "text/on-accent" } },
+      },
+    ]),
+  ]);
+
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine")]);
+});
+
+test("Given a use of a component whose change sets its padding tied to nothing, when the server judges the read, then the use can improve", () => {
+  const read = readOf([button([{ layer: "1:2", name: "Button", values: { paddingLeft: 20 } }])]);
+
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-spacing"])]);
+});
+
+test("Given a use of a component whose change sets its corner radius tied to nothing, when the server judges the read, then the use can improve", () => {
+  const read = readOf([button([{ layer: "1:2", name: "Button", values: { cornerRadius: 6 } }])]);
+
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-radius"])]);
+});
+
+test("Given a use of a component whose change sets a text and its opacity, when the server judges the read, then the use is fine, as neither is a value that the file names", () => {
+  const read = readOf([
+    button([{ layer: "I1:2;3:1", name: "Label", values: { characters: "Buy", opacity: 0.5 } }]),
   ]);
 
   expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine")]);

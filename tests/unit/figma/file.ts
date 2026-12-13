@@ -50,7 +50,12 @@ export type File = {
   pictures?: Record<string, Uint8Array>;
 };
 
-type Node = Omit<Shape, "children"> & { parent: Node | null; children?: Node[]; loaded?: boolean };
+type Node = Omit<Shape, "children"> & {
+  parent: Node | null;
+  children?: Node[];
+  loaded?: boolean;
+  heard?: Array<(event: NodeChangeEvent) => void>;
+};
 
 // The node of `shape` under `parent`, with its layers, each kept in `nodes` by its id.
 function nodeOf(shape: Shape, parent: Node | null, nodes: Map<string, Node>): Node {
@@ -76,7 +81,7 @@ const UNLOADED =
 
 // The node as the Plugin API gives it: its layers, its parent, its export, but for the document's,
 // for a text, its vertical trim, hanging punctuation, hanging list, and text wrap, the layers of a type in it, where it may hold layers, for a use of a component, the component,
-// and, for a page, its loading, before which its layers can't be read.
+// and, for a page, its loading, before which its layers can't be read, and who listens for its edits.
 function apiOf(node: Node, nodes: Map<string, Node>): object {
   const api: Record<string, unknown> = {
     id: node.id,
@@ -110,6 +115,9 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
     api.loadAsync = async () => {
       node.loaded = true;
     };
+    api.on = (_type: "nodechange", hear: (event: NodeChangeEvent) => void) => {
+      node.heard = [...(node.heard ?? []), hear];
+    };
   }
   if (node.children !== undefined) {
     api.findAllWithCriteria = ({ types }: { types: string[] }) =>
@@ -121,12 +129,14 @@ function apiOf(node: Node, nodes: Map<string, Node>): object {
 }
 
 /**
- * Gives the Plugin API of the file `file`, whose storage keeps what the plugin main sets in it, and
- * whose `sizes` holds each size that the plugin main made its window, in order.
+ * Gives the Plugin API of the file `file`, whose storage keeps what the plugin main sets in it,
+ * whose `sizes` holds each size that the plugin main made its window, in order, and whose `edit`
+ * sets values of a layer as the designer does in Figma, telling each who listens on its page.
  */
 export function figmaOf(file: File): Figma & {
   storage: Map<string, unknown>;
   sizes: Array<[number, number]>;
+  edit: (id: string, values: Record<string, unknown>) => void;
 } {
   const storage = new Map<string, unknown>(file.key === undefined ? [] : [["key", file.key]]);
   const sizes: Array<[number, number]> = [];
@@ -140,9 +150,20 @@ export function figmaOf(file: File): Figma & {
     const node = nodes.get(each.id);
     return node === undefined ? { ...each, parent: apiOf(pages[0]!, nodes) } : apiOf(node, nodes);
   });
+  const edit = (id: string, values: Record<string, unknown>) => {
+    const node = nodes.get(id)!;
+    node.values = { ...node.values, ...values };
+    let page = node;
+    while (page.type !== "PAGE") page = page.parent!;
+    const properties = Object.keys(values);
+    for (const hear of page.heard ?? []) {
+      hear({ nodeChanges: [{ type: "PROPERTY_CHANGE", id, properties }] } as NodeChangeEvent);
+    }
+  };
   return {
     storage,
     sizes,
+    edit,
     ui: { resize: (width: number, height: number) => void sizes.push([width, height]) },
     clientStorage: {
       getAsync: async (key: string) => storage.get(key),
@@ -174,5 +195,9 @@ export function figmaOf(file: File): Figma & {
       return bytes === undefined ? null : { getBytesAsync: async () => bytes };
     },
     base64Encode: (bytes: Uint8Array) => Buffer.from(bytes).toString("base64"),
-  } as unknown as Figma & { storage: Map<string, unknown>; sizes: Array<[number, number]> };
+  } as unknown as Figma & {
+    storage: Map<string, unknown>;
+    sizes: Array<[number, number]>;
+    edit: (id: string, values: Record<string, unknown>) => void;
+  };
 }

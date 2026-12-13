@@ -608,6 +608,18 @@ test("Given the server, when the plugin UI posts what isn't a capture for the la
   });
 });
 
+test("Given the server, when the plugin UI posts a capture that lacks its components for the layers' conditions, then it answers 400, naming the components and their form", async () => {
+  const served = started();
+  const { components: _components, ...capture } = CAPTURE;
+
+  const response = await judged(served, { capture });
+
+  expect({ status: response.status, text: await response.text() }).toEqual({
+    status: 400,
+    text: 'utsushi: a capture\'s "components" must be [{ "document": {...}, ... }, ...]',
+  });
+});
+
 test("Given the server, when the mod asks what isn't a read, then it answers 400, naming what a read takes", async () => {
   const served = started();
 

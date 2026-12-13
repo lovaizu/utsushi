@@ -65,11 +65,13 @@ function hasRawColor(layer: ReadLayer): boolean {
   });
 }
 
-function hasRawSpacing(layer: ReadLayer): boolean {
+// Whether a gap or a padding of the layer, laid out by Auto Layout where `isLaidOut`, is tied to
+// nothing.
+function hasRawSpacing(layer: ReadLayer, isLaidOut: boolean): boolean {
   // Auto Layout spreads its layers with space between, and sets no gap of its own.
   const isSpread = layer.primaryAxisAlignItems === "SPACE_BETWEEN";
   return (
-    isAutoLayout(layer) &&
+    isLaidOut &&
     SPACINGS.some(
       (field) =>
         typeof layer[field] === "number" &&
@@ -89,16 +91,30 @@ function hasRawRadius(layer: ReadLayer): boolean {
   );
 }
 
-// The rules that judge the layer by its own values, as a use of a component takes its values from
-// its component, where the file names them.
+// The rules that judge a use of a component by the values that its changes set, as its component
+// gives each other value, where the file names it. A change sets a gap or a padding only of a layer
+// in Auto Layout, as Figma offers neither to change on any other.
+function changeRules(layer: ReadLayer): Rule[] {
+  const changed: ReadLayer[] = (layer.changes ?? []).map(({ values, names }) => ({
+    ...values,
+    names,
+  }));
+  const rules: Rule[] = [];
+  if (changed.some(hasRawColor)) rules.push("raw-color");
+  if (changed.some((values) => hasRawSpacing(values, true))) rules.push("raw-spacing");
+  if (changed.some(hasRawRadius)) rules.push("raw-radius");
+  return rules;
+}
+
+// The rules that judge the layer by its own values.
 function ownRules(layer: ReadLayer): Rule[] {
-  if (layer.type === "INSTANCE") return [];
+  if (layer.type === "INSTANCE") return changeRules(layer);
   const rules: Rule[] = [];
   if (LAYOUTS.has(String(layer.type)) && childrenOf(layer).length > 0 && !isAutoLayout(layer)) {
     rules.push("no-auto-layout");
   }
   if (hasRawColor(layer)) rules.push("raw-color");
-  if (hasRawSpacing(layer)) rules.push("raw-spacing");
+  if (hasRawSpacing(layer, isAutoLayout(layer))) rules.push("raw-spacing");
   if (hasRawRadius(layer)) rules.push("raw-radius");
   if (layer.type === "TEXT" && !isNamed(layer, "style")) rules.push("no-text-style");
   return rules;

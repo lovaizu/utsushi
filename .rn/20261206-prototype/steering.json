@@ -74,7 +74,8 @@
       "task": "Fill the left lane with the layer tree of the frame selected in Figma, each layer marked with its condition for building, which the server judges from the design read (blocks it, such as a frame whose children aren't in Auto Layout; can improve, such as a value tied to no variable or style; fine), each parent showing the count of each inside it, a filter to show only layers with a problem, and a click that selects the layer in Figma.",
       "kind": "code",
       "evaluated": 1,
-      "next": "generator"
+      "next": "evaluator",
+      "entry": "02-content"
     },
     {
       "id": "029",

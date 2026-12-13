@@ -551,6 +551,19 @@
       at = at.parent;
     return at?.id === page.id;
   }
+  var editing = new WeakMap;
+  function editsOf(figma2) {
+    const watching = editing.get(figma2) ?? { pages: new Set, edits: 0 };
+    editing.set(figma2, watching);
+    const page = figma2.currentPage;
+    if (!watching.pages.has(page.id)) {
+      watching.pages.add(page.id);
+      page.on("nodechange", () => {
+        watching.edits += 1;
+      });
+    }
+    return watching.edits;
+  }
   async function select(figma2, ids) {
     const page = figma2.currentPage;
     const found = await Promise.all(ids.map((id) => figma2.getNodeByIdAsync(id)));
@@ -575,7 +588,13 @@
       const layers = selection.map(layerOf2);
       const frames = children.map(layerOf2);
       const tops = new Map(selection.map((layer) => placeOf(layer).top).map((top) => [top.id, top]));
-      const answer = { file: figma2.root.name, layers, frames, tops: [...tops.values()].map(layerOf2) };
+      const answer = {
+        file: figma2.root.name,
+        layers,
+        frames,
+        tops: [...tops.values()].map(layerOf2),
+        edits: editsOf(figma2)
+      };
       return { id: ask.id, answer };
     }
     if (ask.ask === "select") {

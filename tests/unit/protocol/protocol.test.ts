@@ -206,10 +206,87 @@ test("Given a step whose changes aren't a list, when the server reads it, then i
   ).toThrow(new WrongMessage('a step\'s "changes" must be a list of its changes'));
 });
 
+// The plugin main's capture of a frame that uses a component, in a file with a variable, its
+// collection, a text style, and an effect style.
+const CAPTURE = {
+  file: "Landing page",
+  page: { id: "0:1", name: "Home", frames: [{ id: "1:1", name: "Hero" }] },
+  layers: [{ id: "1:1", top: "1:1", json: { document: { id: "1:1", name: "Hero" } } }],
+  components: [{ document: { id: "3:1", name: "Button" } }],
+  variables: [
+    {
+      id: "VariableID:1:1",
+      name: "surface/page",
+      resolvedType: "COLOR",
+      variableCollectionId: "VariableCollectionId:1:0",
+      scopes: ["ALL_SCOPES"],
+      valuesByMode: { "1:0": { r: 1, g: 1, b: 1, a: 1 } },
+    },
+  ],
+  collections: [
+    { id: "VariableCollectionId:1:0", name: "Colors", modes: [{ modeId: "1:0", name: "Mode 1" }] },
+  ],
+  styles: [
+    { id: "S:1,", key: "1", name: "Heading", type: "TEXT", values: {}, boundVariables: {} },
+    { id: "S:2,", key: "2", name: "Shadow", type: "EFFECT", values: {}, boundVariables: {} },
+  ],
+  modes: "",
+};
+
 test("Given the plugin main's capture of a frame, when the server reads it, then it gives it as it came", () => {
-  const answer = { capture: { file: "Landing page", layers: [{ id: "1:1" }] } };
+  const answer = { capture: CAPTURE };
 
   expect(captureAnswerOf(JSON.stringify(answer)) as unknown).toEqual(answer);
+});
+
+test.each([
+  ["file", "the name of the Figma file"],
+  ["page", '{ "id": <id>, "name": <name>, "frames": [{ "id": <id>, "name": <name> }, ...] }'],
+  ["layers", '[{ "id": <id>, "top": <id>, "json": { "document": {...}, ... } }, ...]'],
+  ["components", '[{ "document": {...}, ... }, ...]'],
+  [
+    "variables",
+    '[{ "id": <id>, "name": <name>, "resolvedType": <type>, "variableCollectionId": <id>, "scopes": [<scope>, ...], "valuesByMode": {...} }, ...]',
+  ],
+  [
+    "collections",
+    '[{ "id": <id>, "name": <name>, "modes": [{ "modeId": <id>, "name": <name> }, ...] }, ...]',
+  ],
+  [
+    "styles",
+    '[{ "id": <id>, "key": <key>, "name": <name>, "type": "TEXT" or "EFFECT", "values": {...}, "boundVariables": {...} }, ...]',
+  ],
+  ["modes", "the widths and themes that the file keeps, as text"],
+])(
+  "Given a capture that lacks its %s, when the server reads it, then it refuses, naming the part and its form",
+  (part, form) => {
+    const capture: Record<string, unknown> = { ...CAPTURE };
+    delete capture[part];
+
+    expect(() => captureAnswerOf(JSON.stringify({ capture }))).toThrow(
+      new WrongMessage(`a capture's "${part}" must be ${form}`),
+    );
+  },
+);
+
+test("Given a capture whose layer lacks its export, when the server reads it, then it refuses, naming the layers' form", () => {
+  const capture = { ...CAPTURE, layers: [{ id: "1:1", top: "1:1" }] };
+
+  expect(() => captureAnswerOf(JSON.stringify({ capture }))).toThrow(
+    new WrongMessage(
+      'a capture\'s "layers" must be [{ "id": <id>, "top": <id>, "json": { "document": {...}, ... } }, ...]',
+    ),
+  );
+});
+
+test("Given a capture whose style is of a type that's neither a text's nor an effect's, when the server reads it, then it refuses, naming the styles' form", () => {
+  const capture = { ...CAPTURE, styles: [{ ...CAPTURE.styles[0], type: "PAINT" }] };
+
+  expect(() => captureAnswerOf(JSON.stringify({ capture }))).toThrow(
+    new WrongMessage(
+      'a capture\'s "styles" must be [{ "id": <id>, "key": <key>, "name": <name>, "type": "TEXT" or "EFFECT", "values": {...}, "boundVariables": {...} }, ...]',
+    ),
+  );
 });
 
 test("Given the plugin main's answer that a frame is missing, when the server reads it as a capture, then it gives the ids as they came", () => {
@@ -225,10 +302,8 @@ test("Given the plugin main's answer that Figma failed, when the server reads it
 const NOT_A_CAPTURE =
   'a capture must be the plugin main\'s answer to an ask "capture": { "capture": { "layers": [...], ... } }, { "missing": [<id>, ...] }, or { "failed": <what Figma said> }';
 
-test("Given a capture whose layers aren't a list, when the server reads it, then it refuses, naming what a capture takes", () => {
-  expect(() => captureAnswerOf('{"capture":{"layers":{}}}')).toThrow(
-    new WrongMessage(NOT_A_CAPTURE),
-  );
+test("Given a capture that isn't an object, when the server reads it, then it refuses, naming what a capture takes", () => {
+  expect(() => captureAnswerOf('{"capture":[]}')).toThrow(new WrongMessage(NOT_A_CAPTURE));
 });
 
 test("Given missing layers that aren't ids, when the server reads them as a capture, then it refuses, naming what a capture takes", () => {

@@ -300,6 +300,22 @@ test("Given the tree of a frame, when the designer selects another frame in Figm
   ]);
 });
 
+test("Given the tree of a frame with a layer open, when the designer gives that layer Auto Layout in Figma, then the tree shows it fine once the edit settles, still open", async () => {
+  const { root, figma } = await connectedIn(fileWith(HERO));
+  turn(root, "Card");
+
+  figma.edit("1:2", { layoutMode: "VERTICAL" });
+  await new Promise((resolve) => setTimeout(resolve, 3 * FOLLOW_MS));
+  await settled();
+
+  expect(rows(root)).toEqual([
+    "1 Fine Hero (Inside: 0 blocking building, 1 that can improve, 2 fine) open selected",
+    "2 Fine Card (Inside: 0 blocking building, 0 that can improve, 1 fine) open",
+    "3 Fine Photo",
+    "2 Can improve Tile",
+  ]);
+});
+
 test("Given the tree of a frame, when the designer selects nothing in Figma, then the lane says to select a frame", async () => {
   const { root, figma } = await connectedIn(fileWith(HERO));
 

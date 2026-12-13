@@ -64,6 +64,25 @@ function isOn(page: PageNode, node: BaseNode): boolean {
   return at?.id === page.id;
 }
 
+// The edits that Figma told of on the pages that the plugin UI asked the selection on, kept with
+// the Plugin API that told of them: the ids of the pages watched, and the count of the edits.
+const editing = new WeakMap<Figma, { pages: Set<string>; edits: number }>();
+
+// The count of the edits of the pages that the plugin UI asked the selection on, each from its
+// first ask, as the plugin UI reads again the frames that it shows of the page asked.
+function editsOf(figma: Figma): number {
+  const watching = editing.get(figma) ?? { pages: new Set<string>(), edits: 0 };
+  editing.set(figma, watching);
+  const page = figma.currentPage;
+  if (!watching.pages.has(page.id)) {
+    watching.pages.add(page.id);
+    page.on("nodechange", () => {
+      watching.edits += 1;
+    });
+  }
+  return watching.edits;
+}
+
 // Has Figma select the layers of the ids `ids` that lie on the page shown, as Figma throws where a
 // selection holds a layer of another page.
 async function select(figma: Figma, ids: string[]): Promise<void> {
@@ -77,9 +96,10 @@ async function select(figma: Figma, ids: string[]): Promise<void> {
  * plugin's storage, or null where none is, the file's name, and the preferences kept, or none where
  * none are; to `selection`, the file's name,
  * each layer selected on the page shown, each layer at the top of that page, each by its id and
- * name, in the order Figma gives them, and each of the latter that holds a layer selected, or is
- * one, once each, in the order of the selection; to `select`, an empty answer, once Figma selects
- * the layers of the page shown that the ask names, at any depth; to
+ * name, in the order Figma gives them, each of the latter that holds a layer selected, or is
+ * one, once each, in the order of the selection, and the count of the edits of the page shown
+ * since the plugin UI first asked the selection on it; to `select`, an empty answer, once Figma
+ * selects the layers of the page shown that the ask names, at any depth; to
  * `keep-key`, an empty answer, once the plugin's storage keeps the key in place of any before; to
  * `keep-preferences`, the same of the preferences; to
  * `resize`, an empty answer, once the window is the size asked; to
@@ -111,7 +131,13 @@ export async function answerOf(figma: Figma, ask: Ask): Promise<Answer> {
     const layers = selection.map(layerOf);
     const frames = children.map(layerOf);
     const tops = new Map(selection.map((layer) => placeOf(layer).top).map((top) => [top.id, top]));
-    const answer = { file: figma.root.name, layers, frames, tops: [...tops.values()].map(layerOf) };
+    const answer = {
+      file: figma.root.name,
+      layers,
+      frames,
+      tops: [...tops.values()].map(layerOf),
+      edits: editsOf(figma),
+    };
     return { id: ask.id, answer };
   }
   if (ask.ask === "select") {

@@ -60,6 +60,7 @@ test("Given two frames selected, when the plugin UI asks the selection, then the
         { id: "4:56", name: "Button" },
         { id: "1:23", name: "Hero" },
       ],
+      edits: 0,
     },
   });
 });
@@ -92,6 +93,7 @@ test("Given a title selected with the frame that holds it, and another frame, wh
       { id: "1:23", name: "Hero" },
       { id: "1:24", name: "Footer" },
     ],
+    edits: 0,
   });
 });
 
@@ -100,7 +102,7 @@ test("Given no layer selected, when the plugin UI asks the selection, then the p
 
   expect(await answerOf(figma, { id: 2, ask: "selection" })).toEqual({
     id: 2,
-    answer: { file: "Landing page", layers: [], frames: [], tops: [] },
+    answer: { file: "Landing page", layers: [], frames: [], tops: [], edits: 0 },
   });
 });
 
@@ -121,7 +123,33 @@ test("Given a page of two frames, when the plugin UI asks the selection, then th
         { id: "1:24", name: "Footer" },
       ],
       tops: [],
+      edits: 0,
     },
+  });
+});
+
+test("Given the plugin UI that asked the selection twice, when the designer edits layers of the page twice and the plugin UI asks again, then the plugin main answers two edits", async () => {
+  const figma = figmaOf({
+    name: "Landing page",
+    selection: [{ id: "1:23", name: "Hero" }],
+    pages: [{ id: "0:1", name: "Page 1", children: [HERO, FOOTER] }],
+  });
+  await answerOf(figma, { id: 2, ask: "selection" });
+  await answerOf(figma, { id: 3, ask: "selection" });
+
+  figma.edit("1:30", { fills: [] });
+  figma.edit("1:24", { layoutMode: "VERTICAL" });
+  const { answer } = await answerOf(figma, { id: 4, ask: "selection" });
+
+  expect(answer).toEqual({
+    file: "Landing page",
+    layers: [{ id: "1:23", name: "Hero" }],
+    frames: [
+      { id: "1:23", name: "Hero" },
+      { id: "1:24", name: "Footer" },
+    ],
+    tops: [{ id: "1:23", name: "Hero" }],
+    edits: 2,
   });
 });
 

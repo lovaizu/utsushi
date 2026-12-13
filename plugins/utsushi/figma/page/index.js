@@ -35931,7 +35931,8 @@ var [lane, setLane] = createSignal2({ is: "offline" });
 var [selected, setSelected] = createSignal2(null);
 var [expanded, setExpanded] = createSignal2([]);
 var FOLLOW_MS = 500;
-var shownKey;
+var shown;
+var editsLooked;
 async function judgedOf(capture) {
   try {
     const frames = await judgeLayers(capture);
@@ -35940,35 +35941,44 @@ async function judgedOf(capture) {
     return { is: "failed", said: error.message };
   }
 }
-async function read2(frames, key) {
-  setLane({ is: "reading", frames });
+function isTreeOf(key) {
+  const now = lane();
+  return key === shown?.key && now.is === "read" && now.frames.map(({ id }) => id).join(" ") === key;
+}
+async function read2(frames, reading, isAgain) {
+  if (!isAgain)
+    setLane({ is: "reading", frames });
   const judged = await judgedOf(await ask("capture", { layers: frames.map(({ id }) => id) }));
-  if (judged === undefined || shownKey !== key)
+  if (judged === undefined || shown !== reading)
     return;
-  if (judged.is === "read")
+  if (judged.is === "read" && !isAgain)
     setExpanded(judged.frames.map(({ id }) => id));
   setLane(judged);
 }
 async function look() {
   if (status().is !== "connected") {
-    shownKey = undefined;
+    shown = undefined;
     if (lane().is !== "offline")
       setLane({ is: "offline" });
     return;
   }
-  const { layers, tops } = await ask("selection", {});
+  const { layers, tops, edits } = await ask("selection", {});
   setSelected(layers[0]?.id ?? null);
   const key = tops.map(({ id }) => id).join(" ");
-  if (key === shownKey)
+  const isSettled = edits === editsLooked;
+  editsLooked = edits;
+  if (key === shown?.key && (edits === shown.edits || !isSettled))
     return;
-  shownKey = key;
+  const isAgain = isTreeOf(key);
+  const reading = { key, edits };
+  shown = reading;
   if (tops.length === 0)
     setLane({ is: "none" });
   else
-    await read2(tops, key);
+    await read2(tops, reading, isAgain);
 }
 function follow() {
-  shownKey = undefined;
+  shown = undefined;
   look();
   const timer = setInterval(() => void look(), FOLLOW_MS);
   return () => clearInterval(timer);

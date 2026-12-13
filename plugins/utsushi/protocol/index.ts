@@ -272,9 +272,9 @@ export type Preferences = { scheme?: Scheme; language?: Language };
 /**
  * The fields of each kind of ask of the plugin UI to the plugin main, by its name: `hello`, for the
  * key that the plugin keeps, the file, and the plugin main's version of the protocol; `selection`,
- * for the file, the layers selected now, the layers at the top of the page shown, and those of them
- * that hold a layer selected; `select`, to select the layers `layers` of the page shown in Figma, at
- * any depth; `keep-key`, to keep `key` as the plugin's key;
+ * for the file, the layers selected now, the layers at the top of the page shown, those of them
+ * that hold a layer selected, and the count of the edits of that page; `select`, to select the
+ * layers `layers` of the page shown in Figma, at any depth; `keep-key`, to keep `key` as the plugin's key;
  * `keep-preferences`, to keep `preferences` as the designer's preferences; `resize`,
  * to make the plugin's window `width` by `height`;
  * and each ask of the server, which the plugin UI carries, as ServerAsks gives it.
@@ -384,7 +384,11 @@ export type Failed = { failed: string };
 export type Answers = {
   /** `preferences` is missing where the plugin main is of a version before 5. */
   hello: { version: number; key: string | null; file: string; preferences?: Preferences };
-  selection: { file: string; layers: Layer[]; frames: Layer[]; tops: Layer[] };
+  /**
+   * `edits` counts the edits of the page shown that Figma told the plugin main of, so that the
+   * plugin UI knows when to judge the layers it shows again, as Figma tells a plugin UI of none.
+   */
+  selection: { file: string; layers: Layer[]; frames: Layer[]; tops: Layer[]; edits: number };
   select: Record<string, never>;
   "keep-key": Record<string, never>;
   "keep-preferences": Record<string, never>;
@@ -585,19 +589,102 @@ export function stepAskOf(text: string): StepAsk {
   return { file, step: step as Step, changes };
 }
 
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isListOf(value: unknown, check: (item: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.every(check);
+}
+
+function hasStrings(value: unknown, fields: string[]): value is Record<string, unknown> {
+  return isObject(value) && fields.every((field) => isString(value[field]));
+}
+
+// Whether `value` holds what exportAsync() gives in the format JSON_REST_V1: the layer, as
+// `document`.
+function isExport(value: unknown): boolean {
+  return isObject(value) && isObject(value.document);
+}
+
+// The form of each part of a capture, by its name, as a refusal names it, so that a capture that
+// lacks a part is refused before the design reader reads it.
+const CAPTURE_PARTS: Array<{ part: string; form: string; isForm: (value: unknown) => boolean }> = [
+  { part: "file", form: "the name of the Figma file", isForm: isString },
+  {
+    part: "page",
+    form: '{ "id": <id>, "name": <name>, "frames": [{ "id": <id>, "name": <name> }, ...] }',
+    isForm: (page) => hasStrings(page, ["id", "name"]) && isListOf(page.frames, isLayer),
+  },
+  {
+    part: "layers",
+    form: '[{ "id": <id>, "top": <id>, "json": { "document": {...}, ... } }, ...]',
+    isForm: (layers) =>
+      isListOf(layers, (layer) => hasStrings(layer, ["id", "top"]) && isExport(layer.json)),
+  },
+  {
+    part: "components",
+    form: '[{ "document": {...}, ... }, ...]',
+    isForm: (components) => isListOf(components, isExport),
+  },
+  {
+    part: "variables",
+    form: '[{ "id": <id>, "name": <name>, "resolvedType": <type>, "variableCollectionId": <id>, "scopes": [<scope>, ...], "valuesByMode": {...} }, ...]',
+    isForm: (variables) =>
+      isListOf(
+        variables,
+        (variable) =>
+          hasStrings(variable, ["id", "name", "resolvedType", "variableCollectionId"]) &&
+          isListOf(variable.scopes, isString) &&
+          isObject(variable.valuesByMode),
+      ),
+  },
+  {
+    part: "collections",
+    form: '[{ "id": <id>, "name": <name>, "modes": [{ "modeId": <id>, "name": <name> }, ...] }, ...]',
+    isForm: (collections) =>
+      isListOf(
+        collections,
+        (collection) =>
+          hasStrings(collection, ["id", "name"]) &&
+          isListOf(collection.modes, (mode) => hasStrings(mode, ["modeId", "name"])),
+      ),
+  },
+  {
+    part: "styles",
+    form: '[{ "id": <id>, "key": <key>, "name": <name>, "type": "TEXT" or "EFFECT", "values": {...}, "boundVariables": {...} }, ...]',
+    isForm: (styles) =>
+      isListOf(
+        styles,
+        (style) =>
+          hasStrings(style, ["id", "key", "name"]) &&
+          (style.type === "TEXT" || style.type === "EFFECT") &&
+          isObject(style.values) &&
+          isObject(style.boundVariables),
+      ),
+  },
+  { part: "modes", form: "the widths and themes that the file keeps, as text", isForm: isString },
+];
+
 /**
  * The plugin main's answer to an ask `capture`, of the plugin UI's JSON: `{ "capture": { "layers":
- * [...], ... } }`, `{ "missing": [<id>, ...] }`, or `{ "failed": <what Figma said> }`.
+ * [...], ... } }`, with each part of protocol's Capture, `{ "missing": [<id>, ...] }`, or `{
+ * "failed": <what Figma said> }`.
  */
 export function captureAnswerOf(text: string): Answers["capture"] {
   const answer = objectOf(text, "a capture");
   const { capture, missing, failed } = answer;
-  const isCapture = isObject(capture) && Array.isArray(capture.layers);
-  const isMissing = Array.isArray(missing) && missing.every((id) => typeof id === "string");
-  if (!isCapture && !isMissing && typeof failed !== "string") {
+  const isMissing = Array.isArray(missing) && missing.every(isString);
+  if (!isObject(capture) && !isMissing && !isString(failed)) {
     throw new WrongMessage(
       'a capture must be the plugin main\'s answer to an ask "capture": { "capture": { "layers": [...], ... } }, { "missing": [<id>, ...] }, or { "failed": <what Figma said> }',
     );
+  }
+  if (isObject(capture)) {
+    const wrong = CAPTURE_PARTS.find(({ part, isForm }) => !isForm(capture[part]));
+    if (wrong !== undefined) {
+      throw new WrongMessage(`a capture's "${wrong.part}" must be ${wrong.form}`);
+    }
   }
   return answer as Answers["capture"];
 }
