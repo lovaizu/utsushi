@@ -70,14 +70,6 @@
   },
   "tasks": [
     {
-      "id": "028",
-      "task": "Fill the left lane with the layer tree of the frame selected in Figma, each layer marked with its condition for building, which the server judges from the design read (blocks it, such as a frame whose children aren't in Auto Layout; can improve, such as a value tied to no variable or style; fine), each parent showing the count of each inside it, a filter to show only layers with a problem, and a click that selects the layer in Figma.",
-      "kind": "code",
-      "evaluated": 1,
-      "next": "evaluator",
-      "entry": "02-content"
-    },
-    {
       "id": "029",
       "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
       "kind": "code"
@@ -179,7 +171,8 @@
     "Task 027's first Round holds but for the evaluator's N7: a fixer joins the tests of folding and of unfolding the chat, so that one test checks the whole result of each press, the chat, the button, and the window's size.",
     "Task 028's generator found, judging the designer's read of top, that the design reader names as unread a changed value of a component's use that Figma's export leaves out, so 14 uses would show as blocking; a fixer mends the reader before the designer tries the tree.",
     "Round 1 of task 028 is made again on the evaluator's findings: a use of a component whose own change sets a value tied to no variable or style can improve, as its component doesn't give that value; the marks follow what the designer mends in Figma without their selecting the frame again, as the plugin main may still change before the designer imports version 10; and the conditions endpoint refuses a capture that lacks a part, naming it, instead of failing with a server error.",
-    "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them."
+    "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them.",
+    "Task 028 closes after its two Rounds; the evaluator's last finding, that a component use changing a text's font with no text style shows fine, waits for the designer's try, as the design read doesn't keep whether such a change has a style and no such use blocks the designer's frame."
   ],
   "rn": "0.16.0"
 }
