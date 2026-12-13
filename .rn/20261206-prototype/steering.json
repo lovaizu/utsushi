@@ -25,7 +25,6 @@
               "The refactoring works through the Plugin API on a file on the free plan.",
               "An image of each frame, exported from Figma before and after, shows that the look stayed the same."
             ],
-            "target": true,
             "stage": "trying"
           }
         ]
@@ -52,10 +51,45 @@
             ]
           }
         ]
+      },
+      {
+        "opportunity": "I want to see which parts of my file keep it from being built well, and act on or ask about any part of it, a layer, a variable, a style, or a component, where I see it.",
+        "solutions": [
+          {
+            "solution": "The plugin shows three lanes: at the left, the layer tree of the selected frame with each layer's condition for building (blocks it, can improve, fine) and the count of each inside a parent; in the middle, the selected layer's details and tabs of the file's variables, styles, and components with where each is used, linked both ways with the tree; at the right, the chat, which carries what is selected. Editing a name or a value in place comes after the designer tries this.",
+            "assumptions": [
+              "A tree that marks each layer's condition lets the designer find what keeps a page from being built before handing it to Claude Code.",
+              "Linking the tree with the variables, styles, and components lets the designer check what organizing made and where it went.",
+              "Utsushi can tell from the design read which layers keep the design from being built well, such as one not in Auto Layout or a value tied to no variable or style."
+            ],
+            "target": true
+          }
+        ]
       }
     ]
   },
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "027",
+      "task": "Lay the plugin UI out in three lanes, in the shape it ends in: the chat moved into a lane at the right that the designer can fold away, and the left lane of the layer tree and the middle lane of the details and the Variables, Styles, and Components tabs in place, each part that a later task makes marked TODO(rn@ccpm).",
+      "kind": "code"
+    },
+    {
+      "id": "028",
+      "task": "Fill the left lane with the layer tree of the frame selected in Figma, each layer marked with its condition for building, which the server judges from the design read (blocks it, such as a frame whose children aren't in Auto Layout; can improve, such as a value tied to no variable or style; fine), each parent showing the count of each inside it, a filter to show only layers with a problem, and a click that selects the layer in Figma.",
+      "kind": "code"
+    },
+    {
+      "id": "029",
+      "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
+      "kind": "code"
+    },
+    {
+      "id": "030",
+      "task": "Fill the Variables, Styles, and Components tabs with the file's own, each with its value or look, the count of layers that use it, and its condition, such as unused or the same value as another; selecting one marks in the tree each layer that uses it, and selecting a layer marks in the tabs what it uses.",
+      "kind": "code"
+    }
+  ],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
@@ -134,7 +168,11 @@
     "The user decided that the plugin UI has a way to empty the talk it shows alone, leaving Claude Code's conversation as it is, and that clearing Claude Code's conversation, by the plugin's clear or by /clear, empties the talk too. The talk otherwise lives as long as the session that runs the server.",
     "The user's try found that after sending, nothing showed until Claude Code's first words or its reply came; the user asked for a sign that the message arrived, such as a spinner, with the first words that say what Claude Code does before it answers.",
     "The user's try found that the talk didn't scroll to its end when a message was sent or words came, and that the last words touched the edge above the message field; both go with task 025, as they change the same part of the talk.",
-    "The user's try found that dragging the grip at the bottom right corner doesn't resize the plugin window; the user keeps the grip at that corner alone, as Figma gives a plugin window no edge of its own and dragging the left or top edge would move the window in canvas space."
+    "The user's try found that dragging the grip at the bottom right corner doesn't resize the plugin window; the user keeps the grip at that corner alone, as Figma gives a plugin window no edge of its own and dragging the left or top edge would move the window in canvas space.",
+    "The user decided, while trying the organizing, to make the plugin object-oriented before building the code targets: three lanes, the layer tree at the left, the details and the Variables, Styles, and Components tabs in the middle, linked both ways with the tree, and the chat at the right, foldable; four uses lead it: checking a page before building it, checking what organizing made, asking about any element, and seeing where a change of a variable goes.",
+    "The user decided to build the three lanes in the plugin itself, with no separate mockup.",
+    "Each layer's condition takes one of three marks, blocks building, can improve, and fine, shown by shape and words as well as color, and the server judges it, so that a test checks each judgment without Figma.",
+    "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check."
   ],
   "rn": "0.16.0"
 }
