@@ -36,9 +36,12 @@ const HERO: Shape = {
   children: [CARD, TILE],
 };
 
-// A use of a component, whose layer Label lies inside it.
+// A use of a component, whose layer Label lies inside it, with a use of another component inside
+// it, whose layer Glyph lies inside that.
 const LABEL: Shape = { id: "I2:2;3:1", name: "Label", type: "TEXT" };
-const BUTTON: Shape = { id: "2:2", name: "Button", type: "INSTANCE", children: [LABEL] };
+const GLYPH: Shape = { id: "I2:2;4:1;5:1", name: "Glyph", type: "VECTOR" };
+const ICON: Shape = { id: "I2:2;4:1", name: "Icon", type: "INSTANCE", children: [GLYPH] };
+const BUTTON: Shape = { id: "2:2", name: "Button", type: "INSTANCE", children: [LABEL, ICON] };
 const FOOTER: Shape = {
   id: "2:1",
   name: "Footer",
@@ -215,11 +218,27 @@ test("Given the Details tab of a frame, when the designer clicks a layer of the 
   expect(details(root)).toEqual(CARD_DETAILS);
 });
 
-test("Given a layer inside a use of a component selected in Figma, which the tree doesn't show, when the Details tab shows, then it says to select a layer", async () => {
+test("Given a layer inside a use of a component selected in Figma, which the tree doesn't show, when the Details tab shows, then it says that the layer lies inside the use, and that the use's mark or the component shows its condition", async () => {
   const { root } = await connectedIn(fileWith(LABEL));
 
   expect(details(root)).toEqual([
-    "p Select a layer in the tree or in Figma to see why it has its mark and what it uses.",
+    "p Label lies inside Button, a use of a component, whose layers the tree doesn't open. The mark of Button judges what the use changes in them. To see the mark of Label itself, select the component that Button uses.",
+  ]);
+});
+
+test("Given a layer inside a use of a component that lies inside another use selected in Figma, when the Details tab shows, then it names the outer use, which the tree shows", async () => {
+  const { root } = await connectedIn(fileWith(GLYPH));
+
+  expect(details(root)).toEqual([
+    "p Glyph lies inside Button, a use of a component, whose layers the tree doesn't open. The mark of Button judges what the use changes in them. To see the mark of Glyph itself, select the component that Button uses.",
+  ]);
+});
+
+test("Given the plugin UI in Japanese with a layer inside a use of a component selected in Figma, when the Details tab shows, then it says in Japanese where the layer lies and where its condition shows", async () => {
+  const { root } = await connectedIn(fileWith(LABEL), "ja");
+
+  expect(details(root)).toEqual([
+    "p Label はコンポーネントを使った Button の内側にあり ツリーはその内側を開きません。Button の印は この使い方で変えた値を判定します。Label 自体の印は Button が使うコンポーネントを選択すると見えます",
   ]);
 });
 

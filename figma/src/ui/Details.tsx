@@ -5,12 +5,22 @@ import { USE_KINDS, type LayerCondition, type Use } from "../../../plugins/utsus
 import { t } from "./i18n/language";
 import { holdsLayers, Mark } from "./Layers";
 import { send } from "./state/conversation";
-import { selectedLayer } from "./state/layers";
+import { selectedLayer, selectedUse, selection } from "./state/layers";
 
 function nameOf(use: Use): string {
   return use.kind === "component" && use.variant !== undefined
     ? t("details.variant", use.name, use.variant)
     : use.name;
+}
+
+// Where the condition of the layer selected shows, as it lies inside the use of a component `use`,
+// whose layers the tree doesn't show; or that the designer selects a layer, where none such is.
+function NotShown() {
+  return (
+    <Show when={selectedUse()} fallback={<p class="notice">{t("details.none")}</p>}>
+      {(use) => <p class="notice">{t("details.insideUse", selection()[0]!.name, use().name)}</p>}
+    </Show>
+  );
 }
 
 // Each problem of the layer: what it is, as the tree's tooltip says it, and what it means for the
@@ -73,7 +83,7 @@ export function Details(props: { openChat: () => void; focusMessage: () => void 
     props.focusMessage();
   };
   return (
-    <Show when={selectedLayer()} fallback={<p class="notice">{t("details.none")}</p>}>
+    <Show when={selectedLayer()} fallback={<NotShown />}>
       {(layer) => (
         <article class="details">
           <h3>

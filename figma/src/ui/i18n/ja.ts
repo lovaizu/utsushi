@@ -42,6 +42,8 @@ const ja: Messages = {
   },
   details: {
     none: "ツリーか Figma でレイヤーを選択すると その印の理由と使っているものが見えます",
+    insideUse: (layer: string, use: string) =>
+      `${layer} はコンポーネントを使った ${use} の内側にあり ツリーはその内側を開きません。${use} の印は この使い方で変えた値を判定します。${layer} 自体の印は ${use} が使うコンポーネントを選択すると見えます`,
     summary: {
       blocks: "直すまで Claude Code はこのレイヤーを描いたとおりに実装できません。",
       improve:

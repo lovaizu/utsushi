@@ -264,6 +264,15 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "034",
+      "task": "With a layer inside a component use selected, which the tree doesn't show, the Details tab tells the designer that the layer lies inside a component use and that its component use, or the component itself, shows its condition, instead of asking them to select a layer they already selected.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

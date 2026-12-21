@@ -23295,6 +23295,7 @@ var en = {
   },
   details: {
     none: "Select a layer in the tree or in Figma to see why it has its mark and what it uses.",
+    insideUse: (layer, use) => `${layer} lies inside ${use}, a use of a component, whose layers the tree doesn't open. The mark of ${use} judges what the use changes in them. To see the mark of ${layer} itself, select the component that ${use} uses.`,
     summary: {
       blocks: "Claude Code can't build this layer as you drew it until it's mended.",
       improve: "Claude Code can build this layer, but the code would repeat values that your file doesn't name.",
@@ -23427,6 +23428,7 @@ var ja = {
   },
   details: {
     none: "ツリーか Figma でレイヤーを選択すると その印の理由と使っているものが見えます",
+    insideUse: (layer, use) => `${layer} はコンポーネントを使った ${use} の内側にあり ツリーはその内側を開きません。${use} の印は この使い方で変えた値を判定します。${layer} 自体の印は ${use} が使うコンポーネントを選択すると見えます`,
     summary: {
       blocks: "直すまで Claude Code はこのレイヤーを描いたとおりに実装できません。",
       improve: "Claude Code はこのレイヤーを実装できますが ファイルが名前を付けていない値をコードが繰り返します。",
@@ -34069,6 +34071,13 @@ function selectedLayer() {
   const shown = lane();
   return shown.is === "read" ? layerIn(shown.frames, selected()) : undefined;
 }
+function useIdOf(id) {
+  return /^I([^;]+);/.exec(String(id))?.[1];
+}
+function selectedUse() {
+  const shown = lane();
+  return shown.is === "read" ? layerIn(shown.frames, useIdOf(selected())) : undefined;
+}
 var FOLLOW_MS = 500;
 var shown;
 var editsLooked;
@@ -36418,96 +36427,117 @@ function Layers() {
 }
 
 // figma/src/ui/Details.tsx
-var _tmpl$27 = /* @__PURE__ */ template(`<h4>`);
-var _tmpl$28 = /* @__PURE__ */ template(`<ul class=problems>`);
-var _tmpl$34 = /* @__PURE__ */ template(`<li><strong></strong><p>`);
-var _tmpl$44 = /* @__PURE__ */ template(`<dl class=uses>`);
-var _tmpl$54 = /* @__PURE__ */ template(`<p class=none>`);
-var _tmpl$63 = /* @__PURE__ */ template(`<dt>`);
-var _tmpl$73 = /* @__PURE__ */ template(`<dd>`);
-var _tmpl$83 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$27 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$28 = /* @__PURE__ */ template(`<h4>`);
+var _tmpl$34 = /* @__PURE__ */ template(`<ul class=problems>`);
+var _tmpl$44 = /* @__PURE__ */ template(`<li><strong></strong><p>`);
+var _tmpl$54 = /* @__PURE__ */ template(`<dl class=uses>`);
+var _tmpl$63 = /* @__PURE__ */ template(`<p class=none>`);
+var _tmpl$73 = /* @__PURE__ */ template(`<dt>`);
+var _tmpl$83 = /* @__PURE__ */ template(`<dd>`);
 var _tmpl$93 = /* @__PURE__ */ template(`<article class=details><h3><span class=layer-name></span></h3><p class=summary></p><!><!><div class=ask role=group><button type=button>`);
 var _tmpl$103 = /* @__PURE__ */ template(`<p class=inside>`);
 var _tmpl$113 = /* @__PURE__ */ template(`<button type=button>`);
 function nameOf(use) {
   return use.kind === "component" && use.variant !== undefined ? t("details.variant", use.name, use.variant) : use.name;
 }
+function NotShown() {
+  return createComponent(Show, {
+    get when() {
+      return selectedUse();
+    },
+    get fallback() {
+      var _el$ = _tmpl$27();
+      insert(_el$, () => {
+        return t("details.none");
+      });
+      return _el$;
+    },
+    children: (use) => (() => {
+      var _el$2 = _tmpl$27();
+      insert(_el$2, () => {
+        return t("details.insideUse", selection()[0].name, use().name);
+      });
+      return _el$2;
+    })()
+  });
+}
 function Problems(props) {
   return memo(() => {
     return memo(() => {
       return props.layer.reasons.length > 0;
     })() ? [(() => {
-      var _el$ = _tmpl$27();
-      insert(_el$, () => {
+      var _el$3 = _tmpl$28();
+      insert(_el$3, () => {
         return t("details.problems");
       });
-      return _el$;
+      return _el$3;
     })(), (() => {
-      var _el$2 = _tmpl$28();
-      insert(_el$2, createComponent(For, {
+      var _el$4 = _tmpl$34();
+      insert(_el$4, createComponent(For, {
         get each() {
           return props.layer.reasons;
         },
         children: (reason) => (() => {
-          var _el$3 = _tmpl$34();
-          var _el$4 = _el$3.firstChild;
-          var _el$5 = _el$4.nextSibling;
-          insert(_el$4, () => {
+          var _el$5 = _tmpl$44();
+          var _el$6 = _el$5.firstChild;
+          var _el$7 = _el$6.nextSibling;
+          insert(_el$6, () => {
             return t(`layers.rules.${reason}`);
           });
-          insert(_el$5, () => {
+          insert(_el$7, () => {
             return t(`details.rules.${reason}`);
           });
-          return _el$3;
+          return _el$5;
         })()
       }));
-      return _el$2;
+      return _el$4;
     })()] : undefined;
   });
 }
 function Uses(props) {
   const kinds = () => USE_KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
   return [(() => {
-    var _el$6 = _tmpl$27();
-    insert(_el$6, () => {
+    var _el$8 = _tmpl$28();
+    insert(_el$8, () => {
       return t("details.uses");
     });
-    return _el$6;
+    return _el$8;
   })(), memo(() => {
     return memo(() => {
       return props.uses.length > 0;
     })() ? (() => {
-      var _el$7 = _tmpl$44();
-      insert(_el$7, createComponent(For, {
+      var _el$9 = _tmpl$54();
+      insert(_el$9, createComponent(For, {
         get each() {
           return kinds();
         },
         children: (kind) => [(() => {
-          var _el$9 = _tmpl$63();
-          insert(_el$9, () => {
+          var _el$11 = _tmpl$73();
+          insert(_el$11, () => {
             return t(`lanes.${kind}s`);
           });
-          return _el$9;
+          return _el$11;
         })(), createComponent(For, {
           get each() {
             return props.uses.filter((use) => use.kind === kind);
           },
           children: (use) => (() => {
-            var _el$10 = _tmpl$73();
-            insert(_el$10, () => {
+            var _el$12 = _tmpl$83();
+            insert(_el$12, () => {
               return nameOf(use);
             });
-            return _el$10;
+            return _el$12;
           })()
         })]
       }));
-      return _el$7;
+      return _el$9;
     })() : (() => {
-      var _el$8 = _tmpl$54();
-      insert(_el$8, () => {
+      var _el$10 = _tmpl$63();
+      insert(_el$10, () => {
         return t("details.usesNone");
       });
-      return _el$8;
+      return _el$10;
     })();
   })];
 }
@@ -36529,73 +36559,69 @@ function Details(props) {
       return selectedLayer();
     },
     get fallback() {
-      var _el$11 = _tmpl$83();
-      insert(_el$11, () => {
-        return t("details.none");
-      });
-      return _el$11;
+      return createComponent(NotShown, {});
     },
     children: (layer) => (() => {
-      var _el$12 = _tmpl$93();
-      var _el$13 = _el$12.firstChild;
+      var _el$13 = _tmpl$93();
       var _el$14 = _el$13.firstChild;
-      var _el$15 = _el$13.nextSibling;
-      var _el$16 = _el$15.nextSibling;
+      var _el$15 = _el$14.firstChild;
+      var _el$16 = _el$14.nextSibling;
       var _el$17 = _el$16.nextSibling;
       var _el$18 = _el$17.nextSibling;
-      var _el$19 = _el$18.firstChild;
-      insert(_el$13, createComponent(Mark, { get condition() {
+      var _el$19 = _el$18.nextSibling;
+      var _el$20 = _el$19.firstChild;
+      insert(_el$14, createComponent(Mark, { get condition() {
         return layer().condition;
-      } }), _el$14);
-      insert(_el$14, () => {
+      } }), _el$15);
+      insert(_el$15, () => {
         return layer().name;
       });
-      insert(_el$15, () => {
+      insert(_el$16, () => {
         return t(`details.summary.${layer().condition}`);
       });
-      insert(_el$12, (() => {
+      insert(_el$13, (() => {
         var _c$ = memo(() => {
           return !!holdsLayers(layer());
         });
         return () => {
           return _c$() ? (() => {
-            var _el$20 = _tmpl$103();
-            insert(_el$20, () => {
+            var _el$21 = _tmpl$103();
+            insert(_el$21, () => {
               return t("layers.inside", layer().inside.blocks, layer().inside.improve, layer().inside.fine);
             });
-            return _el$20;
+            return _el$21;
           })() : undefined;
         };
-      })(), _el$16);
-      insert(_el$12, createComponent(Problems, { get layer() {
+      })(), _el$17);
+      insert(_el$13, createComponent(Problems, { get layer() {
         return layer();
-      } }), _el$17);
-      insert(_el$12, createComponent(Uses, { get uses() {
-        return layer().uses ?? [];
       } }), _el$18);
-      insert(_el$18, (() => {
+      insert(_el$13, createComponent(Uses, { get uses() {
+        return layer().uses ?? [];
+      } }), _el$19);
+      insert(_el$19, (() => {
         var _c$2 = memo(() => {
           return layer().reasons.length > 0;
         });
         return () => {
           return _c$2() ? (() => {
-            var _el$21 = _tmpl$113();
-            _el$21._$$click = () => fix(layer());
-            insert(_el$21, () => {
+            var _el$22 = _tmpl$113();
+            _el$22._$$click = () => fix(layer());
+            insert(_el$22, () => {
               return t("details.fix");
             });
-            return _el$21;
+            return _el$22;
           })() : undefined;
         };
-      })(), _el$19);
-      _el$19._$$click = ask;
-      insert(_el$19, () => {
+      })(), _el$20);
+      _el$20._$$click = ask;
+      insert(_el$20, () => {
         return t("details.ask");
       });
       effect2(() => t("details.actions"), (_v$) => {
-        setAttribute(_el$18, "aria-label", _v$);
+        setAttribute(_el$19, "aria-label", _v$);
       });
-      return _el$12;
+      return _el$13;
     })()
   });
 }

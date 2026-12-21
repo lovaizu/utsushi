@@ -33,7 +33,10 @@ export { selection };
 /** The id of the layer selected in Figma, the first where several are, or null where none is. */
 export { selected };
 
-function layerIn(layers: LayerCondition[], id: string | null): LayerCondition | undefined {
+function layerIn(
+  layers: LayerCondition[],
+  id: string | null | undefined,
+): LayerCondition | undefined {
   for (const layer of layers) {
     const found = layer.id === id ? layer : layerIn(layer.children, id);
     if (found !== undefined) return found;
@@ -48,6 +51,23 @@ function layerIn(layers: LayerCondition[], id: string | null): LayerCondition | 
 export function selectedLayer(): LayerCondition | undefined {
   const shown = lane();
   return shown.is === "read" ? layerIn(shown.frames, selected()) : undefined;
+}
+
+// The id of the use of a component that holds the layer of the id `id`, the outermost where uses
+// nest, as Figma writes the id of a layer inside a use as `I<the use's id>;<...>`, and the tree
+// shows a use without its layers. Null, where no layer is selected, reads as "null", which no use
+// holds.
+function useIdOf(id: string | null): string | undefined {
+  return /^I([^;]+);/.exec(String(id))?.[1];
+}
+
+/**
+ * The use of a component that holds the layer selected in Figma, the first where several are, with
+ * its condition, where the layer lies inside one and the tree shows the use.
+ */
+export function selectedUse(): LayerCondition | undefined {
+  const shown = lane();
+  return shown.is === "read" ? layerIn(shown.frames, useIdOf(selected())) : undefined;
 }
 
 /** The ids of the layers that the tree shows open: the frames read, until the designer opens more. */

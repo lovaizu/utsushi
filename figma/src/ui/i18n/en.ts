@@ -46,6 +46,8 @@ const en = {
   },
   details: {
     none: "Select a layer in the tree or in Figma to see why it has its mark and what it uses.",
+    insideUse: (layer: string, use: string) =>
+      `${layer} lies inside ${use}, a use of a component, whose layers the tree doesn't open. The mark of ${use} judges what the use changes in them. To see the mark of ${layer} itself, select the component that ${use} uses.`,
     summary: {
       blocks: "Claude Code can't build this layer as you drew it until it's mended.",
       improve:
