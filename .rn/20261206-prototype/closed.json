@@ -245,6 +245,16 @@
       "next": "orchestrator",
       "entry": "02-content",
       "closed": "completed"
+    },
+    {
+      "id": "029",
+      "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "evaluated": 2,
+      "next": "orchestrator",
+      "entry": "02-content",
+      "closed": "completed"
     }
   ]
 }

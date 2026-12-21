@@ -68,13 +68,18 @@
   },
   "tasks": [
     {
-      "id": "029",
-      "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
+      "id": "033",
+      "task": "With several layers selected, the Details tab's request to fix a layer goes to Claude Code with that layer alone, the one the tab shows, so that Claude Code never takes the others as part of the request.",
       "kind": "code",
       "stage": "development-and-tests",
-      "evaluated": 1,
-      "next": "evaluator",
-      "entry": "02-content"
+      "next": "fixer"
+    },
+    {
+      "id": "034",
+      "task": "With a layer inside a component use selected, which the tree doesn't show, the Details tab tells the designer that the layer lies inside a component use and that its component use, or the component itself, shows its condition, instead of asking them to select a layer they already selected.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "next": "fixer"
     },
     {
       "id": "030",
@@ -126,7 +131,7 @@
     "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check.",
     "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them.",
     "Task 028 closes after its two Rounds; the evaluator's last finding, that a component use changing a text's font with no text style shows fine, waits for the designer's try, as the design read doesn't keep whether such a change has a style and no such use blocks the designer's frame.",
-    "Round 1 of task 029 is made again on the evaluator's two findings: the order of what a layer uses (variables, styles, components) lies in one place, the protocol or the server, and the Details tab follows it; a test selects a layer with more than one problem and checks that the tab and the fix request name every one."
+    "Task 029 closes after its two Rounds; fixers mend the two places where the Details tab and the chat disagree on what is selected, as each misleads the designer: with several layers selected, the fix request goes with the layer the tab shows alone; with a layer inside a component use selected, the tab says that the tree shows it through its component use, not to select a layer. The evaluator's pairs of tests that check the same thing wait, as they keep no one from their aim."
   ],
   "flow": {
     "stages": [
