@@ -102,7 +102,7 @@
          with its arrow, its mark, its name, and the counts inside it at the right. A mark's shape
          tells its condition, and its color only adds to it: the seal's for what blocks building,
          amber for what can improve, and moss for what's fine. */
-      .layers .notice {
+      :is(.layers, .inspect) .notice {
         margin: 12px;
         color: var(--ink-soft);
       }
@@ -237,6 +237,80 @@
       :is(.tabs [role="tab"], .fold):focus-visible {
         outline: 2px solid var(--seal);
         outline-offset: -2px;
+      }
+      /* The Details tab: the layer's mark and name as its title, what its mark means, then its
+         problems, each named as the tree names it with what it means for the code under it, and
+         what it uses by the kinds of the tabs beside it; at the end, the buttons that bring it to
+         Claude Code, the one that asks for a fix in the seal's color and the question quieter. */
+      .details {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 16px 16px;
+      }
+      .details h3 {
+        display: flex;
+        align-items: center;
+        margin: 0;
+        font-size: 14px;
+      }
+      .details h4 {
+        margin: 10px 0 0;
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+      .details .inside,
+      .details .none {
+        color: var(--ink-soft);
+      }
+      .problems {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .problems li {
+        gap: 2px;
+        padding: 6px 10px;
+        border-left: 3px solid var(--rule);
+        background: var(--sheet);
+      }
+      .uses {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 2px 12px;
+        margin: 0;
+      }
+      .uses dt {
+        grid-column: 1;
+        color: var(--ink-soft);
+      }
+      .uses dd {
+        grid-column: 2;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .details .ask {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .details .ask button {
+        height: 28px;
+        padding: 0 12px;
+        font-weight: 500;
+      }
+      .details .ask button:last-child {
+        border: 1px solid var(--rule);
+        color: var(--ink);
+        background: var(--field);
+      }
+      .details .ask button:last-child:hover {
+        border-color: var(--seal);
+        color: var(--seal);
       }
       .chat .lane-title {
         padding: 0 4px;
@@ -435,6 +509,20 @@
         align-items: flex-start;
         gap: 3px;
         padding-right: 24px;
+      }
+      /* The layers that went with a message, or go with the next, quiet beside the words. */
+      .with {
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+      .chat-body > .with {
+        flex: none;
+        padding: 6px 12px 0;
+        border-top: 1px solid var(--rule);
+        background: var(--sheet);
+      }
+      .chat-body > .with + form {
+        border-top: none;
       }
       .message {
         padding: 8px 12px;

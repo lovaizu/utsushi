@@ -71,7 +71,9 @@
       "id": "029",
       "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
       "kind": "code",
-      "stage": "development-and-tests"
+      "stage": "development-and-tests",
+      "entry": "01-content",
+      "next": "evaluator"
     },
     {
       "id": "030",

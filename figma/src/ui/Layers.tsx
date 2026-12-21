@@ -21,8 +21,11 @@ const MARKS: Record<Condition, string> = { blocks: "✕", improve: "▲", fine: 
 
 const CONDITIONS = Object.keys(MARKS) as Condition[];
 
-// The mark of `condition`, which a screen reader reads as its words.
-function Mark(props: { condition: Condition }) {
+/**
+ * The mark of `condition`, which a screen reader reads as its words, so that the designer knows it
+ * wherever it shows.
+ */
+export function Mark(props: { condition: Condition }) {
   return (
     <span
       class={`mark ${props.condition}`}
@@ -76,8 +79,8 @@ function reasonsOf(layer: LayerCondition): string {
   return [t(`layers.conditions.${layer.condition}`), ...reasons].join("\n");
 }
 
-// Whether the layer holds layers in the file, whether or not the filter shows them.
-function holdsLayers(layer: LayerCondition): boolean {
+/** Whether the layer holds layers in the file, whether or not the filter shows them. */
+export function holdsLayers(layer: LayerCondition): boolean {
   return CONDITIONS.some((condition) => layer.inside[condition] > 0);
 }
 

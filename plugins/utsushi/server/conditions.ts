@@ -4,6 +4,7 @@
 import type { Condition, LayerCondition, Rule } from "../protocol";
 import type { DesignRead } from "./design";
 import { IMAGE_TYPES, type ReadLayer } from "./design/layers";
+import { usesOf } from "./uses";
 
 // The rules that keep Claude Code from building a layer faithfully: layout that only Auto Layout
 // gives the code (P5.6), and a value that the code never gets (P1.4). Every other rule leaves the
@@ -153,12 +154,14 @@ function judged(layer: ReadLayer, judging: Judging): LayerCondition {
       inside[condition] += child.inside[condition];
     }
   }
+  const uses = usesOf(layer);
   return {
     id: String(layer.id),
     name: String(layer.name),
     condition: conditionOf(reasons),
     reasons,
     inside,
+    ...(uses.length > 0 ? { uses } : {}),
     children,
   };
 }

@@ -1,6 +1,6 @@
 // What the designer sees and does in the chat lane, laid out as a talk: Claude Code's session, the
 // conversation, what to do where the plugin can't connect, the field for the key, and the field for
-// a message.
+// a message, with the layers that go with it.
 import type { JSX } from "@solidjs/web";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Meter, MeterIndicator, MeterTrack, MeterValue } from "@ui-sdk/solid/meter";
@@ -22,7 +22,13 @@ import { LANGUAGE_NAMES, nextLanguage, t } from "./i18n/language";
 import { Eraser, Globe, Moon, Screen, Sun } from "./Icons";
 import { htmlOf } from "./markdown";
 import { actionOf, keysShown, keysUnread } from "./state/keys";
+import { selection } from "./state/layers";
 import { nextScheme, useLanguage, useScheme } from "./state/preferences";
+
+// The layers as one phrase, such as "Hero · Title", in the order selected.
+function namesOf(layers: Layer[]): string {
+  return layers.map(({ name }) => name).join(" · ");
+}
 
 // Claude Code's words on the message, under its name: its reply once the turn has ended; until then,
 // from the moment the message shows, a spinner, the sign that Claude Code got the message and works
@@ -49,13 +55,16 @@ function Reply(props: { entry: Entry }) {
   );
 }
 
-// A message of the designer at the right, and Claude Code's words at the left, under its name, so
-// that who said what shows at a glance.
+// A message of the designer at the right, with the layers that went with it, and Claude Code's
+// words at the left, under its name, so that who said what, and of which layers, shows at a glance.
 function Exchange(props: { entry: Entry }) {
   return (
     <li>
       <div class="mine">
         <p class="message">{props.entry.text}</p>
+        <Show when={props.entry.layers.length > 0}>
+          <p class="with">{t("message.with", namesOf(props.entry.layers))}</p>
+        </Show>
       </div>
       <Reply entry={props.entry} />
     </li>
@@ -125,13 +134,14 @@ function KeysHint() {
 // `byKeys` is set, a key with which Claude Code submits a prompt sends, one with which it inserts a
 // newline breaks the line, and a quiet line under the field names them; the button sends where no
 // key does, as where the server can't read the keys. Where `byKeys` is set, any `under` shows under
-// the field at the left, with the keys' line at the right.
+// the field at the left, with the keys' line at the right. `ref` takes the field.
 function Form(props: {
   label: string;
   placeholder: string;
   button: string;
   byKeys?: boolean;
   under?: JSX.Element;
+  ref?: (field: HTMLTextAreaElement) => void;
   act: (words: string) => Promise<void>;
 }) {
   const [words, setWords] = createSignal("");
@@ -156,6 +166,7 @@ function Form(props: {
   return (
     <form onSubmit={submit}>
       <textarea
+        ref={props.ref}
         aria-label={props.label}
         placeholder={props.placeholder}
         rows={1}
@@ -418,12 +429,31 @@ function Header() {
   );
 }
 
+// The field for a message, once the chat has shown it.
+let messageField: HTMLTextAreaElement | undefined;
+
+/** Puts the caret in the field for a message, so that the designer writes their question at once. */
+export function focusMessage(): void {
+  messageField!.focus();
+}
+
+// The layers that go with the next message, as Figma's selection gives them, so that the designer
+// knows which layers Claude Code gets.
+function With() {
+  return (
+    <p class="with">
+      {selection().length > 0 ? t("message.with", namesOf(selection())) : t("message.withNone")}
+    </p>
+  );
+}
+
 /**
  * The chat, as a talk: the header at the top, which shows Claude Code's session once connected, and
  * the buttons of the language and the scheme; what to do next where the plugin isn't connected, the
  * field for the key while the plugin asks for it, and each message of this run with its reply; and,
  * once connected, the field in which the designer writes to Claude Code, at the bottom, with the
- * buttons that ask Claude Code what the plugin does under it.
+ * layers that go with the message above it and the buttons that ask Claude Code what the plugin
+ * does under it.
  */
 export function Chat() {
   let talk!: HTMLElement;
@@ -456,12 +486,14 @@ export function Chat() {
         <Asking />
       </section>
       <Show when={status().is === "connected"}>
+        <With />
         <Form
           label={t("message.label")}
           placeholder={t("message.placeholder")}
           button={t("message.button")}
           byKeys
           under={<Actions />}
+          ref={(field) => (messageField = field)}
           act={send}
         />
       </Show>

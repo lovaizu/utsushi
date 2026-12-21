@@ -24,6 +24,9 @@ const STYLED: Record<string, string> = {
   grid: "layoutGrids",
 };
 
+/** The fields of a layer's values that a style gives at once, as a layer's `names` names them. */
+export const STYLE_FIELDS: ReadonlySet<string> = new Set(Object.values(STYLED));
+
 // The value of each field that Figma's export leaves out where the field holds it, as the OpenAPI
 // description of Figma's REST API (openapi.yaml of @figma/rest-api-spec 0.36.0) gives its default;
 // `italic` is a field of a text's style.

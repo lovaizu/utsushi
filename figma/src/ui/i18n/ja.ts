@@ -40,6 +40,39 @@ const ja: Messages = {
       "no-text-style": "テキストスタイルがない",
     },
   },
+  details: {
+    none: "ツリーか Figma でレイヤーを選択すると その印の理由と使っているものが見えます",
+    summary: {
+      blocks: "直すまで Claude Code はこのレイヤーを描いたとおりに実装できません。",
+      improve:
+        "Claude Code はこのレイヤーを実装できますが ファイルが名前を付けていない値をコードが繰り返します。",
+      fine: "Claude Code はこのレイヤーを描いたとおりに実装できます。",
+    },
+    problems: "問題",
+    rules: {
+      "no-auto-layout":
+        "Auto Layout がないと ページの幅が変わるときにレイヤーをどう動かすか Claude Code にはわかりません。Figma で選択し Shift+A で Auto Layout を追加してください。",
+      "unread-value":
+        "Claude Code はその値なしで実装するため 描いたとおりの見た目になりません。どの値がなぜ読めないかは 質問すると答えます。",
+      "raw-color":
+        "コードが色そのものを各所に書くため 後で変えるときに一つずつ探すことになります。色の変数か色のスタイルに結び付けてください。",
+      "raw-spacing": "コードが長さそのものを各所に書きます。間隔の数値の変数に結び付けてください。",
+      "raw-radius":
+        "コードが角の丸みそのものを各所に書きます。角丸の数値の変数に結び付けてください。",
+      "no-text-style":
+        "コードがフォント・サイズ・行の高さを各所に書きます。テキストスタイルを付けてください。",
+    },
+    uses: "使っているもの",
+    usesNone: "変数・スタイル・コンポーネントを使っていません",
+    variant: (name, variant) => `${name}（${variant}）`,
+    actions: "このレイヤーについて Claude Code に頼む",
+    fix: "Claude Code に直してもらう",
+    ask: "このレイヤーについて質問",
+    sends: {
+      fix: (name, problems) =>
+        `レイヤー「${name}」を 見た目を保ったまま描いたとおりに実装できるよう直してください:\n${problems.map((problem) => `- ${problem}`).join("\n")}\n値に名前が必要なら スキル utsushi:organize に沿って整理してください。Auto Layout のように 私が Figma で直すものは 直し方を教えてください。`,
+    },
+  },
   header: {
     system: "システム",
     light: "ライト",
@@ -91,6 +124,8 @@ const ja: Messages = {
     toSend: "で送信",
     forNewLine: "で改行",
     unread: (why) => `Claude Code のキーを読めないため ボタンで送信します: ${why}`,
+    with: (names) => `対象: ${names}`,
+    withNone: "対象のレイヤーなし: Figma かレイヤーツリーで選択すると そのレイヤーについて聞けます",
   },
   actions: {
     label: "Claude Code に頼む",

@@ -32,14 +32,24 @@ function inside(blocks: number, improve: number, fine: number): LayerCondition["
   return { blocks, improve, fine };
 }
 
-// A layer with no layer inside, in the condition `condition` for the reasons `reasons`.
+// A layer with no layer inside, in the condition `condition` for the reasons `reasons`, which uses
+// `uses` of the file, where it uses anything.
 function leaf(
   id: string,
   name: string,
   condition: LayerCondition["condition"],
   reasons: LayerCondition["reasons"] = [],
+  uses?: LayerCondition["uses"],
 ): LayerCondition {
-  return { id, name, condition, reasons, inside: inside(0, 0, 0), children: [] };
+  return {
+    id,
+    name,
+    condition,
+    reasons,
+    inside: inside(0, 0, 0),
+    ...(uses === undefined ? {} : { uses }),
+    children: [],
+  };
 }
 
 const COLOR = { r: 0.1, g: 0.2, b: 0.3, a: 1 };
@@ -53,6 +63,25 @@ const TITLE: ReadLayer = {
   fills: [SOLID],
   names: { "fills/0/color": { token: "text/heading" }, style: { token: "Heading" } },
 };
+
+// TITLE as the server judges it: fine, with what it uses.
+const TITLE_JUDGED = leaf(
+  "1:3",
+  "Title",
+  "fine",
+  [],
+  [
+    { kind: "variable", name: "text/heading" },
+    { kind: "style", name: "Heading" },
+  ],
+);
+
+// What a frame of stack() uses, as the server gives it beside its condition.
+const STACK_USES: LayerCondition["uses"] = [
+  { kind: "variable", name: "gap/section" },
+  { kind: "variable", name: "space/24" },
+  { kind: "variable", name: "surface/page" },
+];
 
 // A frame in Auto Layout whose fill, gap, and padding the file names.
 function stack(id: string, children: ReadLayer[]): ReadLayer {
@@ -82,6 +111,7 @@ test("Given a frame in Auto Layout that holds a frame in Auto Layout and a text,
       name: "Stack",
       condition: "fine",
       reasons: [],
+      uses: STACK_USES,
       inside: inside(0, 0, 2),
       children: [
         {
@@ -89,8 +119,9 @@ test("Given a frame in Auto Layout that holds a frame in Auto Layout and a text,
           name: "Stack",
           condition: "fine",
           reasons: [],
+          uses: STACK_USES,
           inside: inside(0, 0, 1),
-          children: [leaf("1:3", "Title", "fine")],
+          children: [TITLE_JUDGED],
         },
       ],
     },
@@ -116,7 +147,7 @@ test("Given a frame without Auto Layout that holds a text, when the server judge
       condition: "blocks",
       reasons: ["no-auto-layout"],
       inside: inside(0, 0, 1),
-      children: [leaf("1:3", "Title", "fine")],
+      children: [TITLE_JUDGED],
     },
   ]);
 });
@@ -133,7 +164,7 @@ test("Given a frame whose Auto Layout is NONE, when the server judges the read, 
       condition: "blocks",
       reasons: ["no-auto-layout"],
       inside: inside(0, 0, 1),
-      children: [leaf("1:3", "Title", "fine")],
+      children: [TITLE_JUDGED],
     },
   ]);
 });
@@ -149,6 +180,7 @@ test("Given a group that holds a text, when the server judges the read, then the
       name: "Stack",
       condition: "fine",
       reasons: [],
+      uses: STACK_USES,
       inside: inside(1, 0, 1),
       children: [
         {
@@ -157,7 +189,7 @@ test("Given a group that holds a text, when the server judges the read, then the
           condition: "blocks",
           reasons: ["no-auto-layout"],
           inside: inside(0, 0, 1),
-          children: [leaf("1:3", "Title", "fine")],
+          children: [TITLE_JUDGED],
         },
       ],
     },
@@ -181,7 +213,7 @@ test("Given a component set that holds its variants without Auto Layout, when th
       condition: "fine",
       reasons: [],
       inside: inside(0, 0, 1),
-      children: [leaf("1:2", "Stack", "fine")],
+      children: [leaf("1:2", "Stack", "fine", [], STACK_USES)],
     },
   ]);
 });
@@ -249,7 +281,7 @@ test("Given a group without Auto Layout that holds a vector and a text, when the
       condition: "blocks",
       reasons: ["no-auto-layout"],
       inside: inside(0, 0, 2),
-      children: [leaf("1:2", "Mark", "fine"), leaf("1:3", "Title", "fine")],
+      children: [leaf("1:2", "Mark", "fine"), TITLE_JUDGED],
     },
   ]);
 });
@@ -266,6 +298,7 @@ test("Given a value of a layer that couldn't be read, when the server judges the
       name: "Stack",
       condition: "fine",
       reasons: [],
+      uses: STACK_USES,
       inside: inside(1, 0, 0),
       children: [leaf("1:2", "Button", "blocks", ["unread-value"])],
     },
@@ -334,7 +367,19 @@ test("Given a gradient fill from a paint style and a fill whose gradient stop a 
     },
   ]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:1", "Hero", "fine"), leaf("2:1", "Footer", "fine")]);
+  expect(conditionsOf(read)).toEqual([
+    leaf("1:1", "Hero", "fine", [], [{ kind: "style", name: "Brand gradient" }]),
+    leaf(
+      "2:1",
+      "Footer",
+      "fine",
+      [],
+      [
+        { kind: "variable", name: "brand/start" },
+        { kind: "variable", name: "surface/page" },
+      ],
+    ),
+  ]);
 });
 
 test("Given two fills, the first tied to a variable and the second tied to nothing, when the server judges the read, then the layer can improve", () => {
@@ -348,7 +393,9 @@ test("Given two fills, the first tied to a variable and the second tied to nothi
     },
   ]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:1", "Hero", "improve", ["raw-color"])]);
+  expect(conditionsOf(read)).toEqual([
+    leaf("1:1", "Hero", "improve", ["raw-color"], [{ kind: "variable", name: "surface/page" }]),
+  ]);
 });
 
 test("Given a hidden fill and a picture's fill, each tied to nothing, when the server judges the read, then the layer is fine, as neither is a color shown", () => {
@@ -434,13 +481,24 @@ test("Given a rectangle whose corners variables give, and one of no corner radiu
     { id: "1:2", name: "Square", type: "RECTANGLE", cornerRadius: 0 },
   ]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:1", "Tile", "fine"), leaf("1:2", "Square", "fine")]);
+  expect(conditionsOf(read)).toEqual([
+    leaf("1:1", "Tile", "fine", [], [{ kind: "variable", name: "radius/card" }]),
+    leaf("1:2", "Square", "fine"),
+  ]);
 });
 
 test("Given a text with no text style, when the server judges the read, then it can improve", () => {
   const read = readOf([{ ...TITLE, names: { "fills/0/color": { token: "text/heading" } } }]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:3", "Title", "improve", ["no-text-style"])]);
+  expect(conditionsOf(read)).toEqual([
+    leaf(
+      "1:3",
+      "Title",
+      "improve",
+      ["no-text-style"],
+      [{ kind: "variable", name: "text/heading" }],
+    ),
+  ]);
 });
 
 test("Given a frame without Auto Layout whose fill is tied to nothing, inside a frame in Auto Layout whose padding is tied to nothing, when the server judges the read, then the inner blocks building for both reasons, and the outer can improve, counting it", () => {
@@ -469,7 +527,7 @@ test("Given a frame without Auto Layout whose fill is tied to nothing, inside a 
           condition: "blocks",
           reasons: ["no-auto-layout", "raw-color"],
           inside: inside(0, 0, 1),
-          children: [leaf("1:3", "Title", "fine")],
+          children: [TITLE_JUDGED],
         },
       ],
     },
@@ -519,6 +577,9 @@ test("Given a use of a component that changes nothing, whose fill and padding ar
   expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine")]);
 });
 
+// What a use of button() uses: its component alone, where no change of it names a value.
+const BUTTON: LayerCondition["uses"] = [{ kind: "component", name: "Button" }];
+
 // A use of a component, whose values are those of its component but for the changes `changes`.
 function button(changes: ReadLayer["changes"]): ReadLayer {
   return {
@@ -536,7 +597,7 @@ function button(changes: ReadLayer["changes"]): ReadLayer {
 test("Given a use of a component whose change sets its label's color tied to nothing, when the server judges the read, then the use can improve, as its component doesn't give that color", () => {
   const read = readOf([button([{ layer: "I1:2;3:1", name: "Label", values: { fills: [SOLID] } }])]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-color"])]);
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-color"], BUTTON)]);
 });
 
 test("Given a use of a component whose change sets its label's color from a variable, when the server judges the read, then the use is fine", () => {
@@ -551,19 +612,21 @@ test("Given a use of a component whose change sets its label's color from a vari
     ]),
   ]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine")]);
+  expect(conditionsOf(read)).toEqual([
+    leaf("1:2", "Button", "fine", [], [{ kind: "variable", name: "text/on-accent" }, ...BUTTON]),
+  ]);
 });
 
 test("Given a use of a component whose change sets its padding tied to nothing, when the server judges the read, then the use can improve", () => {
   const read = readOf([button([{ layer: "1:2", name: "Button", values: { paddingLeft: 20 } }])]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-spacing"])]);
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-spacing"], BUTTON)]);
 });
 
 test("Given a use of a component whose change sets its corner radius tied to nothing, when the server judges the read, then the use can improve", () => {
   const read = readOf([button([{ layer: "1:2", name: "Button", values: { cornerRadius: 6 } }])]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-radius"])]);
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "improve", ["raw-radius"], BUTTON)]);
 });
 
 test("Given a use of a component whose change sets a text and its opacity, when the server judges the read, then the use is fine, as neither is a value that the file names", () => {
@@ -571,5 +634,33 @@ test("Given a use of a component whose change sets a text and its opacity, when 
     button([{ layer: "I1:2;3:1", name: "Label", values: { characters: "Buy", opacity: 0.5 } }]),
   ]);
 
-  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine")]);
+  expect(conditionsOf(read)).toEqual([leaf("1:2", "Button", "fine", [], BUTTON)]);
+});
+
+test("Given a frame whose fill a token gives, holding a use of a component, when the server judges the read, then each layer gives what it uses beside its condition", () => {
+  const read = readOf([
+    {
+      id: "1:1",
+      name: "Hero",
+      type: "FRAME",
+      layoutMode: "VERTICAL",
+      fills: [SOLID],
+      names: { "fills/0/color": { token: "surface/page" } },
+      children: [
+        { id: "1:2", name: "Logo", type: "INSTANCE", component: { name: "Logo" }, changes: [] },
+      ],
+    },
+  ]);
+
+  expect(conditionsOf(read)).toEqual([
+    {
+      id: "1:1",
+      name: "Hero",
+      condition: "fine",
+      reasons: [],
+      inside: inside(0, 0, 1),
+      uses: [{ kind: "variable", name: "surface/page" }],
+      children: [leaf("1:2", "Logo", "fine", [], [{ kind: "component", name: "Logo" }])],
+    },
+  ]);
 });

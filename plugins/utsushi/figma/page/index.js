@@ -23292,6 +23292,35 @@ var en = {
       "no-text-style": "The text has no text style"
     }
   },
+  details: {
+    none: "Select a layer in the tree or in Figma to see why it has its mark and what it uses.",
+    summary: {
+      blocks: "Claude Code can't build this layer as you drew it until it's mended.",
+      improve: "Claude Code can build this layer, but the code would repeat values that your file doesn't name.",
+      fine: "Claude Code can build this layer as you drew it."
+    },
+    problems: "Problems",
+    rules: {
+      "no-auto-layout": "Without Auto Layout, Claude Code can't tell how its layers should move as the page gets wider or narrower. Select it in Figma and add Auto Layout with Shift+A.",
+      "unread-value": "Claude Code would build it without that value, so it wouldn't look as you drew it. Ask about it to learn which value and why.",
+      "raw-color": "The code would write the color itself in each place, so changing it later means finding each one. Tie it to a color variable or a color style.",
+      "raw-spacing": "The code would write the length itself in each place. Tie it to a number variable for spacing.",
+      "raw-radius": "The code would write the radius itself in each place. Tie it to a number variable for radii.",
+      "no-text-style": "The code would write its font, size, and line height in each place. Give it a text style."
+    },
+    uses: "Uses",
+    usesNone: "It uses no variable, style, or component.",
+    variant: (name, variant) => `${name} (${variant})`,
+    actions: "Ask Claude Code about the layer",
+    fix: "Ask Claude Code to fix it",
+    ask: "Ask about it",
+    sends: {
+      fix: (name, problems) => `Fix the layer "${name}" so that you can build it as I drew it, keeping its look:
+${problems.map((problem) => `- ${problem}`).join(`
+`)}
+Where a value needs a name, organize it as the skill utsushi:organize leads. Where I must mend something in Figma myself, such as Auto Layout, tell me how.`
+    }
+  },
   header: {
     system: "System",
     light: "Light",
@@ -23339,7 +23368,9 @@ var en = {
     or: " or ",
     toSend: "to send",
     forNewLine: "for a new line",
-    unread: (why) => `Claude Code's keys can't be read, so the button sends: ${why}`
+    unread: (why) => `Claude Code's keys can't be read, so the button sends: ${why}`,
+    with: (names) => `With ${names}`,
+    withNone: "With no layer: select one in Figma or in the layer tree to ask about it."
   },
   actions: {
     label: "Ask Claude Code",
@@ -23393,6 +23424,35 @@ var ja = {
       "no-text-style": "テキストスタイルがない"
     }
   },
+  details: {
+    none: "ツリーか Figma でレイヤーを選択すると その印の理由と使っているものが見えます",
+    summary: {
+      blocks: "直すまで Claude Code はこのレイヤーを描いたとおりに実装できません。",
+      improve: "Claude Code はこのレイヤーを実装できますが ファイルが名前を付けていない値をコードが繰り返します。",
+      fine: "Claude Code はこのレイヤーを描いたとおりに実装できます。"
+    },
+    problems: "問題",
+    rules: {
+      "no-auto-layout": "Auto Layout がないと ページの幅が変わるときにレイヤーをどう動かすか Claude Code にはわかりません。Figma で選択し Shift+A で Auto Layout を追加してください。",
+      "unread-value": "Claude Code はその値なしで実装するため 描いたとおりの見た目になりません。どの値がなぜ読めないかは 質問すると答えます。",
+      "raw-color": "コードが色そのものを各所に書くため 後で変えるときに一つずつ探すことになります。色の変数か色のスタイルに結び付けてください。",
+      "raw-spacing": "コードが長さそのものを各所に書きます。間隔の数値の変数に結び付けてください。",
+      "raw-radius": "コードが角の丸みそのものを各所に書きます。角丸の数値の変数に結び付けてください。",
+      "no-text-style": "コードがフォント・サイズ・行の高さを各所に書きます。テキストスタイルを付けてください。"
+    },
+    uses: "使っているもの",
+    usesNone: "変数・スタイル・コンポーネントを使っていません",
+    variant: (name, variant) => `${name}（${variant}）`,
+    actions: "このレイヤーについて Claude Code に頼む",
+    fix: "Claude Code に直してもらう",
+    ask: "このレイヤーについて質問",
+    sends: {
+      fix: (name, problems) => `レイヤー「${name}」を 見た目を保ったまま描いたとおりに実装できるよう直してください:
+${problems.map((problem) => `- ${problem}`).join(`
+`)}
+値に名前が必要なら スキル utsushi:organize に沿って整理してください。Auto Layout のように 私が Figma で直すものは 直し方を教えてください。`
+    }
+  },
   header: {
     system: "システム",
     light: "ライト",
@@ -23440,7 +23500,9 @@ var ja = {
     or: " または ",
     toSend: "で送信",
     forNewLine: "で改行",
-    unread: (why) => `Claude Code のキーを読めないため ボタンで送信します: ${why}`
+    unread: (why) => `Claude Code のキーを読めないため ボタンで送信します: ${why}`,
+    with: (names) => `対象: ${names}`,
+    withNone: "対象のレイヤーなし: Figma かレイヤーツリーで選択すると そのレイヤーについて聞けます"
   },
   actions: {
     label: "Claude Code に頼む",
@@ -33989,29 +34051,111 @@ function htmlOf(text) {
   return toHtml(sanitize(toHast(tree)));
 }
 
+// figma/src/ui/state/layers.ts
+var [lane, setLane] = createSignal2({ is: "offline" });
+var [selection, setSelection] = createSignal2([]);
+var [selected, setSelected] = createSignal2(null);
+var [expanded, setExpanded] = createSignal2([]);
+function layerIn(layers, id) {
+  for (const layer of layers) {
+    const found = layer.id === id ? layer : layerIn(layer.children, id);
+    if (found !== undefined)
+      return found;
+  }
+  return;
+}
+function selectedLayer() {
+  const shown = lane();
+  return shown.is === "read" ? layerIn(shown.frames, selected()) : undefined;
+}
+var FOLLOW_MS = 500;
+var shown;
+var editsLooked;
+async function judgedOf(capture) {
+  try {
+    const frames = await judgeLayers(capture);
+    return frames === undefined ? undefined : { is: "read", frames };
+  } catch (error) {
+    return { is: "failed", said: error.message };
+  }
+}
+function isTreeOf(key) {
+  const now = lane();
+  return key === shown?.key && now.is === "read" && now.frames.map(({ id }) => id).join(" ") === key;
+}
+async function read2(frames, reading, isAgain) {
+  if (!isAgain)
+    setLane({ is: "reading", frames });
+  const judged = await judgedOf(await ask("capture", { layers: frames.map(({ id }) => id) }));
+  if (judged === undefined || shown !== reading)
+    return;
+  if (judged.is === "read" && !isAgain)
+    setExpanded(judged.frames.map(({ id }) => id));
+  setLane(judged);
+}
+async function look() {
+  if (status().is !== "connected") {
+    shown = undefined;
+    if (lane().is !== "offline")
+      setLane({ is: "offline" });
+    return;
+  }
+  const { layers, tops, edits } = await ask("selection", {});
+  setSelection(layers);
+  setSelected(layers[0]?.id ?? null);
+  const key = tops.map(({ id }) => id).join(" ");
+  const isSettled = edits === editsLooked;
+  editsLooked = edits;
+  if (key === shown?.key && (edits === shown.edits || !isSettled))
+    return;
+  const isAgain = isTreeOf(key);
+  const reading = { key, edits };
+  shown = reading;
+  if (tops.length === 0)
+    setLane({ is: "none" });
+  else
+    await read2(tops, reading, isAgain);
+}
+function follow() {
+  shown = undefined;
+  look();
+  const timer = setInterval(() => void look(), FOLLOW_MS);
+  return () => clearInterval(timer);
+}
+async function selectLayer(id) {
+  const { frames } = lane();
+  setSelection([{ id, name: layerIn(frames, id).name }]);
+  setSelected(id);
+  await ask("select", { layers: [id] });
+}
+
 // figma/src/ui/Chat.tsx
 var _tmpl$5 = /* @__PURE__ */ template(`<div class=theirs><span class=name>Claude Code`);
 var _tmpl$22 = /* @__PURE__ */ template(`<div class=pending><span class=spinner role=img>`);
 var _tmpl$32 = /* @__PURE__ */ template(`<div class="reply interim">`);
 var _tmpl$42 = /* @__PURE__ */ template(`<div class=reply>`);
 var _tmpl$52 = /* @__PURE__ */ template(`<li><div class=mine><p class=message>`);
-var _tmpl$6 = /* @__PURE__ */ template(`<kbd>`);
-var _tmpl$7 = /* @__PURE__ */ template(`<p class=keys>`);
-var _tmpl$8 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
-var _tmpl$9 = /* @__PURE__ */ template(`<button type=submit>`);
-var _tmpl$10 = /* @__PURE__ */ template(`<div class=under><!><!>`);
-var _tmpl$11 = /* @__PURE__ */ template(`<nav class=actions>`);
-var _tmpl$12 = /* @__PURE__ */ template(`<button type=button>`);
-var _tmpl$13 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>`);
-var _tmpl$14 = /* @__PURE__ */ template(`<span class=unknown>`);
-var _tmpl$15 = /* @__PURE__ */ template(`<span class=runs role=status>`);
-var _tmpl$16 = /* @__PURE__ */ template(`<span class=failed role=alert>`);
-var _tmpl$17 = /* @__PURE__ */ template(`<span class=item-name>`);
-var _tmpl$18 = /* @__PURE__ */ template(`<span class=item-does>`);
-var _tmpl$19 = /* @__PURE__ */ template(`<span>`);
-var _tmpl$20 = /* @__PURE__ */ template(`<header class=session><div class=looks><!><!>`);
-var _tmpl$21 = /* @__PURE__ */ template(`<section class=talk><!><ol></ol><!>`);
-var _tmpl$222 = /* @__PURE__ */ template(`<p role=status>`);
+var _tmpl$6 = /* @__PURE__ */ template(`<p class=with>`);
+var _tmpl$7 = /* @__PURE__ */ template(`<kbd>`);
+var _tmpl$8 = /* @__PURE__ */ template(`<p class=keys>`);
+var _tmpl$9 = /* @__PURE__ */ template(`<form><textarea rows=1></textarea><!><!>`);
+var _tmpl$10 = /* @__PURE__ */ template(`<button type=submit>`);
+var _tmpl$11 = /* @__PURE__ */ template(`<div class=under><!><!>`);
+var _tmpl$12 = /* @__PURE__ */ template(`<nav class=actions>`);
+var _tmpl$13 = /* @__PURE__ */ template(`<button type=button>`);
+var _tmpl$14 = /* @__PURE__ */ template(`<div class="theirs asking"><span class=name>Utsushi</span><p class=reply></p><div class=choices><button type=button class=cancel>`);
+var _tmpl$15 = /* @__PURE__ */ template(`<span class=unknown>`);
+var _tmpl$16 = /* @__PURE__ */ template(`<span class=runs role=status>`);
+var _tmpl$17 = /* @__PURE__ */ template(`<span class=failed role=alert>`);
+var _tmpl$18 = /* @__PURE__ */ template(`<span class=item-name>`);
+var _tmpl$19 = /* @__PURE__ */ template(`<span class=item-does>`);
+var _tmpl$20 = /* @__PURE__ */ template(`<span>`);
+var _tmpl$21 = /* @__PURE__ */ template(`<header class=session><div class=looks><!><!>`);
+var _tmpl$222 = /* @__PURE__ */ template(`<section class=talk><!><ol></ol><!>`);
+var _tmpl$23 = /* @__PURE__ */ template(`<p role=status>`);
+function namesOf(layers) {
+  return layers.map(({ name }) => name).join(" · ");
+}
 function Reply(props) {
   var _el$ = _tmpl$5();
   insert(_el$, createComponent(Show, {
@@ -34055,6 +34199,20 @@ function Exchange(props) {
   insert(_el$9, () => {
     return props.entry.text;
   });
+  insert(_el$8, (() => {
+    var _c$ = memo(() => {
+      return props.entry.layers.length > 0;
+    });
+    return () => {
+      return _c$() ? (() => {
+        var _el$10 = _tmpl$6();
+        insert(_el$10, () => {
+          return t("message.with", namesOf(props.entry.layers));
+        });
+        return _el$10;
+      })() : undefined;
+    };
+  })(), null);
   insert(_el$7, createComponent(Reply, { get entry() {
     return props.entry;
   } }), null);
@@ -34083,9 +34241,9 @@ function KeyList(props) {
         return t("message.or");
       }
     }), (() => {
-      var _el$10 = _tmpl$6();
-      insert(_el$10, key);
-      return _el$10;
+      var _el$11 = _tmpl$7();
+      insert(_el$11, key);
+      return _el$11;
     })()]
   });
 }
@@ -34110,8 +34268,8 @@ function KeysHint() {
           return phrases().length > 0;
         },
         get children() {
-          var _el$11 = _tmpl$7();
-          insert(_el$11, createComponent(For, {
+          var _el$12 = _tmpl$8();
+          insert(_el$12, createComponent(For, {
             get each() {
               return phrases();
             },
@@ -34130,16 +34288,16 @@ function KeysHint() {
               })
             ]
           }));
-          return _el$11;
+          return _el$12;
         }
       });
     },
     children: (unread) => (() => {
-      var _el$12 = _tmpl$7();
-      insert(_el$12, () => {
+      var _el$13 = _tmpl$8();
+      insert(_el$13, () => {
         return t("message.unread", unread());
       });
-      return _el$12;
+      return _el$13;
     })()
   });
 }
@@ -34168,44 +34326,48 @@ function Form(props) {
     else
       breakLine(event.currentTarget);
   };
-  var _el$13 = _tmpl$8();
-  var _el$14 = _el$13.firstChild;
-  var _el$15 = _el$14.nextSibling;
+  var _el$14 = _tmpl$9();
+  var _el$15 = _el$14.firstChild;
   var _el$16 = _el$15.nextSibling;
-  _el$13.addEventListener("submit", submit);
-  _el$14._$$keydown = press;
-  _el$14._$$input = (event) => setWords(event.currentTarget.value);
-  insert(_el$13, (() => {
-    var _c$ = memo(() => {
-      return !!(!props.byKeys || keysShown().send.length === 0);
-    });
-    return () => {
-      return _c$() ? (() => {
-        var _el$17 = _tmpl$9();
-        insert(_el$17, () => {
-          return props.button;
-        });
-        return _el$17;
-      })() : undefined;
-    };
-  })(), _el$15);
-  insert(_el$13, (() => {
+  var _el$17 = _el$16.nextSibling;
+  _el$14.addEventListener("submit", submit);
+  _el$15._$$keydown = press;
+  _el$15._$$input = (event) => setWords(event.currentTarget.value);
+  var _ref$ = props.ref;
+  typeof _ref$ === "function" || Array.isArray(_ref$) ? ref(() => {
+    return _ref$;
+  }, _el$15) : props.ref = _el$15;
+  insert(_el$14, (() => {
     var _c$2 = memo(() => {
-      return !!props.byKeys;
+      return !!(!props.byKeys || keysShown().send.length === 0);
     });
     return () => {
       return _c$2() ? (() => {
         var _el$18 = _tmpl$10();
-        var _el$19 = _el$18.firstChild;
-        var _el$20 = _el$19.nextSibling;
         insert(_el$18, () => {
-          return props.under;
-        }, _el$19);
-        insert(_el$18, createComponent(KeysHint, {}), _el$20);
+          return props.button;
+        });
         return _el$18;
       })() : undefined;
     };
   })(), _el$16);
+  insert(_el$14, (() => {
+    var _c$3 = memo(() => {
+      return !!props.byKeys;
+    });
+    return () => {
+      return _c$3() ? (() => {
+        var _el$19 = _tmpl$11();
+        var _el$20 = _el$19.firstChild;
+        var _el$21 = _el$20.nextSibling;
+        insert(_el$19, () => {
+          return props.under;
+        }, _el$20);
+        insert(_el$19, createComponent(KeysHint, {}), _el$21);
+        return _el$19;
+      })() : undefined;
+    };
+  })(), _el$17);
   effect2(() => {
     return {
       e: props.label,
@@ -34214,11 +34376,11 @@ function Form(props) {
       o: heldRead2()
     };
   }, ({ e, t, a, o }, _p$) => {
-    e !== _p$?.e && setAttribute(_el$14, "aria-label", e);
-    t !== _p$?.t && setAttribute(_el$14, "placeholder", t);
-    (a !== _p$?.a || !o) && (_el$14.value = a ?? "");
+    e !== _p$?.e && setAttribute(_el$15, "aria-label", e);
+    t !== _p$?.t && setAttribute(_el$15, "placeholder", t);
+    (a !== _p$?.a || !o) && (_el$15.value = a ?? "");
   });
-  return _el$13;
+  return _el$14;
 }
 var ACTIONS = [{ label: "refactor" }, { label: "implement" }];
 var [asking, setAsking] = createSignal2();
@@ -34239,54 +34401,54 @@ async function pick2(action, frame) {
   await act(action);
 }
 function Actions() {
-  var _el$21 = _tmpl$11();
-  insert(_el$21, createComponent(For, {
+  var _el$22 = _tmpl$12();
+  insert(_el$22, createComponent(For, {
     each: ACTIONS,
     children: (action) => (() => {
-      var _el$22 = _tmpl$12();
-      _el$22._$$click = () => void act(action);
-      insert(_el$22, () => {
+      var _el$23 = _tmpl$13();
+      _el$23._$$click = () => void act(action);
+      insert(_el$23, () => {
         return t(`actions.${action.label}`);
       });
-      return _el$22;
+      return _el$23;
     })()
   }));
   effect2(() => t("actions.label"), (_v$) => {
-    setAttribute(_el$21, "aria-label", _v$);
+    setAttribute(_el$22, "aria-label", _v$);
   });
-  return _el$21;
+  return _el$22;
 }
 function Asking() {
   return memo(() => {
     return memo(() => {
       return !!asking();
     })() ? (() => {
-      var _el$23 = _tmpl$13();
-      var _el$24 = _el$23.firstChild;
-      var _el$25 = _el$24.nextSibling;
+      var _el$24 = _tmpl$14();
+      var _el$25 = _el$24.firstChild;
       var _el$26 = _el$25.nextSibling;
-      var _el$27 = _el$26.firstChild;
-      insert(_el$25, () => {
+      var _el$27 = _el$26.nextSibling;
+      var _el$28 = _el$27.firstChild;
+      insert(_el$26, () => {
         return t("actions.which", t(`actions.${asking().action.label}`));
       });
-      insert(_el$26, createComponent(For, {
+      insert(_el$27, createComponent(For, {
         get each() {
           return asking().frames;
         },
         children: (frame) => (() => {
-          var _el$28 = _tmpl$12();
-          _el$28._$$click = () => void pick2(asking().action, frame);
-          insert(_el$28, () => {
+          var _el$29 = _tmpl$13();
+          _el$29._$$click = () => void pick2(asking().action, frame);
+          insert(_el$29, () => {
             return frame.name;
           });
-          return _el$28;
+          return _el$29;
         })()
-      }), _el$27);
-      _el$27._$$click = () => setAsking(undefined);
-      insert(_el$27, () => {
+      }), _el$28);
+      _el$28._$$click = () => setAsking(undefined);
+      insert(_el$28, () => {
         return t("actions.cancel");
       });
-      return _el$23;
+      return _el$24;
     })() : undefined;
   });
 }
@@ -34314,11 +34476,11 @@ function UsedGauge() {
       return session2().context;
     },
     get fallback() {
-      var _el$29 = _tmpl$14();
-      insert(_el$29, () => {
+      var _el$30 = _tmpl$15();
+      insert(_el$30, () => {
         return t("context.unknown");
       });
-      return _el$29;
+      return _el$30;
     },
     children: (used) => {
       const isFull = () => used().percent > COMPACT_PAST;
@@ -34361,16 +34523,16 @@ function Session() {
         return session2().running;
       },
       children: (running) => (() => {
-        var _el$30 = _tmpl$15();
-        insert(_el$30, (() => {
-          var _c$3 = memo(() => {
+        var _el$31 = _tmpl$16();
+        insert(_el$31, (() => {
+          var _c$4 = memo(() => {
             return !!session2().isBusy;
           });
           return () => {
-            return _c$3() ? t(COMMAND_WORDS[running()].waits) : `${t(COMMAND_WORDS[running()].runs)}…`;
+            return _c$4() ? t(COMMAND_WORDS[running()].waits) : `${t(COMMAND_WORDS[running()].runs)}…`;
           };
         })());
-        return _el$30;
+        return _el$31;
       })()
     }),
     createComponent(Show, {
@@ -34378,9 +34540,9 @@ function Session() {
         return session2().failed;
       },
       children: (failed) => (() => {
-        var _el$31 = _tmpl$16();
-        insert(_el$31, failed);
-        return _el$31;
+        var _el$32 = _tmpl$17();
+        insert(_el$32, failed);
+        return _el$32;
       })()
     }),
     createComponent(Menu, {
@@ -34412,17 +34574,17 @@ function Session() {
                 class: "item",
                 get children() {
                   return [(() => {
-                    var _el$32 = _tmpl$17();
-                    insert(_el$32, () => {
-                      return t(COMMAND_WORDS[each].name);
-                    });
-                    return _el$32;
-                  })(), (() => {
                     var _el$33 = _tmpl$18();
                     insert(_el$33, () => {
-                      return t(COMMAND_WORDS[each].does);
+                      return t(COMMAND_WORDS[each].name);
                     });
                     return _el$33;
+                  })(), (() => {
+                    var _el$34 = _tmpl$19();
+                    insert(_el$34, () => {
+                      return t(COMMAND_WORDS[each].does);
+                    });
+                    return _el$34;
                   })()];
                 }
               })
@@ -34453,9 +34615,9 @@ function IconButton(props) {
               return props.code;
             },
             children: (code) => (() => {
-              var _el$34 = _tmpl$19();
-              insert(_el$34, code);
-              return _el$34;
+              var _el$35 = _tmpl$20();
+              insert(_el$35, code);
+              return _el$35;
             })()
           })];
         }
@@ -34472,16 +34634,16 @@ function Header() {
   const [inUse, turnScheme] = useScheme();
   const [language, turnLanguage] = useLanguage();
   const nameOfScheme = (name) => t(`header.${name}`);
-  var _el$35 = _tmpl$20();
-  var _el$36 = _el$35.firstChild;
+  var _el$36 = _tmpl$21();
   var _el$37 = _el$36.firstChild;
-  var _el$38 = _el$37.nextSibling;
-  insert(_el$35, (() => {
-    var _c$4 = memo(() => {
+  var _el$38 = _el$37.firstChild;
+  var _el$39 = _el$38.nextSibling;
+  insert(_el$36, (() => {
+    var _c$5 = memo(() => {
       return status().is === "connected";
     });
     return () => {
-      return _c$4() ? [createComponent(Session, {}), createComponent(IconButton, {
+      return _c$5() ? [createComponent(Session, {}), createComponent(IconButton, {
         get label() {
           return t("header.emptyTalk");
         },
@@ -34491,8 +34653,8 @@ function Header() {
         }
       })] : undefined;
     };
-  })(), _el$36);
-  insert(_el$36, createComponent(IconButton, {
+  })(), _el$37);
+  insert(_el$37, createComponent(IconButton, {
     get label() {
       return t("header.language", LANGUAGE_NAMES[language()], LANGUAGE_NAMES[nextLanguage(language())]);
     },
@@ -34503,8 +34665,8 @@ function Header() {
     get children() {
       return createComponent(Globe2, {});
     }
-  }), _el$37);
-  insert(_el$36, createComponent(IconButton, {
+  }), _el$38);
+  insert(_el$37, createComponent(IconButton, {
     get label() {
       return t("header.scheme", nameOfScheme(inUse()), nameOfScheme(nextScheme(inUse())));
     },
@@ -34539,8 +34701,24 @@ function Header() {
         ];
       } });
     }
-  }), _el$38);
-  return _el$35;
+  }), _el$39);
+  return _el$36;
+}
+var messageField;
+function focusMessage() {
+  messageField.focus();
+}
+function With() {
+  var _el$40 = _tmpl$6();
+  insert(_el$40, (() => {
+    var _c$6 = memo(() => {
+      return selection().length > 0;
+    });
+    return () => {
+      return _c$6() ? t("message.with", namesOf(selection())) : t("message.withNone");
+    };
+  })());
+  return _el$40;
 }
 function Chat() {
   let talk;
@@ -34550,29 +34728,29 @@ function Chat() {
   return [
     createComponent(Header, {}),
     (() => {
-      var _el$39 = _tmpl$21();
-      var _el$40 = _el$39.firstChild;
-      var _el$41 = _el$40.nextSibling;
-      var _el$42 = _el$41.nextSibling;
+      var _el$41 = _tmpl$222();
+      var _el$42 = _el$41.firstChild;
+      var _el$43 = _el$42.nextSibling;
+      var _el$44 = _el$43.nextSibling;
       ref(() => {
         return (element) => talk = element;
-      }, _el$39);
-      insert(_el$39, createComponent(Show, {
+      }, _el$41);
+      insert(_el$41, createComponent(Show, {
         get when() {
           return noticeOf(status());
         },
         children: (notice) => (() => {
-          var _el$43 = _tmpl$222();
-          insert(_el$43, notice);
-          return _el$43;
+          var _el$45 = _tmpl$23();
+          insert(_el$45, notice);
+          return _el$45;
         })()
-      }), _el$40);
-      insert(_el$39, (() => {
-        var _c$5 = memo(() => {
+      }), _el$42);
+      insert(_el$41, (() => {
+        var _c$7 = memo(() => {
           return status().is === "asking-key";
         });
         return () => {
-          return _c$5() ? createComponent(Form, {
+          return _c$7() ? createComponent(Form, {
             get label() {
               return t("key.label");
             },
@@ -34585,20 +34763,20 @@ function Chat() {
             act: giveKey
           }) : undefined;
         };
-      })(), _el$41);
-      insert(_el$41, createComponent(For, {
+      })(), _el$43);
+      insert(_el$43, createComponent(For, {
         get each() {
           return entries();
         },
         children: (entry) => createComponent(Exchange, { entry })
       }));
-      insert(_el$39, createComponent(Asking, {}), _el$42);
-      return _el$39;
+      insert(_el$41, createComponent(Asking, {}), _el$44);
+      return _el$41;
     })(),
     memo(() => {
       return memo(() => {
         return status().is === "connected";
-      })() ? createComponent(Form, {
+      })() ? [createComponent(With, {}), createComponent(Form, {
         get label() {
           return t("message.label");
         },
@@ -34612,8 +34790,9 @@ function Chat() {
         get under() {
           return createComponent(Actions, {});
         },
+        ref: (field) => messageField = field,
         act: send
-      }) : undefined;
+      })] : undefined;
     })
   ];
 }
@@ -35782,7 +35961,7 @@ var treePrimitive = /* @__PURE__ */ definePrimitive({
 var tree = treePrimitive;
 
 // node_modules/@ui-sdk/solid/dist/tree.js
-var _tmpl$23 = /* @__PURE__ */ template(`<a>`);
+var _tmpl$24 = /* @__PURE__ */ template(`<a>`);
 var parts5 = createParts(tree, { root: "div" });
 var CheckableContext = createContext2(() => false);
 var ItemContext2 = createContext2(null);
@@ -35898,7 +36077,7 @@ function TreeItems(props) {
           createComponent(TreeItemLabel, {
             get render() {
               return item.href ? (label) => (() => {
-                var _el$ = getNextElement(_tmpl$23);
+                var _el$ = getNextElement(_tmpl$24);
                 spread(_el$, [label, { get href() {
                   return item.href;
                 } }], false);
@@ -35926,71 +36105,9 @@ function TreeItems(props) {
   });
 }
 
-// figma/src/ui/state/layers.ts
-var [lane, setLane] = createSignal2({ is: "offline" });
-var [selected, setSelected] = createSignal2(null);
-var [expanded, setExpanded] = createSignal2([]);
-var FOLLOW_MS = 500;
-var shown;
-var editsLooked;
-async function judgedOf(capture) {
-  try {
-    const frames = await judgeLayers(capture);
-    return frames === undefined ? undefined : { is: "read", frames };
-  } catch (error) {
-    return { is: "failed", said: error.message };
-  }
-}
-function isTreeOf(key) {
-  const now = lane();
-  return key === shown?.key && now.is === "read" && now.frames.map(({ id }) => id).join(" ") === key;
-}
-async function read2(frames, reading, isAgain) {
-  if (!isAgain)
-    setLane({ is: "reading", frames });
-  const judged = await judgedOf(await ask("capture", { layers: frames.map(({ id }) => id) }));
-  if (judged === undefined || shown !== reading)
-    return;
-  if (judged.is === "read" && !isAgain)
-    setExpanded(judged.frames.map(({ id }) => id));
-  setLane(judged);
-}
-async function look() {
-  if (status().is !== "connected") {
-    shown = undefined;
-    if (lane().is !== "offline")
-      setLane({ is: "offline" });
-    return;
-  }
-  const { layers, tops, edits } = await ask("selection", {});
-  setSelected(layers[0]?.id ?? null);
-  const key = tops.map(({ id }) => id).join(" ");
-  const isSettled = edits === editsLooked;
-  editsLooked = edits;
-  if (key === shown?.key && (edits === shown.edits || !isSettled))
-    return;
-  const isAgain = isTreeOf(key);
-  const reading = { key, edits };
-  shown = reading;
-  if (tops.length === 0)
-    setLane({ is: "none" });
-  else
-    await read2(tops, reading, isAgain);
-}
-function follow() {
-  shown = undefined;
-  look();
-  const timer = setInterval(() => void look(), FOLLOW_MS);
-  return () => clearInterval(timer);
-}
-async function selectLayer(id) {
-  setSelected(id);
-  await ask("select", { layers: [id] });
-}
-
 // figma/src/ui/Layers.tsx
-var _tmpl$24 = /* @__PURE__ */ template(`<span role=img>`);
-var _tmpl$25 = /* @__PURE__ */ template(`<ul class=legend>`);
+var _tmpl$25 = /* @__PURE__ */ template(`<span role=img>`);
+var _tmpl$26 = /* @__PURE__ */ template(`<ul class=legend>`);
 var _tmpl$33 = /* @__PURE__ */ template(`<li><span aria-hidden=true>`);
 var _tmpl$43 = /* @__PURE__ */ template(`<span class=counts role=img>`);
 var _tmpl$53 = /* @__PURE__ */ template(`<span><!><!>`);
@@ -36007,7 +36124,7 @@ var MARKS = {
 };
 var CONDITIONS = Object.keys(MARKS);
 function Mark(props) {
-  var _el$ = _tmpl$24();
+  var _el$ = _tmpl$25();
   insert(_el$, () => {
     return MARKS[props.condition];
   });
@@ -36023,7 +36140,7 @@ function Mark(props) {
   return _el$;
 }
 function Legend() {
-  var _el$2 = _tmpl$25();
+  var _el$2 = _tmpl$26();
   insert(_el$2, createComponent(For, {
     each: CONDITIONS,
     children: (condition) => (() => {
@@ -36299,10 +36416,196 @@ function Layers() {
   return _el$18;
 }
 
+// figma/src/ui/Details.tsx
+var _tmpl$27 = /* @__PURE__ */ template(`<h4>`);
+var _tmpl$28 = /* @__PURE__ */ template(`<ul class=problems>`);
+var _tmpl$34 = /* @__PURE__ */ template(`<li><strong></strong><p>`);
+var _tmpl$44 = /* @__PURE__ */ template(`<dl class=uses>`);
+var _tmpl$54 = /* @__PURE__ */ template(`<p class=none>`);
+var _tmpl$63 = /* @__PURE__ */ template(`<dt>`);
+var _tmpl$73 = /* @__PURE__ */ template(`<dd>`);
+var _tmpl$83 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$93 = /* @__PURE__ */ template(`<article class=details><h3><span class=layer-name></span></h3><p class=summary></p><!><!><div class=ask role=group><button type=button>`);
+var _tmpl$103 = /* @__PURE__ */ template(`<p class=inside>`);
+var _tmpl$113 = /* @__PURE__ */ template(`<button type=button>`);
+var KINDS = [
+  "variable",
+  "style",
+  "component"
+];
+function nameOf(use) {
+  return use.kind === "component" && use.variant !== undefined ? t("details.variant", use.name, use.variant) : use.name;
+}
+function Problems(props) {
+  return memo(() => {
+    return memo(() => {
+      return props.layer.reasons.length > 0;
+    })() ? [(() => {
+      var _el$ = _tmpl$27();
+      insert(_el$, () => {
+        return t("details.problems");
+      });
+      return _el$;
+    })(), (() => {
+      var _el$2 = _tmpl$28();
+      insert(_el$2, createComponent(For, {
+        get each() {
+          return props.layer.reasons;
+        },
+        children: (reason) => (() => {
+          var _el$3 = _tmpl$34();
+          var _el$4 = _el$3.firstChild;
+          var _el$5 = _el$4.nextSibling;
+          insert(_el$4, () => {
+            return t(`layers.rules.${reason}`);
+          });
+          insert(_el$5, () => {
+            return t(`details.rules.${reason}`);
+          });
+          return _el$3;
+        })()
+      }));
+      return _el$2;
+    })()] : undefined;
+  });
+}
+function Uses(props) {
+  const kinds = () => KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
+  return [(() => {
+    var _el$6 = _tmpl$27();
+    insert(_el$6, () => {
+      return t("details.uses");
+    });
+    return _el$6;
+  })(), memo(() => {
+    return memo(() => {
+      return props.uses.length > 0;
+    })() ? (() => {
+      var _el$7 = _tmpl$44();
+      insert(_el$7, createComponent(For, {
+        get each() {
+          return kinds();
+        },
+        children: (kind) => [(() => {
+          var _el$9 = _tmpl$63();
+          insert(_el$9, () => {
+            return t(`lanes.${kind}s`);
+          });
+          return _el$9;
+        })(), createComponent(For, {
+          get each() {
+            return props.uses.filter((use) => use.kind === kind);
+          },
+          children: (use) => (() => {
+            var _el$10 = _tmpl$73();
+            insert(_el$10, () => {
+              return nameOf(use);
+            });
+            return _el$10;
+          })()
+        })]
+      }));
+      return _el$7;
+    })() : (() => {
+      var _el$8 = _tmpl$54();
+      insert(_el$8, () => {
+        return t("details.usesNone");
+      });
+      return _el$8;
+    })();
+  })];
+}
+function Details(props) {
+  const fix = (layer) => {
+    props.openChat();
+    const problems = layer.reasons.map((reason) => t(`layers.rules.${reason}`));
+    send(t("details.sends.fix", layer.name, problems));
+  };
+  const ask = () => {
+    props.openChat();
+    props.focusMessage();
+  };
+  return createComponent(Show, {
+    get when() {
+      return selectedLayer();
+    },
+    get fallback() {
+      var _el$11 = _tmpl$83();
+      insert(_el$11, () => {
+        return t("details.none");
+      });
+      return _el$11;
+    },
+    children: (layer) => (() => {
+      var _el$12 = _tmpl$93();
+      var _el$13 = _el$12.firstChild;
+      var _el$14 = _el$13.firstChild;
+      var _el$15 = _el$13.nextSibling;
+      var _el$16 = _el$15.nextSibling;
+      var _el$17 = _el$16.nextSibling;
+      var _el$18 = _el$17.nextSibling;
+      var _el$19 = _el$18.firstChild;
+      insert(_el$13, createComponent(Mark, { get condition() {
+        return layer().condition;
+      } }), _el$14);
+      insert(_el$14, () => {
+        return layer().name;
+      });
+      insert(_el$15, () => {
+        return t(`details.summary.${layer().condition}`);
+      });
+      insert(_el$12, (() => {
+        var _c$ = memo(() => {
+          return !!holdsLayers(layer());
+        });
+        return () => {
+          return _c$() ? (() => {
+            var _el$20 = _tmpl$103();
+            insert(_el$20, () => {
+              return t("layers.inside", layer().inside.blocks, layer().inside.improve, layer().inside.fine);
+            });
+            return _el$20;
+          })() : undefined;
+        };
+      })(), _el$16);
+      insert(_el$12, createComponent(Problems, { get layer() {
+        return layer();
+      } }), _el$17);
+      insert(_el$12, createComponent(Uses, { get uses() {
+        return layer().uses ?? [];
+      } }), _el$18);
+      insert(_el$18, (() => {
+        var _c$2 = memo(() => {
+          return layer().reasons.length > 0;
+        });
+        return () => {
+          return _c$2() ? (() => {
+            var _el$21 = _tmpl$113();
+            _el$21._$$click = () => fix(layer());
+            insert(_el$21, () => {
+              return t("details.fix");
+            });
+            return _el$21;
+          })() : undefined;
+        };
+      })(), _el$19);
+      _el$19._$$click = ask;
+      insert(_el$19, () => {
+        return t("details.ask");
+      });
+      effect2(() => t("details.actions"), (_v$) => {
+        setAttribute(_el$18, "aria-label", _v$);
+      });
+      return _el$12;
+    })()
+  });
+}
+delegateEvents(["click"]);
+
 // figma/src/ui/App.tsx
-var _tmpl$26 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
-var _tmpl$27 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
-var _tmpl$34 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
+var _tmpl$29 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
+var _tmpl$210 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
+var _tmpl$35 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
 var LANES_WIDTH_PX = 1000;
 var CHAT_WIDTH_PX = 360;
 var FOLDED_CHAT_WIDTH_PX = 36;
@@ -36333,14 +36636,14 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$ = _tmpl$26();
+  var _el$ = _tmpl$29();
   _el$._$$pointerdown = start;
   effect2(() => t("grip"), (_v$) => {
     setAttribute(_el$, "title", _v$);
   });
   return _el$;
 }
-function Inspect() {
+function Inspect(props) {
   return createComponent(Tabs, {
     class: "lane inspect",
     defaultValue: "details",
@@ -36382,7 +36685,15 @@ function Inspect() {
         }),
         createComponent(TabsPanel, {
           value: "details",
-          class: "panel"
+          class: "panel",
+          get children() {
+            return createComponent(Details, {
+              get openChat() {
+                return props.openChat;
+              },
+              focusMessage
+            });
+          }
         }),
         createComponent(TabsPanel, {
           value: "variables",
@@ -36400,22 +36711,16 @@ function Inspect() {
     }
   });
 }
-function ChatLane() {
-  const [folded, setFolded] = createSignal2(false);
-  const turn = () => {
-    const folding = !folded();
-    setFolded(folding);
-    widen((folding ? -1 : 1) * (CHAT_WIDTH_PX - FOLDED_CHAT_WIDTH_PX));
-  };
-  var _el$2 = _tmpl$27();
+function ChatLane(props) {
+  var _el$2 = _tmpl$210();
   var _el$3 = _el$2.firstChild;
   var _el$4 = _el$3.firstChild;
   var _el$5 = _el$4.firstChild;
   var _el$6 = _el$3.nextSibling;
-  _el$4._$$click = turn;
+  _el$4._$$click = () => props.turn();
   insert(_el$4, (() => {
     var _c$ = memo(() => {
-      return !!folded();
+      return !!props.folded();
     });
     return () => {
       return _c$() ? createComponent(Unfold, {}) : createComponent(Fold, {});
@@ -36427,11 +36732,11 @@ function ChatLane() {
   insert(_el$6, createComponent(Chat, {}));
   effect2(() => {
     return {
-      e: readShallow(folded() ? "lane chat folded" : "lane chat"),
-      t: `${folded() ? FOLDED_CHAT_WIDTH_PX : CHAT_WIDTH_PX}px`,
-      a: folded() ? "false" : "true",
-      o: folded() ? t("lanes.unfold") : t("lanes.fold"),
-      i: folded()
+      e: readShallow(props.folded() ? "lane chat folded" : "lane chat"),
+      t: `${props.folded() ? FOLDED_CHAT_WIDTH_PX : CHAT_WIDTH_PX}px`,
+      a: props.folded() ? "false" : "true",
+      o: props.folded() ? t("lanes.unfold") : t("lanes.fold"),
+      i: props.folded()
     };
   }, ({ e, t, a, o, i }, _p$) => {
     className(_el$2, e, _p$?.e);
@@ -36445,17 +36750,32 @@ function ChatLane() {
 function App() {
   if (innerWidth < LANES_WIDTH_PX)
     widen(LANES_WIDTH_PX - innerWidth);
+  const [folded, setFolded] = createSignal2(false);
+  const turn = () => {
+    const folding = !folded();
+    setFolded(folding);
+    widen((folding ? -1 : 1) * (CHAT_WIDTH_PX - FOLDED_CHAT_WIDTH_PX));
+  };
+  const openChat = () => {
+    if (!folded())
+      return;
+    turn();
+    flush();
+  };
   return createComponent(Preferences, {
     preferences: [scheme],
     get children() {
-      var _el$7 = _tmpl$34();
+      var _el$7 = _tmpl$35();
       var _el$8 = _el$7.firstChild;
       var _el$9 = _el$8.nextSibling;
       var _el$10 = _el$9.nextSibling;
       var _el$11 = _el$10.nextSibling;
       insert(_el$7, createComponent(Layers, {}), _el$8);
-      insert(_el$7, createComponent(Inspect, {}), _el$9);
-      insert(_el$7, createComponent(ChatLane, {}), _el$10);
+      insert(_el$7, createComponent(Inspect, { openChat }), _el$9);
+      insert(_el$7, createComponent(ChatLane, {
+        folded,
+        turn
+      }), _el$10);
       insert(_el$7, createComponent(Grip, {}), _el$11);
       return _el$7;
     }

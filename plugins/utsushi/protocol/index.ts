@@ -440,8 +440,17 @@ export type Rule =
   | "no-text-style";
 
 /**
+ * A variable, a style, or a component that a layer uses, by the name that the design read gives
+ * it, as Claude Code gets it; a component of a set with the variant used.
+ */
+export type Use =
+  | { kind: "variable" | "style"; name: string }
+  | { kind: "component"; name: string; variant?: string };
+
+/**
  * A layer of a frame selected, with its condition for building, each reason for it, the count of
- * the layers inside it in each condition, at any depth, and its layers, each as this one.
+ * the layers inside it in each condition, at any depth, what it uses of the file, where it uses
+ * anything, and its layers, each as this one.
  */
 export type LayerCondition = {
   id: string;
@@ -449,6 +458,7 @@ export type LayerCondition = {
   condition: Condition;
   reasons: Rule[];
   inside: Record<Condition, number>;
+  uses?: Use[];
   children: LayerCondition[];
 };
 

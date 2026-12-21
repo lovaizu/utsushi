@@ -4,9 +4,10 @@
 // the window that the lanes take.
 import { Preferences } from "@ui-sdk/solid/preferences";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
-import { createSignal, Show } from "solid-js";
+import { createSignal, flush, Show, type Accessor } from "solid-js";
 import { ask } from "./api/plugin";
-import { Chat } from "./Chat";
+import { Chat, focusMessage } from "./Chat";
+import { Details } from "./Details";
 import { t } from "./i18n/language";
 import { Fold, Unfold } from "./Icons";
 import { Layers } from "./Layers";
@@ -50,8 +51,9 @@ function Grip() {
 }
 
 // The middle lane, as tabs, so that the designer turns between the layer selected and what the file
-// holds in the room between the tree and the chat.
-function Inspect() {
+// holds in the room between the tree and the chat; `openChat` unfolds the chat, where it's folded,
+// as the designer turns to Claude Code from a layer.
+function Inspect(props: { openChat: () => void }) {
   return (
     <Tabs class="lane inspect" defaultValue="details">
       <TabsList class="lane-title tabs" aria-label={t("lanes.inspect")}>
@@ -61,9 +63,7 @@ function Inspect() {
         <TabsTab value="components">{t("lanes.components")}</TabsTab>
       </TabsList>
       <TabsPanel value="details" class="panel">
-        {/* TODO(rn@ccpm): the selected layer's problems in the designer's words, and the
-            variables, styles, and components it uses, with buttons that ask Claude Code to fix the
-            layer or start a question about it (task 029). */}
+        <Details openChat={props.openChat} focusMessage={focusMessage} />
       </TabsPanel>
       <TabsPanel value="variables" class="panel">
         {/* TODO(rn@ccpm): the file's variables, each with its value, the count of layers that use
@@ -84,38 +84,31 @@ function Inspect() {
 }
 
 // The right lane: the chat under a button with the lane's name, which folds the chat away to a
-// strip that keeps the button, and unfolds it again, the window giving up or taking back the
-// chat's width. The chat stays in the page while folded, so that what the designer wrote in its
-// field waits for them.
-function ChatLane() {
-  const [folded, setFolded] = createSignal(false);
-  const turn = () => {
-    const folding = !folded();
-    setFolded(folding);
-    widen((folding ? -1 : 1) * (CHAT_WIDTH_PX - FOLDED_CHAT_WIDTH_PX));
-  };
+// strip that keeps the button, and unfolds it again, as `turn` does, the chat being `folded`. The
+// chat stays in the page while folded, so that what the designer wrote in its field waits for them.
+function ChatLane(props: { folded: Accessor<boolean>; turn: () => void }) {
   return (
     <section
-      class={folded() ? "lane chat folded" : "lane chat"}
-      style={{ width: `${folded() ? FOLDED_CHAT_WIDTH_PX : CHAT_WIDTH_PX}px` }}
+      class={props.folded() ? "lane chat folded" : "lane chat"}
+      style={{ width: `${props.folded() ? FOLDED_CHAT_WIDTH_PX : CHAT_WIDTH_PX}px` }}
       aria-labelledby="chat-title"
     >
       <h2 class="lane-title">
         <button
           type="button"
           class="fold"
-          aria-expanded={folded() ? "false" : "true"}
+          aria-expanded={props.folded() ? "false" : "true"}
           aria-controls="chat-body"
-          title={folded() ? t("lanes.unfold") : t("lanes.fold")}
-          onClick={turn}
+          title={props.folded() ? t("lanes.unfold") : t("lanes.fold")}
+          onClick={() => props.turn()}
         >
-          <Show when={folded()} fallback={<Fold />}>
+          <Show when={props.folded()} fallback={<Fold />}>
             <Unfold />
           </Show>
           <span id="chat-title">{t("lanes.chat")}</span>
         </button>
       </h2>
-      <div id="chat-body" class="chat-body" hidden={folded()}>
+      <div id="chat-body" class="chat-body" hidden={props.folded()}>
         <Chat />
       </div>
     </section>
@@ -129,12 +122,25 @@ function ChatLane() {
  */
 export default function App() {
   if (innerWidth < LANES_WIDTH_PX) widen(LANES_WIDTH_PX - innerWidth);
+  const [folded, setFolded] = createSignal(false);
+  // The window gives up or takes back the chat's width as the chat folds or unfolds.
+  const turn = () => {
+    const folding = !folded();
+    setFolded(folding);
+    widen((folding ? -1 : 1) * (CHAT_WIDTH_PX - FOLDED_CHAT_WIDTH_PX));
+  };
+  // The chat shows at once, so that the field for a message can take the focus.
+  const openChat = () => {
+    if (!folded()) return;
+    turn();
+    flush();
+  };
   return (
     <Preferences preferences={[scheme]}>
       <main class="lanes">
         <Layers />
-        <Inspect />
-        <ChatLane />
+        <Inspect openChat={openChat} />
+        <ChatLane folded={folded} turn={turn} />
         <Grip />
       </main>
     </Preferences>

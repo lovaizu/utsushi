@@ -1,7 +1,7 @@
 // What the layer lane shows, as it follows Figma: the frames that hold the layers selected in Figma,
 // read again each time the selection moves to other frames or the designer's edits of their page
 // settle, with the condition of each of their layers as the server judged it; which of their layers
-// are open; and the layer selected, which the lane and Figma share.
+// are open; and the layers selected, which the lanes and Figma share.
 import { createSignal } from "solid-js";
 import type { Answers, Layer, LayerCondition } from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
@@ -20,14 +20,35 @@ export type Lane =
   | { is: "failed"; said: string };
 
 const [lane, setLane] = createSignal<Lane>({ is: "offline" });
+const [selection, setSelection] = createSignal<Layer[]>([]);
 const [selected, setSelected] = createSignal<string | null>(null);
 const [expanded, setExpanded] = createSignal<string[]>([]);
 
 /** What the layer lane shows now. */
 export { lane };
 
+/** The layers selected in Figma, which go with the designer's next message. */
+export { selection };
+
 /** The id of the layer selected in Figma, the first where several are, or null where none is. */
 export { selected };
+
+function layerIn(layers: LayerCondition[], id: string | null): LayerCondition | undefined {
+  for (const layer of layers) {
+    const found = layer.id === id ? layer : layerIn(layer.children, id);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The layer selected in Figma, the first where several are, with its condition, where the tree
+ * shows it.
+ */
+export function selectedLayer(): LayerCondition | undefined {
+  const shown = lane();
+  return shown.is === "read" ? layerIn(shown.frames, selected()) : undefined;
+}
 
 /** The ids of the layers that the tree shows open: the frames read, until the designer opens more. */
 export { expanded, setExpanded };
@@ -88,6 +109,7 @@ async function look(): Promise<void> {
     return;
   }
   const { layers, tops, edits } = await ask("selection", {});
+  setSelection(layers);
   setSelected(layers[0]?.id ?? null);
   const key = tops.map(({ id }) => id).join(" ");
   const isSettled = edits === editsLooked;
@@ -112,10 +134,12 @@ export function follow(): () => void {
 }
 
 /**
- * Has Figma select the layer of the id `id`, which the lane shows selected before Figma tells it, so
- * that a click shows at once.
+ * Has Figma select the layer of the id `id`, one of the tree's, which the lanes show selected
+ * before Figma tells them, so that a click shows at once.
  */
 export async function selectLayer(id: string): Promise<void> {
+  const { frames } = lane() as Extract<Lane, { is: "read" }>;
+  setSelection([{ id, name: layerIn(frames, id)!.name }]);
   setSelected(id);
   await ask("select", { layers: [id] });
 }

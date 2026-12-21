@@ -44,6 +44,42 @@ const en = {
       "no-text-style": "The text has no text style",
     },
   },
+  details: {
+    none: "Select a layer in the tree or in Figma to see why it has its mark and what it uses.",
+    summary: {
+      blocks: "Claude Code can't build this layer as you drew it until it's mended.",
+      improve:
+        "Claude Code can build this layer, but the code would repeat values that your file doesn't name.",
+      fine: "Claude Code can build this layer as you drew it.",
+    },
+    problems: "Problems",
+    rules: {
+      "no-auto-layout":
+        "Without Auto Layout, Claude Code can't tell how its layers should move as the page gets wider or narrower. Select it in Figma and add Auto Layout with Shift+A.",
+      "unread-value":
+        "Claude Code would build it without that value, so it wouldn't look as you drew it. Ask about it to learn which value and why.",
+      "raw-color":
+        "The code would write the color itself in each place, so changing it later means finding each one. Tie it to a color variable or a color style.",
+      "raw-spacing":
+        "The code would write the length itself in each place. Tie it to a number variable for spacing.",
+      "raw-radius":
+        "The code would write the radius itself in each place. Tie it to a number variable for radii.",
+      "no-text-style":
+        "The code would write its font, size, and line height in each place. Give it a text style.",
+    },
+    uses: "Uses",
+    usesNone: "It uses no variable, style, or component.",
+    variant: (name: string, variant: string) => `${name} (${variant})`,
+    actions: "Ask Claude Code about the layer",
+    fix: "Ask Claude Code to fix it",
+    ask: "Ask about it",
+    // The words name the skill that leads organizing, as Claude Code finds a skill by its name, and
+    // ask for what only the designer mends, as organizing keeps the look and Auto Layout changes it.
+    sends: {
+      fix: (name: string, problems: string[]) =>
+        `Fix the layer "${name}" so that you can build it as I drew it, keeping its look:\n${problems.map((problem) => `- ${problem}`).join("\n")}\nWhere a value needs a name, organize it as the skill utsushi:organize leads. Where I must mend something in Figma myself, such as Auto Layout, tell me how.`,
+    },
+  },
   header: {
     system: "System",
     light: "Light",
@@ -95,6 +131,8 @@ const en = {
     toSend: "to send",
     forNewLine: "for a new line",
     unread: (why: string) => `Claude Code's keys can't be read, so the button sends: ${why}`,
+    with: (names: string) => `With ${names}`,
+    withNone: "With no layer: select one in Figma or in the layer tree to ask about it.",
   },
   actions: {
     label: "Ask Claude Code",
