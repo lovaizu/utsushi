@@ -255,6 +255,15 @@
       "next": "orchestrator",
       "entry": "02-content",
       "closed": "completed"
+    },
+    {
+      "id": "033",
+      "task": "With several layers selected, the Details tab's request to fix a layer goes to Claude Code with that layer alone, the one the tab shows, so that Claude Code never takes the others as part of the request.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

@@ -270,6 +270,20 @@ test("Given a layer without Auto Layout selected, when the designer presses Ask 
   ]);
 });
 
+test("Given two layers selected in Figma, when the designer presses Ask Claude Code to fix it, then the words go to Claude Code with the layer that the tab shows alone", async () => {
+  const { root, server } = await connectedIn(fileWith(TILE, CARD));
+
+  button(root, "Ask Claude Code to fix it").click();
+  await settled();
+
+  expect(await sent(server)).toEqual([
+    {
+      text: 'Fix the layer "Tile" so that you can build it as I drew it, keeping its look:\n- A corner radius is tied to no variable\nWhere a value needs a name, organize it as the skill utsushi:organize leads. Where I must mend something in Figma myself, such as Auto Layout, tell me how.',
+      layers: ["Tile"],
+    },
+  ]);
+});
+
 test("Given the chat folded away, when the designer presses Ask Claude Code to fix it, then the chat unfolds, showing the message", async () => {
   const { root } = await connectedIn(fileWith(CARD));
   foldChat(root);

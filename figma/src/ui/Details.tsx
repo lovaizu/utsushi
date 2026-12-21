@@ -66,7 +66,7 @@ export function Details(props: { openChat: () => void; focusMessage: () => void 
   const fix = (layer: LayerCondition) => {
     props.openChat();
     const problems = layer.reasons.map((reason) => t(`layers.rules.${reason}`));
-    void send(t("details.sends.fix", layer.name, problems));
+    void send(t("details.sends.fix", layer.name, problems), [{ id: layer.id, name: layer.name }]);
   };
   const ask = () => {
     props.openChat();

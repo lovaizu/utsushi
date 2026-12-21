@@ -68,13 +68,6 @@
   },
   "tasks": [
     {
-      "id": "033",
-      "task": "With several layers selected, the Details tab's request to fix a layer goes to Claude Code with that layer alone, the one the tab shows, so that Claude Code never takes the others as part of the request.",
-      "kind": "code",
-      "stage": "development-and-tests",
-      "next": "fixer"
-    },
-    {
       "id": "034",
       "task": "With a layer inside a component use selected, which the tree doesn't show, the Details tab tells the designer that the layer lies inside a component use and that its component use, or the component itself, shows its condition, instead of asking them to select a layer they already selected.",
       "kind": "code",

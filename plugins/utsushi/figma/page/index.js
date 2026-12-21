@@ -23697,10 +23697,10 @@ async function giveKey(given) {
   await ask("keep-key", { key: given.trim() });
   await connect2();
 }
-async function send(text) {
-  const { file, layers } = await ask("selection", {});
+async function send(text, layers) {
+  const selection = await ask("selection", {});
   try {
-    await post(key, { text, file, layers });
+    await post(key, { text, file: selection.file, layers: layers ?? selection.layers });
   } catch (error) {
     setStatus(statusOf(error));
   }
@@ -36515,7 +36515,10 @@ function Details(props) {
   const fix = (layer) => {
     props.openChat();
     const problems = layer.reasons.map((reason) => t(`layers.rules.${reason}`));
-    send(t("details.sends.fix", layer.name, problems));
+    send(t("details.sends.fix", layer.name, problems), [{
+      id: layer.id,
+      name: layer.name
+    }]);
   };
   const ask = () => {
     props.openChat();

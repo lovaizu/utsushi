@@ -6,6 +6,7 @@ import type {
   Answers,
   Command,
   Entry,
+  Layer,
   LayerCondition,
   ServerAsk,
   Session,
@@ -150,15 +151,16 @@ export async function giveKey(given: string): Promise<void> {
 
 /**
  * Sends the designer's `text` to the server, with the name of the file and the layers selected as
- * the plugin main tells them now; the message shows once the server tells it on the stream. Where
- * the server refuses the key or can't be reached, the status says so, as Status says. Rejects with
- * Error, naming the server's answer, where the server refuses the message itself, as words of
- * spaces alone.
+ * the plugin main tells them now, or with `layers` where given, as a request about one layer means
+ * that layer alone; the message shows once the server tells it on the stream. Where the server
+ * refuses the key or can't be reached, the status says so, as Status says. Rejects with Error,
+ * naming the server's answer, where the server refuses the message itself, as words of spaces
+ * alone.
  */
-export async function send(text: string): Promise<void> {
-  const { file, layers } = await ask("selection", {});
+export async function send(text: string, layers?: Layer[]): Promise<void> {
+  const selection = await ask("selection", {});
   try {
-    await post(key, { text, file, layers });
+    await post(key, { text, file: selection.file, layers: layers ?? selection.layers });
   } catch (error) {
     setStatus(statusOf(error));
   }
