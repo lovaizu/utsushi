@@ -71,7 +71,9 @@
       "id": "030",
       "task": "Fill the Variables, Styles, and Components tabs with the file's own, each with its value or look, the count of layers that use it, and its condition, such as unused or the same value as another; selecting one marks in the tree each layer that uses it, and selecting a layer marks in the tabs what it uses.",
       "kind": "code",
-      "stage": "development-and-tests"
+      "stage": "development-and-tests",
+      "entry": "01-content",
+      "next": "orchestrator"
     },
     {
       "id": "032",
