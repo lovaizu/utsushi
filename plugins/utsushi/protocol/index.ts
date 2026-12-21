@@ -447,6 +447,9 @@ export type Use =
   | { kind: "variable" | "style"; name: string }
   | { kind: "component"; name: string; variant?: string };
 
+/** The order in which the kinds of what a layer uses show, as Utsushi organizes them. */
+export const USE_KINDS: ReadonlyArray<Use["kind"]> = ["variable", "style", "component"];
+
 /**
  * A layer of a frame selected, with its condition for building, each reason for it, the count of
  * the layers inside it in each condition, at any depth, what it uses of the file, where it uses

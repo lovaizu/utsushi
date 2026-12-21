@@ -47,14 +47,24 @@ const FOOTER: Shape = {
   children: [BUTTON],
 };
 
-// The file that holds HERO and FOOTER on its page, with the variable surface/page, with the layers
+// A frame without Auto Layout whose corner radius is tied to no variable, which holds a divider.
+const DIVIDER: Shape = { id: "3:2", name: "Divider", type: "RECTANGLE" };
+const PANEL: Shape = {
+  id: "3:1",
+  name: "Panel",
+  type: "FRAME",
+  values: { cornerRadius: 8 },
+  children: [DIVIDER],
+};
+
+// The file that holds HERO, FOOTER, and PANEL on its page, with the variable surface/page, with the layers
 // `selected` selected, and the server's key kept.
 function fileWith(...selected: Shape[]): File {
   return {
     key: KEY,
     name: "Landing page",
     selection: selected.map(({ id, name }) => ({ id, name })),
-    pages: [{ id: "0:1", name: "Home", children: [HERO, FOOTER] }],
+    pages: [{ id: "0:1", name: "Home", children: [HERO, FOOTER, PANEL] }],
     variables: [
       {
         id: "V:1",
@@ -210,6 +220,39 @@ test("Given a layer inside a use of a component selected in Figma, which the tre
 
   expect(details(root)).toEqual([
     "p Select a layer in the tree or in Figma to see why it has its mark and what it uses.",
+  ]);
+});
+
+test("Given a layer with two problems selected, when the Details tab shows, then it gives each problem with what it means and how to mend it", async () => {
+  const { root } = await connectedIn(fileWith(PANEL));
+
+  expect(details(root)).toEqual([
+    "h3 Blocks building Panel",
+    "p Claude Code can't build this layer as you drew it until it's mended.",
+    "p Inside: 0 blocking building, 0 that can improve, 1 fine",
+    "h4 Problems",
+    "strong Its layers are placed without Auto Layout",
+    "p Without Auto Layout, Claude Code can't tell how its layers should move as the page gets wider or narrower. Select it in Figma and add Auto Layout with Shift+A.",
+    "strong A corner radius is tied to no variable",
+    "p The code would write the radius itself in each place. Tie it to a number variable for radii.",
+    "h4 Uses",
+    "p It uses no variable, style, or component.",
+    "button Ask Claude Code to fix it",
+    "button Ask about it",
+  ]);
+});
+
+test("Given a layer with two problems selected, when the designer presses Ask Claude Code to fix it, then the words that go to Claude Code name each problem", async () => {
+  const { root, server } = await connectedIn(fileWith(PANEL));
+
+  button(root, "Ask Claude Code to fix it").click();
+  await settled();
+
+  expect(await sent(server)).toEqual([
+    {
+      text: 'Fix the layer "Panel" so that you can build it as I drew it, keeping its look:\n- Its layers are placed without Auto Layout\n- A corner radius is tied to no variable\nWhere a value needs a name, organize it as the skill utsushi:organize leads. Where I must mend something in Figma myself, such as Auto Layout, tell me how.',
+      layers: ["Panel"],
+    },
   ]);
 });
 

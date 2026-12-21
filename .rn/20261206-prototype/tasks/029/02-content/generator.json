@@ -1,0 +1,10 @@
+{
+  "result": "made",
+  "files": [
+    "plugins/utsushi/protocol/index.ts",
+    "plugins/utsushi/server/uses.ts",
+    "figma/src/ui/Details.tsx",
+    "plugins/utsushi/figma/page/index.js",
+    "tests/unit/figma/ui/details.test.ts"
+  ]
+}

@@ -1,13 +1,11 @@
 // What the designer sees and does in the Details tab: why the layer selected has its mark, in their
 // words, what it uses of the file, and the buttons that bring it to Claude Code.
 import { For, Show } from "solid-js";
-import type { LayerCondition, Use } from "../../../plugins/utsushi/protocol";
+import { USE_KINDS, type LayerCondition, type Use } from "../../../plugins/utsushi/protocol";
 import { t } from "./i18n/language";
 import { holdsLayers, Mark } from "./Layers";
 import { send } from "./state/conversation";
 import { selectedLayer } from "./state/layers";
-
-const KINDS: ReadonlyArray<Use["kind"]> = ["variable", "style", "component"];
 
 function nameOf(use: Use): string {
   return use.kind === "component" && use.variant !== undefined
@@ -38,7 +36,7 @@ function Problems(props: { layer: LayerCondition }) {
 // What the layer uses, under the name of the tab that lists each kind of the file's, each kind that
 // it uses none of left out.
 function Uses(props: { uses: Use[] }) {
-  const kinds = () => KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
+  const kinds = () => USE_KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
   return (
     <>
       <h4>{t("details.uses")}</h4>

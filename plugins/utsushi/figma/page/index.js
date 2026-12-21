@@ -23140,6 +23140,7 @@ var ANSWERS_PATH = "/api/answers";
 var COMMANDS_PATH = "/api/commands";
 var TALK_PATH = "/api/talk";
 var CONDITIONS_PATH = "/api/conditions";
+var USE_KINDS = ["variable", "style", "component"];
 
 // figma/src/ui/api/server.ts
 class Refused extends Error {
@@ -36428,11 +36429,6 @@ var _tmpl$83 = /* @__PURE__ */ template(`<p class=notice>`);
 var _tmpl$93 = /* @__PURE__ */ template(`<article class=details><h3><span class=layer-name></span></h3><p class=summary></p><!><!><div class=ask role=group><button type=button>`);
 var _tmpl$103 = /* @__PURE__ */ template(`<p class=inside>`);
 var _tmpl$113 = /* @__PURE__ */ template(`<button type=button>`);
-var KINDS = [
-  "variable",
-  "style",
-  "component"
-];
 function nameOf(use) {
   return use.kind === "component" && use.variant !== undefined ? t("details.variant", use.name, use.variant) : use.name;
 }
@@ -36470,7 +36466,7 @@ function Problems(props) {
   });
 }
 function Uses(props) {
-  const kinds = () => KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
+  const kinds = () => USE_KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
   return [(() => {
     var _el$6 = _tmpl$27();
     insert(_el$6, () => {

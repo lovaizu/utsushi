@@ -1,11 +1,8 @@
 // What a layer uses of the file's variables, styles, and components, as the designer sees it beside
 // the layer's condition, under the names that Claude Code gets.
-import type { Use } from "../protocol";
+import { USE_KINDS, type Use } from "../protocol";
 import { STYLE_FIELDS, type ReadLayer } from "./design/layers";
 import { byName, type Name } from "./design/tokens";
-
-// The order in which the kinds of what a layer uses show, as Utsushi organizes them.
-const KINDS: ReadonlyArray<Use["kind"]> = ["variable", "style", "component"];
 
 // What the value at `path` uses, by the name that the file gives it: a style where a style gives
 // the whole field, and else a variable.
@@ -19,7 +16,7 @@ function namedIn(names: ReadLayer["names"]): Use[] {
 }
 
 function byKind(a: Use, b: Use): number {
-  return KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || byName(a, b);
+  return USE_KINDS.indexOf(a.kind) - USE_KINDS.indexOf(b.kind) || byName(a, b);
 }
 
 /**
