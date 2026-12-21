@@ -1,0 +1,72 @@
+{
+  "result": "evaluated",
+  "good": [
+    {
+      "condition": "code N2",
+      "lines": [
+        "export type Use =",
+        "export function usesOf(layer: ReadLayer): Use[] {",
+        "export const STYLE_FIELDS: ReadonlySet<string> = new Set(Object.values(STYLED));",
+        "export function selectedLayer(): LayerCondition | undefined {",
+        "/** The layers selected in Figma, which go with the designer's next message. */",
+        "/** Puts the caret in the field for a message, so that the designer writes their question at once. */",
+        "export function Details(props: { openChat: () => void; focusMessage: () => void }) {"
+      ]
+    },
+    {
+      "condition": "code N3",
+      "lines": [
+        "<p class=\"summary\">{t(`details.summary.${layer().condition}`)}</p>",
+        "<Uses uses={layer().uses ?? []} />",
+        "void send(t(\"details.sends.fix\", layer.name, problems));",
+        "{selection().length > 0 ? t(\"message.with\", namesOf(selection())) : t(\"message.withNone\")}",
+        "<p class=\"with\">{t(\"message.with\", namesOf(props.entry.layers))}</p>"
+      ]
+    },
+    {
+      "condition": "code N4",
+      "lines": [
+        "// The chat shows at once, so that the field for a message can take the focus.",
+        "// The words name the skill that leads organizing, as Claude Code finds a skill by its name, and",
+        "// ask for what only the designer mends, as organizing keeps the look and Auto Layout changes it.",
+        "// The order in which the kinds of what a layer uses show, as Utsushi organizes them."
+      ]
+    },
+    {
+      "condition": "code N6",
+      "lines": [
+        "dispose = render(() => createComponent(App, {}), root);",
+        "button(root, \"Ask Claude Code to fix it\").click();",
+        "row.querySelector<HTMLElement>(\".label\")!.click();",
+        "expect(usesOf(layer)).toEqual([]);"
+      ]
+    },
+    {
+      "condition": "code N7",
+      "lines": [
+        "expect(details(root)).toEqual(CARD_DETAILS);",
+        "expect(talk(root)).toEqual([\"Why is this red? | With Title\", \"And in general?\"]);",
+        "expect(conditionsOf(read)).toEqual(["
+      ]
+    },
+    {
+      "condition": "code N8",
+      "lines": [
+        "afterEach(() => {",
+        "  dispose();",
+        "  restorePreferences({ language: undefined });",
+        "const server = startServer();"
+      ]
+    }
+  ],
+  "more": [
+    {
+      "condition": "code N1",
+      "good_when": "A maintainer who changes the order in which the Details tab lists what a layer uses (variables, then styles, then components) finds that order decided in one place and sees the tab follow the change. Now plugins/utsushi/server/uses.ts and figma/src/ui/Details.tsx each hold their own list of that order. Only the server's list says what it is for. A maintainer who changes the server's list sees the server tests change but the tab show the old order."
+    },
+    {
+      "condition": "code N5",
+      "good_when": "A maintainer can tell from a test, named for the case, that when a layer has more than one problem, the Details tab lists each problem with its words, and the request that Ask Claude Code to fix it sends names each problem. Now every Details test selects a layer with a single problem. If the tab and the request are changed to keep only the first problem, all 14 Details tests and full coverage still pass."
+    }
+  ]
+}

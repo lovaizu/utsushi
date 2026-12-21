@@ -72,8 +72,8 @@
       "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
       "kind": "code",
       "stage": "development-and-tests",
-      "entry": "01-content",
-      "next": "evaluator"
+      "evaluated": 1,
+      "next": "generator"
     },
     {
       "id": "030",
@@ -124,7 +124,8 @@
     "Each layer's condition takes one of three marks, blocks building, can improve, and fine, shown by shape and words as well as color, and the server judges it, so that a test checks each judgment without Figma.",
     "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check.",
     "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them.",
-    "Task 028 closes after its two Rounds; the evaluator's last finding, that a component use changing a text's font with no text style shows fine, waits for the designer's try, as the design read doesn't keep whether such a change has a style and no such use blocks the designer's frame."
+    "Task 028 closes after its two Rounds; the evaluator's last finding, that a component use changing a text's font with no text style shows fine, waits for the designer's try, as the design read doesn't keep whether such a change has a style and no such use blocks the designer's frame.",
+    "Round 1 of task 029 is made again on the evaluator's two findings: the order of what a layer uses (variables, styles, components) lies in one place, the protocol or the server, and the Details tab follows it; a test selects a layer with more than one problem and checks that the tab and the fix request name every one."
   ],
   "flow": {
     "stages": [
