@@ -273,6 +273,15 @@
       "next": "fixer",
       "entry": "01-fix",
       "closed": "completed"
+    },
+    {
+      "id": "032",
+      "task": "Give docs/architecture.md what the three lanes rest on, in its own terms: the condition of a layer for building and the rules that judge it in the server, the plugin UI that shows the file's objects beside the conversation, and selecting a layer at any depth.",
+      "kind": "architecture",
+      "stage": "development-and-tests",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
     }
   ]
 }

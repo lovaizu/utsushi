@@ -77,7 +77,7 @@
   <text class="name mid" x="590.0" y="96" text-anchor="middle">Bun</text>
   <text class="kind mid" x="590.0" y="114" text-anchor="middle">[runtime]</text>
   <text class="label small mid" x="590.0" y="131" text-anchor="middle">Server, design reader, organizer,</text>
-  <text class="label small mid" x="590.0" y="148" text-anchor="middle">look check, target mappings,</text>
+  <text class="label small mid" x="590.0" y="148" text-anchor="middle">look check, file check, target mappings,</text>
   <text class="label small mid" x="590.0" y="165" text-anchor="middle">target measures, fidelity check</text>
   <rect class="unit" x="820" y="70" width="260" height="120" rx="6"/>
   <text class="name mid" x="950.0" y="96" text-anchor="middle">Figma desktop app</text>

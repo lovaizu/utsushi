@@ -13,6 +13,8 @@
 - S5: the maintainer wants to add another kind of code to build designs in, such as WordPress or
   a frontend framework, while how Utsushi reads Figma and each kind already there stay as they
   are.
+- S6: the designer wants to see which parts of their file keep it from being built well, and where
+  a change to what the file defines goes, and to act on or ask about any part where they see it.
 
 ## Solution strategy
 
@@ -89,6 +91,12 @@ against a look it guesses.
     and refuse another.
   - P8.2: an ask that goes unanswered or can't be met ends with what the designer or Claude Code
     does next.
+- P9: the file's state in the designer's sight
+  - P9.1: the designer sees, before a build, how ready each layer is to be built, and why.
+  - P9.2: the designer sees which layers a change to a value or a component that the file defines
+    for reuse reaches, before they make it.
+  - P9.3: the designer selects any layer where they see it, however deep it lies, and their message
+    is about that layer.
 
 ### Concept model
 
@@ -115,6 +123,10 @@ against a look it guesses.
 - Layer\
   Places each value where the design shows it, such as in a frame, a text, or a use of a
   component.
+- Condition\
+  Tells how ready a layer is for building, so that the designer mends first what matters most. A
+  layer blocks building where Claude Code can't build it faithfully as it stands, can improve where
+  the code gets a value that the file doesn't name for reuse, and is fine otherwise.
 - Component\
   Lets a part that the file defines once be built once, with every variant, among them states that
   no page shows.
@@ -282,6 +294,9 @@ Strategies:
   the look, and taking back a step whose look changed.
 - Look check (script)\
   Tells whether a frame looks the same in two images that Figma drew.
+- File check (script)\
+  Answers for what the designer learns of the file before a build: each layer's condition with its
+  reasons, and which layers a change of each token and component reaches.
 - Target mapping (script, one a target)\
   Turns a design read into its target's code by rules that give one result for each value, and
   names each layer whose look the target can't write and each value that the code approximates.
@@ -298,11 +313,11 @@ Strategies:
   Leads Claude Code to name the file's tokens and choose its changes within the token categories
   and tiers that Concept model fixes.
 - Plugin UI (page that the server serves, in Figma's plugin window)\
-  Gives the designer the conversation inside Figma, and carries the server's asks to the plugin
-  main.
+  Gives the designer the conversation inside Figma, with the file's layers and what the file
+  defines beside it, and carries the server's asks to the plugin main.
 - Plugin main (Figma plugin code)\
   Is the only part that reaches into the Figma file: it captures values, has Figma draw images,
-  makes the changes it's given, and keeps the key.
+  selects layers, makes the changes it's given, and keeps the key.
 
 Strategies:
 
@@ -315,9 +330,9 @@ Strategies:
   free plan 20 calls a month, and its tool that changes a file needs a paid plan. Over Framelink
   too, as it reads through the same REST API of Figma, under the same limit. Over
   grab/cursor-talk-to-figma-mcp as well, as it holds no rules for a faithful reproduction.
-- Each decision about Figma's values, the file's look, and the built code lies in a script that a
-  test runs without Figma or Claude Code, and the mod, the server, and the plugin only carry what
-  the scripts decide. [P7.1]\
+- Each decision about Figma's values, a layer's condition, the file's look, and the built code lies
+  in a script that a test runs without Figma or Claude Code, and the mod, the server, and the
+  plugin only carry what the scripts decide. [P7.1]\
   Intent: a test runs each decision on fixed input, and a change of Claude Code's mod engine or of
   Figma's Plugin API changes only the part that meets it.
 - The plugin main hands over Figma's values in Figma's own shape, and the design reader alone
@@ -380,6 +395,15 @@ Strategies:
   Intent: the sameness of the look rests on Figma's own drawing, which gives the same frame the same
   pixels on every run.\
   Over: a tolerance, as it would let a small change of the look pass.
+- The server has the file check judge each layer by rules on the design read. A layer that places
+  its layers without Auto Layout or holds an unread value blocks building, and one with a value
+  that no token or style names can improve. [P9.1, P7.1]\
+  Intent: the designer sees the file as Claude Code gets it, and a test checks each rule without
+  Figma.
+- The plugin UI shows the file's layers and what the file defines beside the conversation, and each
+  message carries the layers selected. [P9.1, P9.2, P9.3]\
+  Intent: the designer goes from a layer that they see to a request about it in one place, with no
+  need to describe the layer in words.
 - The fidelity check holds one tolerance for each kind of value, such as half a pixel for a box,
   the same for every target, and names each value outside it with both its values. [P2.3, P6.1]\
   Intent: the check finds every value that the built code changed, and only those, and every target
@@ -526,7 +550,7 @@ Strategies:
   [S1]\
   Intent: Claude Code answers about the part that the designer pointed at, even where they select
   another while it works.
-- The plugin captures the layers when Claude Code asks for them. [P1.1]\
+- For Claude Code, the plugin captures the layers when Claude Code asks for them. [P1.1]\
   Intent: Claude Code reads the file as it stands, and nothing goes that no one asked for.\
   Over: the plugin sending each selection as it changes, as a large frame would then go at each
   click.
@@ -885,6 +909,62 @@ Strategies:
   Intent: the maintainer builds and tests a target with no Figma file at hand, and each rule of a
   mapping is checked by the values it gives.
 
+#### S6: the file seen before a build
+
+```mermaid
+sequenceDiagram
+  actor D as designer
+  participant PU as Plugin UI
+  participant PM as Plugin main
+  participant SV as Server
+  participant DR as Design reader
+  participant FK as File check
+  D->>PU: selects layers or edits the page in Figma, with the plugin open (Layer) [S6]
+  PU->>PM: asks the layers selected, the frames that hold them, and whether the page changed (Layer) [P9.1]
+  PM-->>PU: the layers, the frames, and whether the page changed (Layer) [P9.1]
+  opt the frames aren't those shown, or the page changed and the edits have settled [P9.1]
+    PU->>PM: asks a capture of the frames (Layer) [P9.1]
+    PM-->>PU: Figma's values of the frames, or why it has none (Capture) [P9.1]
+    PU->>SV: hands over what the plugin main gave, under the key (Key, Capture) [P4.2]
+    alt the plugin main has no values of the frames [P8.2]
+      SV-->>PU: refuses, naming why and what the designer does next [P8.2]
+      PU->>D: shows the refusal in place of the layers [P8.2]
+    else the capture is there [P9.1]
+      SV->>DR: has it read the capture (Capture) [P1.1]
+      DR-->>SV: the read (Design read) [P1.1]
+      SV->>FK: has it judge the frames (Capture, Design read) [P9.1]
+      FK-->>SV: each layer's condition with its reasons, and the layers that a change of each token and component reaches (Condition, Token, Component, Layer) [P9.2]
+      SV-->>PU: the same (Condition, Token, Component, Layer) [P9.1]
+      PU->>D: shows them beside the conversation (Condition, Token, Component, Layer) [P9.1]
+    end
+  end
+  opt the designer picks a token or a component [P9.2]
+    D->>PU: picks it (Token, Component) [P9.2]
+    PU->>D: shows each layer that a change of it reaches (Layer) [P9.2]
+  end
+  opt the designer selects a layer in the plugin UI [P9.3]
+    D->>PU: selects it, at any depth (Layer) [P9.3]
+    PU->>PM: asks to select it (Layer) [P9.3]
+    PM-->>PU: selected in Figma (Layer) [P9.3]
+  end
+  opt the designer asks about the layer, or asks to mend it [P9.3]
+    D->>PU: sends the message, which reaches the session as in S1 with the layer (Message, File, Layer) [P9.3]
+  end
+```
+
+Strategies:
+
+- The plugin UI shows the frames that hold the selected layers, and captures them again only when
+  the selection moves to other frames or the designer's edits settle. The layers that a change
+  reaches are those of the frames shown. [P9.1, P9.2]\
+  Intent: the designer sees the page they work on as it stands, and a click inside a frame costs no
+  capture.
+- The plugin UI and Figma share one selection: a layer selected in either is selected in both. The
+  plugin UI shows a use of a component as one layer, which stands for the layers inside it.
+  [P9.3]\
+  Intent: the designer and Claude Code mean the same layer, even one that's hard to reach on the
+  canvas, and a use shows only what it changes, as its component gives the rest.
+
 ### Deployment
 
 ![Utsushi's deployment](images/deployment.svg)
@@ -950,6 +1030,8 @@ plugins/utsushi/                 what Claude Code installs for the designer, as 
 │   └── setup.sh                 the plugin setup, which puts the plugin's build in a folder shared with the host inside sbx
 ├── protocol/                    the protocol that the mod, the server, and the plugin share, with its version
 ├── server/                      the server on Bun
+│   ├── conditions.ts            the file check's rules of a layer's condition
+│   ├── definitions.ts           the file check's reach of a change of each token and component
 │   ├── design/                  the design reader
 │   ├── organize/                the organizer
 │   ├── look/                    the look check

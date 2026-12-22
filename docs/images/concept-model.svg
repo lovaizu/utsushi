@@ -89,6 +89,7 @@
   <path class="line" d="M500,356 L500,540"/>
   <path class="head" d="M500.0,356.0 L495.0,365.0 L500.0,374.0 L505.0,365.0 Z"/>
   <path class="line" d="M1420,568 L1380,568 L1380,480 L865,480 L865,356" marker-end="url(#arrow)"/>
+  <path class="line" d="M769,356 L622,650 L160,650 L160,780" marker-end="url(#arrow)"/>
   <rect class="box" x="60" y="60" width="200" height="56" rx="0"/>
   <text class="name mid" x="160.0" y="93.0" text-anchor="middle">Key</text>
   <rect class="box" x="400" y="60" width="200" height="56" rx="0"/>
@@ -119,6 +120,8 @@
   <text class="name mid" x="1180.0" y="573.0" text-anchor="middle">Raw value</text>
   <rect class="box" x="1420" y="540" width="200" height="56" rx="0"/>
   <text class="name mid" x="1520.0" y="573.0" text-anchor="middle">Element map</text>
+  <rect class="box" x="60" y="780" width="200" height="56" rx="0"/>
+  <text class="name mid" x="160.0" y="813.0" text-anchor="middle">Condition</text>
   <rect class="box" x="400" y="780" width="200" height="56" rx="0"/>
   <text class="name mid" x="500.0" y="813.0" text-anchor="middle">Change</text>
   <rect class="box" x="740" y="780" width="200" height="56" rx="0"/>
@@ -211,6 +214,9 @@
   <text class="label small halo mid" x="1220" y="474" text-anchor="middle">finds in the code</text>
   <text class="label small halo start" x="873" y="378" text-anchor="start">1..*</text>
   <text class="label small halo mid" x="1400" y="560" text-anchor="middle">0..*</text>
+  <text class="label small halo mid" x="390" y="640" text-anchor="middle">is in</text>
+  <text class="label small halo end" x="736" y="402" text-anchor="end">1</text>
+  <text class="label small halo start" x="169" y="766" text-anchor="start">0..1</text>
   <text class="frame-name start" x="40" y="920" text-anchor="start">Legend</text>
   <text class="label small start" x="110" y="925" text-anchor="start">a number at a line's end: how many of the concept at that end the other joins</text>
   <text class="label small start" x="802" y="925" text-anchor="start">at the whole, which holds its parts</text>

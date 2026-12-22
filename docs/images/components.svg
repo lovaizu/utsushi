@@ -63,6 +63,7 @@
   <path class="line" d="M1160,105 L1250,105 L1250,600 L1336,600" marker-end="url(#arrow)"/>
   <path class="line" d="M740,470 L800,470 L800,600 L856,600" marker-end="url(#arrow)"/>
   <path class="line" d="M590,490 L590,730 M470,730 L1430,730"/>
+  <path class="line" d="M590,730 L590,985 L584,985" marker-end="url(#arrow)"/>
   <path class="line" d="M470,730 L470,786" marker-end="url(#arrow)"/>
   <path class="line" d="M710,730 L710,786" marker-end="url(#arrow)"/>
   <path class="line" d="M950,730 L950,786" marker-end="url(#arrow)"/>
@@ -126,23 +127,28 @@
   <rect class="box" x="1320" y="790" width="220" height="80" rx="0"/>
   <text class="name mid" x="1430.0" y="826.0" text-anchor="middle">Fidelity check</text>
   <text class="kind mid" x="1430.0" y="845.0" text-anchor="middle">[script]</text>
+  <rect class="box" x="360" y="950" width="220" height="70" rx="0"/>
+  <text class="name mid" x="470.0" y="981.0" text-anchor="middle">File check</text>
+  <text class="kind mid" x="470.0" y="1000.0" text-anchor="middle">[script]</text>
   <rect class="box" x="600" y="950" width="220" height="70" rx="0"/>
   <text class="name mid" x="710.0" y="981.0" text-anchor="middle">Look check</text>
   <text class="kind mid" x="710.0" y="1000.0" text-anchor="middle">[script]</text>
   <rect class="ext" x="1080" y="950" width="220" height="70" rx="6"/>
   <text class="name mid" x="1190.0" y="981.0" text-anchor="middle">Headless browser</text>
   <text class="kind mid" x="1190.0" y="1000.0" text-anchor="middle">[outside Utsushi]</text>
-  <text class="label small halo start" x="180" y="165" text-anchor="start">types messages and reads replies</text>
-  <text class="data halo start" x="180" y="180" text-anchor="start">Message</text>
+  <text class="label small halo start" x="180" y="165" text-anchor="start">types messages, selects layers, and sees replies and the file</text>
+  <text class="data halo start" x="180" y="180" text-anchor="start">Message, Layer, Condition, Token, Component</text>
   <text class="label small halo mid" x="578" y="60" text-anchor="middle">types /utsushi:up in their project</text>
-  <text class="label small halo start" x="310" y="228" text-anchor="start">sends messages, and answers asks</text>
+  <text class="label small halo start" x="310" y="228" text-anchor="start">sends messages and captures, and answers asks</text>
   <text class="data halo start" x="310" y="243" text-anchor="start">Message, Key, File, Capture, Image</text>
-  <text class="label small halo start" x="612" y="330" text-anchor="start">serves the page, sends replies, and asks of the file</text>
-  <text class="data halo start" x="612" y="345" text-anchor="start">Message, Layer, Step, Mode</text>
-  <text class="label small halo start" x="180" y="430" text-anchor="start">carries the server's asks</text>
+  <text class="label small halo start" x="612" y="315" text-anchor="start">serves the page, sends replies and</text>
+  <text class="label small halo start" x="612" y="330" text-anchor="start">conditions, and asks of the file</text>
+  <text class="data halo start" x="612" y="345" text-anchor="start">Message, Layer, Step, Mode, Condition,</text>
+  <text class="data halo start" x="612" y="360" text-anchor="start">Token, Component</text>
+  <text class="label small halo start" x="180" y="430" text-anchor="start">carries the server's asks, and asks its own</text>
   <text class="data halo start" x="180" y="445" text-anchor="start">Layer, Step, Mode, Key, File</text>
-  <text class="label small halo start" x="180" y="745" text-anchor="start">captures, draws, and changes</text>
-  <text class="data halo start" x="180" y="760" text-anchor="start">Capture, Image, Step, Mode</text>
+  <text class="label small halo start" x="180" y="745" text-anchor="start">captures, draws, selects, and changes</text>
+  <text class="data halo start" x="180" y="760" text-anchor="start">Capture, Image, Layer, Step, Mode</text>
   <text class="label small halo start" x="950" y="370" text-anchor="start">starts it, pulls messages, and asks</text>
   <text class="data halo start" x="950" y="385" text-anchor="start">Key, Message, File, Layer, Step, Mode,</text>
   <text class="data halo start" x="950" y="400" text-anchor="start">Target</text>
@@ -164,7 +170,8 @@
   <text class="data halo end" x="580" y="640" text-anchor="end">Capture, Step, Design read,</text>
   <text class="data halo end" x="580" y="655" text-anchor="end">Mapped code, Measurement</text>
   <text class="data halo end" x="580" y="670" text-anchor="end">Design read, Mapped code,</text>
-  <text class="data halo end" x="580" y="685" text-anchor="end">Measurement, Difference</text>
+  <text class="data halo end" x="580" y="685" text-anchor="end">Measurement, Difference,</text>
+  <text class="data halo end" x="580" y="700" text-anchor="end">Condition, Token, Component</text>
   <text class="label small halo start" x="720" y="905" text-anchor="start">has it compare</text>
   <text class="data halo start" x="720" y="920" text-anchor="start">Image</text>
   <text class="label small halo start" x="1200" y="905" text-anchor="start">has it render the built page</text>
