@@ -66,16 +66,7 @@
       }
     ]
   },
-  "tasks": [
-    {
-      "id": "030",
-      "task": "Fill the Variables, Styles, and Components tabs from what the capture of the selected frames holds, every variable, text style, and effect style of the file and the components those frames use, each with its value or look, the count of layers in the frames shown that use it, and its condition, such as used by no layer in the frames shown or the same value as another, with the tab saying that its counts cover the frames shown; selecting one marks in the tree each layer that uses it, and selecting a layer marks in the tabs what it uses.",
-      "kind": "code",
-      "stage": "development-and-tests",
-      "next": "evaluator",
-      "entry": "02-content"
-    }
-  ],
+  "tasks": [],
   "decisions": [
     "Talk with the user in Japanese; write the deliverables in English.",
     "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
@@ -114,7 +105,8 @@
     "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them.",
     "Task 028 closes after its two Rounds; the evaluator's last finding, that a component use changing a text's font with no text style shows fine, waits for the designer's try, as the design read doesn't keep whether such a change has a style and no such use blocks the designer's frame.",
     "Task 029 closes after its two Rounds; fixers mend the two places where the Details tab and the chat disagree on what is selected, as each misleads the designer: with several layers selected, the fix request goes with the layer the tab shows alone; with a layer inside a component use selected, the tab says that the tree shows it through its component use, not to select a layer. The evaluator's pairs of tests that check the same thing wait, as they keep no one from their aim.",
-    "The orchestrator decided that the Variables, Styles, and Components tabs list what the capture of the selected frames already holds and count uses in the frames shown alone, saying so in the tab, as that shows everything organizing made and where a change goes in the page being checked; reading the whole file, with color and grid styles and components that the frames don't use, waits for deleting what is unused, which needs uses counted across the whole file."
+    "The orchestrator decided that the Variables, Styles, and Components tabs list what the capture of the selected frames already holds and count uses in the frames shown alone, saying so in the tab, as that shows everything organizing made and where a change goes in the page being checked; reading the whole file, with color and grid styles and components that the frames don't use, waits for deleting what is unused, which needs uses counted across the whole file.",
+    "Task 030 closes after its judged Round: the findings, comments that retell the code and breaks of the tabs that no test names, keep no designer from their aim. A text style applied to only part of a text isn't counted, as Figma's export names none there; it waits for the reading of the whole file, and the hand-over tells the user."
   ],
   "flow": {
     "stages": [
@@ -124,7 +116,7 @@
       },
       {
         "stage": "development-and-tests",
-        "word": "awaited"
+        "word": "handed"
       },
       {
         "stage": "inspection",
