@@ -24,6 +24,7 @@ const ja: Messages = {
     legend: "実装できる状態",
     problemsOnly: "問題のあるレイヤーだけ",
     noProblems: "問題のあるレイヤーはありません",
+    uses: (name) => `${name} を使っている`,
     conditions: {
       blocks: "実装を妨げる",
       improve: "改善できる",
@@ -74,6 +75,49 @@ const ja: Messages = {
       fix: (name, problems) =>
         `レイヤー「${name}」を 見た目を保ったまま描いたとおりに実装できるよう直してください:\n${problems.map((problem) => `- ${problem}`).join("\n")}\n値に名前が必要なら スキル utsushi:organize に沿って整理してください。Auto Layout のように 私が Figma で直すものは 直し方を教えてください。`,
     },
+  },
+  definitions: {
+    notShown: "ツリーにフレームのレイヤーが出ると ここに見えます",
+    lists: {
+      variables: "ファイルのすべての変数です。",
+      styles:
+        "ファイルのすべてのテキストスタイルとエフェクトスタイルです。色とレイアウトグリッドのスタイルは出しません。",
+      components: "表示中のフレームが使うコンポーネントと その内側で使うコンポーネントです。",
+    },
+    counts: (frames) =>
+      `数えるのは ツリーに表示中のフレームだけです: ${frames}。ほかの変数・スタイル・コンポーネントを通す場合も含め 変更が届くレイヤーを数えます。選択すると そのレイヤーにツリーで印が付きます。`,
+    usedBy: (layer) => `${layer} が使っている`,
+    empty: {
+      variables: "ファイルに変数はありません",
+      styles: "ファイルにテキストスタイルもエフェクトスタイルもありません",
+      components: "表示中のフレームはコンポーネントを使っていません",
+    },
+    styleTypes: { TEXT: "テキストスタイル", EFFECT: "エフェクトスタイル" },
+    layers: (count) => `${count} レイヤー`,
+    unused: "表示中のフレームのどのレイヤーも使っていない",
+    same: (names) => `${names} と同じ値`,
+    inMode: (mode) => `${mode}: `,
+    standsFor: (name) => `（${name} の値）`,
+    ofLibrary: "ライブラリの値（Utsushi は読めません）",
+    textStyle: (font, size, lineHeight, letterSpacing) =>
+      `${font}・${size} px・行の高さ ${lineHeight}・文字間隔 ${letterSpacing}`,
+    autoHeight: "自動",
+    effects: {
+      DROP_SHADOW: "ドロップシャドウ",
+      INNER_SHADOW: "インナーシャドウ",
+      LAYER_BLUR: "レイヤーブラー",
+      BACKGROUND_BLUR: "背景のブラー",
+      NOISE: "ノイズ",
+      TEXTURE: "テクスチャ",
+      GLASS: "ガラス",
+      SHADER: "シェーダー",
+    },
+    shadow: (name, x, y, blur, spread) =>
+      `${name}・x ${x}・y ${y}・ぼかし ${blur}・広がり ${spread}・`,
+    blur: (name, radius) => `${name} ${radius}`,
+    noEffect: "見えるエフェクトなし",
+    variants: (names) => `バリアント: ${names}`,
+    notDrawn: "Figma が描けませんでした",
   },
   header: {
     system: "システム",

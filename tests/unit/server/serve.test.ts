@@ -543,7 +543,7 @@ function judged(served: Served, answer: unknown): Promise<Response> {
   return served.askWithKey("/api/conditions", { method: "POST", body: JSON.stringify(answer) });
 }
 
-test("Given the capture of a frame without Auto Layout that holds a text, when the plugin UI posts it for the layers' conditions, then the server answers 200 with the condition of each layer", async () => {
+test("Given the capture of a frame without Auto Layout that holds a text, when the plugin UI posts it for the layers' conditions, then the server answers 200 with the condition of each layer and what the file defines", async () => {
   const served = started();
   const title = { id: "1:2", name: "Title", type: "TEXT", style: { lineHeightPx: 24 } };
   const hero = { ...HERO, children: [title] };
@@ -553,25 +553,28 @@ test("Given the capture of a frame without Auto Layout that holds a text, when t
 
   expect({ status: response.status, body: await response.json() }).toEqual({
     status: 200,
-    body: [
-      {
-        id: "1:1",
-        name: "Hero",
-        condition: "blocks",
-        reasons: ["no-auto-layout"],
-        inside: { blocks: 0, improve: 1, fine: 0 },
-        children: [
-          {
-            id: "1:2",
-            name: "Title",
-            condition: "improve",
-            reasons: ["no-text-style"],
-            inside: { blocks: 0, improve: 0, fine: 0 },
-            children: [],
-          },
-        ],
-      },
-    ],
+    body: {
+      layers: [
+        {
+          id: "1:1",
+          name: "Hero",
+          condition: "blocks",
+          reasons: ["no-auto-layout"],
+          inside: { blocks: 0, improve: 1, fine: 0 },
+          children: [
+            {
+              id: "1:2",
+              name: "Title",
+              condition: "improve",
+              reasons: ["no-text-style"],
+              inside: { blocks: 0, improve: 0, fine: 0 },
+              children: [],
+            },
+          ],
+        },
+      ],
+      definitions: { variables: [], styles: [], components: [] },
+    },
   });
 });
 

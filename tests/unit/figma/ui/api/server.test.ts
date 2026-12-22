@@ -154,7 +154,7 @@ test("Given the server, when the plugin UI posts an answer with another key, the
 // The plugin main's answer that the frame 1:1 is gone.
 const GONE = { missing: ["1:1"] };
 
-test("Given the server, when the plugin UI has it judge the capture of a frame, then it gives the frame with its condition", async () => {
+test("Given the server, when the plugin UI has it judge the capture of a frame, then it gives the frame with its condition, and what the file defines", async () => {
   startServer();
   const capture = {
     file: "Landing page",
@@ -169,16 +169,19 @@ test("Given the server, when the plugin UI has it judge the capture of a frame, 
     modes: "",
   };
 
-  expect(await judge(KEY, { capture })).toEqual([
-    {
-      id: "1:1",
-      name: "Hero",
-      condition: "fine",
-      reasons: [],
-      inside: { blocks: 0, improve: 0, fine: 0 },
-      children: [],
-    },
-  ]);
+  expect(await judge(KEY, { capture })).toEqual({
+    layers: [
+      {
+        id: "1:1",
+        name: "Hero",
+        condition: "fine",
+        reasons: [],
+        inside: { blocks: 0, improve: 0, fine: 0 },
+        children: [],
+      },
+    ],
+    definitions: { variables: [], styles: [], components: [] },
+  });
 });
 
 test("Given the server, when the plugin UI has it judge a capture with another key, then it throws Refused with the server's words", async () => {

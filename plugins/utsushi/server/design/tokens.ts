@@ -133,7 +133,8 @@ export function byName(a: { name: string }, b: { name: string }): number {
   return a.name < b.name ? -1 : 1;
 }
 
-function aliasesIn(variable: CapturedVariable): string[] {
+/** The id of each variable that `variable` stands for in any Figma mode. */
+export function aliasesIn(variable: CapturedVariable): string[] {
   return Object.values(variable.valuesByMode).flatMap((value) => aliasOf(value) ?? []);
 }
 

@@ -6,8 +6,8 @@ import type {
   Answers,
   Command,
   Entry,
+  Judgment,
   Layer,
-  LayerCondition,
   ServerAsk,
   Session,
 } from "../../../../plugins/utsushi/protocol";
@@ -193,13 +193,11 @@ export async function emptyTalk(): Promise<void> {
 }
 
 /**
- * The condition of each layer of the frames that the plugin main captured, as the server judges
- * them; undefined where the server refused the key or can't be reached, as the status then tells
+ * The condition of each layer of the frames that the plugin main captured, and what their file
+ * defines, as the server judges them; undefined where the server refused the key or can't be reached, as the status then tells
  * the designer what to do.
  */
-export async function judgeLayers(
-  capture: Answers["capture"],
-): Promise<LayerCondition[] | undefined> {
+export async function judgeLayers(capture: Answers["capture"]): Promise<Judgment | undefined> {
   try {
     return await judge(key, capture);
   } catch (error) {

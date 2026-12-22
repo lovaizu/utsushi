@@ -4,8 +4,8 @@
 // that a change of an organizing step names, and the facts that the file lacks.
 import type { CapturedStyle } from "../../protocol";
 import { boundIn, boundInStyle, withoutBound, type Bound } from "./bound";
-import { isJson, type Captured, type Export, type Json } from "./capture";
-import { childrenOf, layerOf, type ReadLayer, type Reading } from "./layers";
+import type { Captured, Export } from "./capture";
+import { layerOf, nodesOf, styleKeysOf, type ReadLayer, type Reading } from "./layers";
 import { modeLacksOf, modesOf, suffixOf, WrongModes, type Mode } from "./modes";
 import { byName, styleTokensOf, tokensOf, type Token, type Unread } from "./tokens";
 
@@ -94,22 +94,10 @@ function collectionsOf(capture: Captured): FileCollection[] {
   }));
 }
 
-// Each node of the export's layer, its own and its children's at any depth.
-function nodesOf(node: Json): Json[] {
-  return [node, ...childrenOf(node).flatMap(nodesOf)];
-}
-
 // The text and effect styles of the capture that the exports' layers use, once each.
 function stylesUsed(exports: Export[], styles: CapturedStyle[]): CapturedStyle[] {
   const keys = new Set(
-    exports.flatMap((each) =>
-      nodesOf(each.document).flatMap((node) =>
-        Object.values(isJson(node.styles) ? node.styles : {}).flatMap((id) => {
-          const key = each.styles[String(id)]?.key;
-          return typeof key === "string" ? [key] : [];
-        }),
-      ),
-    ),
+    exports.flatMap((each) => nodesOf(each.document).flatMap((node) => styleKeysOf(node, each))),
   );
   return styles.filter((style) => keys.has(style.key));
 }

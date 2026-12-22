@@ -1,0 +1,28 @@
+{
+  "result": "made",
+  "files": [
+    "figma/src/ui/App.tsx",
+    "figma/src/ui/Layers.tsx",
+    "figma/src/ui/api/server.ts",
+    "figma/src/ui/i18n/en.ts",
+    "figma/src/ui/i18n/ja.ts",
+    "figma/src/ui/page.html",
+    "figma/src/ui/state/conversation.ts",
+    "figma/src/ui/state/layers.ts",
+    "plugins/utsushi/figma/page/index.html",
+    "plugins/utsushi/figma/page/index.js",
+    "plugins/utsushi/protocol/index.ts",
+    "plugins/utsushi/server/design/index.ts",
+    "plugins/utsushi/server/design/layers.ts",
+    "plugins/utsushi/server/design/tokens.ts",
+    "plugins/utsushi/server/serve.ts",
+    "tests/unit/figma/ui/api/server.test.ts",
+    "tests/unit/figma/ui/details.test.ts",
+    "tests/unit/figma/ui/state/conversation.test.ts",
+    "tests/unit/server/serve.test.ts",
+    "figma/src/ui/Definitions.tsx",
+    "plugins/utsushi/server/definitions.ts",
+    "tests/unit/figma/ui/definitions.test.ts",
+    "tests/unit/server/definitions.test.ts"
+  ]
+}

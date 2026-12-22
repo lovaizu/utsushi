@@ -5,7 +5,7 @@ import "./browser";
 import { afterEach, expect, test } from "bun:test";
 import { createComponent, render } from "@solidjs/web";
 import { flush } from "solid-js";
-import type { Entry, LayerCondition } from "../../../../plugins/utsushi/protocol";
+import type { Entry, Judgment, LayerCondition } from "../../../../plugins/utsushi/protocol";
 import App from "../../../../figma/src/ui/App";
 import { connect } from "../../../../figma/src/ui/state/conversation";
 import { restorePreferences } from "../../../../figma/src/ui/state/preferences";
@@ -413,7 +413,12 @@ async function judgedAsFooterIn(language?: "ja"): Promise<HTMLElement> {
   const reach = window.fetch;
   window.fetch = ((path: string, init?: RequestInit) =>
     path === "/api/conditions"
-      ? Promise.resolve(Response.json(FOOTER_JUDGED))
+      ? Promise.resolve(
+          Response.json({
+            layers: FOOTER_JUDGED,
+            definitions: { variables: [], styles: [], components: [] },
+          } satisfies Judgment),
+        )
       : reach(path, init)) as typeof fetch;
   document.body.innerHTML = "";
   const root = document.createElement("div");

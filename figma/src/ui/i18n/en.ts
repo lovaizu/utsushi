@@ -28,6 +28,7 @@ const en = {
     legend: "Conditions for building",
     problemsOnly: "Problems only",
     noProblems: "No layer has a problem.",
+    uses: (name: string) => `Uses ${name}`,
     conditions: {
       blocks: "Blocks building",
       improve: "Can improve",
@@ -81,6 +82,49 @@ const en = {
       fix: (name: string, problems: string[]) =>
         `Fix the layer "${name}" so that you can build it as I drew it, keeping its look:\n${problems.map((problem) => `- ${problem}`).join("\n")}\nWhere a value needs a name, organize it as the skill utsushi:organize leads. Where I must mend something in Figma myself, such as Auto Layout, tell me how.`,
     },
+  },
+  definitions: {
+    notShown: "Shows once the tree shows the layers of a frame.",
+    lists: {
+      variables: "Every variable of the file.",
+      styles:
+        "Every text style and effect style of the file. Color styles and layout grid styles aren't listed.",
+      components: "Each component that the frames shown use, and each used inside those.",
+    },
+    counts: (frames: string) =>
+      `The counts cover only the frames shown in the tree: ${frames}. A layer counts where a change would reach it, even through another variable, a style, or a component. Select one to mark its layers in the tree.`,
+    usedBy: (layer: string) => `Used by ${layer}`,
+    empty: {
+      variables: "The file holds no variable.",
+      styles: "The file holds no text style or effect style.",
+      components: "The frames shown use no component.",
+    },
+    styleTypes: { TEXT: "Text styles", EFFECT: "Effect styles" },
+    layers: (count: number) => (count === 1 ? "1 layer" : `${count} layers`),
+    unused: "Used by no layer in the frames shown",
+    same: (names: string) => `Same value as ${names}`,
+    inMode: (mode: string) => `${mode}: `,
+    standsFor: (name: string) => `, from ${name}`,
+    ofLibrary: "a value of a library, which Utsushi can't read",
+    textStyle: (font: string, size: number, lineHeight: string, letterSpacing: string) =>
+      `${font}, ${size} px, line height ${lineHeight}, letter spacing ${letterSpacing}`,
+    autoHeight: "auto",
+    effects: {
+      DROP_SHADOW: "Drop shadow",
+      INNER_SHADOW: "Inner shadow",
+      LAYER_BLUR: "Layer blur",
+      BACKGROUND_BLUR: "Background blur",
+      NOISE: "Noise",
+      TEXTURE: "Texture",
+      GLASS: "Glass",
+      SHADER: "Shader",
+    },
+    shadow: (name: string, x: number, y: number, blur: number, spread: number) =>
+      `${name}, x ${x}, y ${y}, blur ${blur}, spread ${spread}, `,
+    blur: (name: string, radius: number) => `${name} ${radius}`,
+    noEffect: "No effect shown",
+    variants: (names: string) => `Variants: ${names}`,
+    notDrawn: "Figma couldn't draw it.",
   },
   header: {
     system: "System",

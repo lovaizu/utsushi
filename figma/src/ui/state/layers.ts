@@ -1,28 +1,38 @@
 // What the layer lane shows, as it follows Figma: the frames that hold the layers selected in Figma,
 // read again each time the selection moves to other frames or the designer's edits of their page
 // settle, with the condition of each of their layers as the server judged it; which of their layers
-// are open; and the layers selected, which the lanes and Figma share.
+// are open or left out; the layers selected, which the lanes and Figma share; and what of the file the
+// designer picked, whose layers the tree marks.
 import { createSignal } from "solid-js";
-import type { Answers, Layer, LayerCondition } from "../../../../plugins/utsushi/protocol";
+import type {
+  Answers,
+  Definitions,
+  Layer,
+  LayerCondition,
+} from "../../../../plugins/utsushi/protocol";
 import { ask } from "../api/plugin";
 import { judgeLayers, status } from "./conversation";
 
 /**
  * What the layer lane shows: that the plugin isn't connected, as the server judges the layers; that
  * no layer is selected in Figma; the frames that hold the layers selected, while they're read; each
- * of them with the condition of each of its layers; or why they can't be shown.
+ * of them with the condition of each of its layers, and what their file defines; or why they can't be shown.
  */
 export type Lane =
   | { is: "offline" }
   | { is: "none" }
   | { is: "reading"; frames: Layer[] }
-  | { is: "read"; frames: LayerCondition[] }
+  | { is: "read"; frames: LayerCondition[]; definitions: Definitions }
   | { is: "failed"; said: string };
+
+type Definition = Definitions[keyof Definitions][number];
 
 const [lane, setLane] = createSignal<Lane>({ is: "offline" });
 const [selection, setSelection] = createSignal<Layer[]>([]);
 const [selected, setSelected] = createSignal<string | null>(null);
 const [expanded, setExpanded] = createSignal<string[]>([]);
+const [isFiltered, setFiltered] = createSignal(false);
+const [picked, setPicked] = createSignal<Definition | undefined>(undefined);
 
 /** What the layer lane shows now. */
 export { lane };
@@ -32,6 +42,12 @@ export { selection };
 
 /** The id of the layer selected in Figma, the first where several are, or null where none is. */
 export { selected };
+
+/** The frames that the tree shows, with what their file defines, or undefined where it shows none. */
+export function framesRead(): Extract<Lane, { is: "read" }> | undefined {
+  const shown = lane();
+  return shown.is === "read" ? shown : undefined;
+}
 
 function layerIn(
   layers: LayerCondition[],
@@ -49,8 +65,7 @@ function layerIn(
  * shows it.
  */
 export function selectedLayer(): LayerCondition | undefined {
-  const shown = lane();
-  return shown.is === "read" ? layerIn(shown.frames, selected()) : undefined;
+  return layerIn(framesRead()?.frames ?? [], selected());
 }
 
 // The id of the use of a component that holds the layer of the id `id`, the outermost where uses
@@ -66,12 +81,41 @@ function useIdOf(id: string | null): string | undefined {
  * its condition, where the layer lies inside one and the tree shows the use.
  */
 export function selectedUse(): LayerCondition | undefined {
-  const shown = lane();
-  return shown.is === "read" ? layerIn(shown.frames, useIdOf(selected())) : undefined;
+  return layerIn(framesRead()?.frames ?? [], useIdOf(selected()));
 }
 
 /** The ids of the layers that the tree shows open: the frames read, until the designer opens more. */
 export { expanded, setExpanded };
+
+/** Whether the tree leaves out each layer with no problem that holds none with one. */
+export { isFiltered, setFiltered };
+
+/** The variable, the style, or the component that the designer picked, where the file holds it. */
+export { picked };
+
+// The ids of the layers among `layers` that hold one of the ids `ids` at any depth.
+function holdersOf(layers: LayerCondition[], ids: string[]): string[] {
+  return layers.flatMap((layer) => {
+    const inside = holdersOf(layer.children, ids);
+    const isHolder = inside.length > 0 || layer.children.some(({ id }) => ids.includes(id));
+    return isHolder ? [layer.id, ...inside] : [];
+  });
+}
+
+/**
+ * Has the tree mark each layer that uses `definition`, or none where it's picked already. The tree
+ * opens on each and drops its filter, so that the designer sees every place that a change reaches.
+ */
+export function pick(definition: Definition): void {
+  if (picked()?.id === definition.id) {
+    setPicked(undefined);
+    return;
+  }
+  const { frames } = lane() as Extract<Lane, { is: "read" }>;
+  setPicked(definition);
+  setFiltered(false);
+  setExpanded((open) => [...new Set([...open, ...holdersOf(frames, definition.layers)])]);
+}
 
 /**
  * How often the lane asks Figma which layers are selected and how many edits their page had, in
@@ -92,8 +136,9 @@ let editsLooked: number | undefined;
 // server refused the key or can't be reached, which the chat says.
 async function judgedOf(capture: Answers["capture"]): Promise<Lane | undefined> {
   try {
-    const frames = await judgeLayers(capture);
-    return frames === undefined ? undefined : { is: "read", frames };
+    const judged = await judgeLayers(capture);
+    if (judged === undefined) return undefined;
+    return { is: "read", frames: judged.layers, definitions: judged.definitions };
   } catch (error) {
     return { is: "failed", said: (error as Error).message };
   }
@@ -114,11 +159,20 @@ async function read(
   reading: { key: string; edits: number },
   isAgain: boolean,
 ): Promise<void> {
-  if (!isAgain) setLane({ is: "reading", frames });
+  if (!isAgain) {
+    setPicked(undefined);
+    setFiltered(false);
+    setLane({ is: "reading", frames });
+  }
   const judged = await judgedOf(await ask("capture", { layers: frames.map(({ id }) => id) }));
   // A read that the designer's next selection or edit overtook shows nothing.
   if (judged === undefined || shown !== reading) return;
-  if (judged.is === "read" && !isAgain) setExpanded(judged.frames.map(({ id }) => id));
+  if (judged.is === "read") {
+    const defined: Definition[] = Object.values(judged.definitions).flat();
+    // An edit may have changed which layers use the one picked.
+    setPicked((was) => defined.find(({ id }) => id === was?.id));
+    if (!isAgain) setExpanded(judged.frames.map(({ id }) => id));
+  }
   setLane(judged);
 }
 

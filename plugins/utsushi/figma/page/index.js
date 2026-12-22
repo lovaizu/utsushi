@@ -23278,6 +23278,7 @@ var en = {
     legend: "Conditions for building",
     problemsOnly: "Problems only",
     noProblems: "No layer has a problem.",
+    uses: (name) => `Uses ${name}`,
     conditions: {
       blocks: "Blocks building",
       improve: "Can improve",
@@ -23322,6 +23323,45 @@ ${problems.map((problem) => `- ${problem}`).join(`
 `)}
 Where a value needs a name, organize it as the skill utsushi:organize leads. Where I must mend something in Figma myself, such as Auto Layout, tell me how.`
     }
+  },
+  definitions: {
+    notShown: "Shows once the tree shows the layers of a frame.",
+    lists: {
+      variables: "Every variable of the file.",
+      styles: "Every text style and effect style of the file. Color styles and layout grid styles aren't listed.",
+      components: "Each component that the frames shown use, and each used inside those."
+    },
+    counts: (frames) => `The counts cover only the frames shown in the tree: ${frames}. A layer counts where a change would reach it, even through another variable, a style, or a component. Select one to mark its layers in the tree.`,
+    usedBy: (layer) => `Used by ${layer}`,
+    empty: {
+      variables: "The file holds no variable.",
+      styles: "The file holds no text style or effect style.",
+      components: "The frames shown use no component."
+    },
+    styleTypes: { TEXT: "Text styles", EFFECT: "Effect styles" },
+    layers: (count) => count === 1 ? "1 layer" : `${count} layers`,
+    unused: "Used by no layer in the frames shown",
+    same: (names) => `Same value as ${names}`,
+    inMode: (mode) => `${mode}: `,
+    standsFor: (name) => `, from ${name}`,
+    ofLibrary: "a value of a library, which Utsushi can't read",
+    textStyle: (font, size, lineHeight, letterSpacing) => `${font}, ${size} px, line height ${lineHeight}, letter spacing ${letterSpacing}`,
+    autoHeight: "auto",
+    effects: {
+      DROP_SHADOW: "Drop shadow",
+      INNER_SHADOW: "Inner shadow",
+      LAYER_BLUR: "Layer blur",
+      BACKGROUND_BLUR: "Background blur",
+      NOISE: "Noise",
+      TEXTURE: "Texture",
+      GLASS: "Glass",
+      SHADER: "Shader"
+    },
+    shadow: (name, x, y, blur, spread) => `${name}, x ${x}, y ${y}, blur ${blur}, spread ${spread}, `,
+    blur: (name, radius) => `${name} ${radius}`,
+    noEffect: "No effect shown",
+    variants: (names) => `Variants: ${names}`,
+    notDrawn: "Figma couldn't draw it."
   },
   header: {
     system: "System",
@@ -23411,6 +23451,7 @@ var ja = {
     legend: "実装できる状態",
     problemsOnly: "問題のあるレイヤーだけ",
     noProblems: "問題のあるレイヤーはありません",
+    uses: (name) => `${name} を使っている`,
     conditions: {
       blocks: "実装を妨げる",
       improve: "改善できる",
@@ -23455,6 +23496,45 @@ ${problems.map((problem) => `- ${problem}`).join(`
 `)}
 値に名前が必要なら スキル utsushi:organize に沿って整理してください。Auto Layout のように 私が Figma で直すものは 直し方を教えてください。`
     }
+  },
+  definitions: {
+    notShown: "ツリーにフレームのレイヤーが出ると ここに見えます",
+    lists: {
+      variables: "ファイルのすべての変数です。",
+      styles: "ファイルのすべてのテキストスタイルとエフェクトスタイルです。色とレイアウトグリッドのスタイルは出しません。",
+      components: "表示中のフレームが使うコンポーネントと その内側で使うコンポーネントです。"
+    },
+    counts: (frames) => `数えるのは ツリーに表示中のフレームだけです: ${frames}。ほかの変数・スタイル・コンポーネントを通す場合も含め 変更が届くレイヤーを数えます。選択すると そのレイヤーにツリーで印が付きます。`,
+    usedBy: (layer) => `${layer} が使っている`,
+    empty: {
+      variables: "ファイルに変数はありません",
+      styles: "ファイルにテキストスタイルもエフェクトスタイルもありません",
+      components: "表示中のフレームはコンポーネントを使っていません"
+    },
+    styleTypes: { TEXT: "テキストスタイル", EFFECT: "エフェクトスタイル" },
+    layers: (count) => `${count} レイヤー`,
+    unused: "表示中のフレームのどのレイヤーも使っていない",
+    same: (names) => `${names} と同じ値`,
+    inMode: (mode) => `${mode}: `,
+    standsFor: (name) => `（${name} の値）`,
+    ofLibrary: "ライブラリの値（Utsushi は読めません）",
+    textStyle: (font, size, lineHeight, letterSpacing) => `${font}・${size} px・行の高さ ${lineHeight}・文字間隔 ${letterSpacing}`,
+    autoHeight: "自動",
+    effects: {
+      DROP_SHADOW: "ドロップシャドウ",
+      INNER_SHADOW: "インナーシャドウ",
+      LAYER_BLUR: "レイヤーブラー",
+      BACKGROUND_BLUR: "背景のブラー",
+      NOISE: "ノイズ",
+      TEXTURE: "テクスチャ",
+      GLASS: "ガラス",
+      SHADER: "シェーダー"
+    },
+    shadow: (name, x, y, blur, spread) => `${name}・x ${x}・y ${y}・ぼかし ${blur}・広がり ${spread}・`,
+    blur: (name, radius) => `${name} ${radius}`,
+    noEffect: "見えるエフェクトなし",
+    variants: (names) => `バリアント: ${names}`,
+    notDrawn: "Figma が描けませんでした"
   },
   header: {
     system: "システム",
@@ -34059,6 +34139,12 @@ var [lane, setLane] = createSignal2({ is: "offline" });
 var [selection, setSelection] = createSignal2([]);
 var [selected, setSelected] = createSignal2(null);
 var [expanded, setExpanded] = createSignal2([]);
+var [isFiltered, setFiltered] = createSignal2(false);
+var [picked2, setPicked2] = createSignal2(undefined);
+function framesRead() {
+  const shown = lane();
+  return shown.is === "read" ? shown : undefined;
+}
 function layerIn(layers, id) {
   for (const layer of layers) {
     const found = layer.id === id ? layer : layerIn(layer.children, id);
@@ -34068,23 +34154,40 @@ function layerIn(layers, id) {
   return;
 }
 function selectedLayer() {
-  const shown = lane();
-  return shown.is === "read" ? layerIn(shown.frames, selected()) : undefined;
+  return layerIn(framesRead()?.frames ?? [], selected());
 }
 function useIdOf(id) {
   return /^I([^;]+);/.exec(String(id))?.[1];
 }
 function selectedUse() {
-  const shown = lane();
-  return shown.is === "read" ? layerIn(shown.frames, useIdOf(selected())) : undefined;
+  return layerIn(framesRead()?.frames ?? [], useIdOf(selected()));
+}
+function holdersOf(layers, ids) {
+  return layers.flatMap((layer) => {
+    const inside = holdersOf(layer.children, ids);
+    const isHolder = inside.length > 0 || layer.children.some(({ id }) => ids.includes(id));
+    return isHolder ? [layer.id, ...inside] : [];
+  });
+}
+function pick2(definition) {
+  if (picked2()?.id === definition.id) {
+    setPicked2(undefined);
+    return;
+  }
+  const { frames } = lane();
+  setPicked2(definition);
+  setFiltered(false);
+  setExpanded((open) => [...new Set([...open, ...holdersOf(frames, definition.layers)])]);
 }
 var FOLLOW_MS = 500;
 var shown;
 var editsLooked;
 async function judgedOf(capture) {
   try {
-    const frames = await judgeLayers(capture);
-    return frames === undefined ? undefined : { is: "read", frames };
+    const judged = await judgeLayers(capture);
+    if (judged === undefined)
+      return;
+    return { is: "read", frames: judged.layers, definitions: judged.definitions };
   } catch (error) {
     return { is: "failed", said: error.message };
   }
@@ -34094,13 +34197,20 @@ function isTreeOf(key) {
   return key === shown?.key && now.is === "read" && now.frames.map(({ id }) => id).join(" ") === key;
 }
 async function read2(frames, reading, isAgain) {
-  if (!isAgain)
+  if (!isAgain) {
+    setPicked2(undefined);
+    setFiltered(false);
     setLane({ is: "reading", frames });
+  }
   const judged = await judgedOf(await ask("capture", { layers: frames.map(({ id }) => id) }));
   if (judged === undefined || shown !== reading)
     return;
-  if (judged.is === "read" && !isAgain)
-    setExpanded(judged.frames.map(({ id }) => id));
+  if (judged.is === "read") {
+    const defined = Object.values(judged.definitions).flat();
+    setPicked2((was) => defined.find(({ id }) => id === was?.id));
+    if (!isAgain)
+      setExpanded(judged.frames.map(({ id }) => id));
+  }
   setLane(judged);
 }
 async function look() {
@@ -34406,7 +34516,7 @@ async function act(action) {
   setAsking(undefined);
   await send(t(`actions.sends.${action.label}`));
 }
-async function pick2(action, frame) {
+async function pick3(action, frame) {
   await ask("select", { layers: [frame.id] });
   await act(action);
 }
@@ -34447,7 +34557,7 @@ function Asking() {
         },
         children: (frame) => (() => {
           var _el$29 = _tmpl$13();
-          _el$29._$$click = () => void pick2(asking().action, frame);
+          _el$29._$$click = () => void pick3(asking().action, frame);
           insert(_el$29, () => {
             return frame.name;
           });
@@ -36117,16 +36227,18 @@ function TreeItems(props) {
 
 // figma/src/ui/Layers.tsx
 var _tmpl$25 = /* @__PURE__ */ template(`<span role=img>`);
-var _tmpl$26 = /* @__PURE__ */ template(`<ul class=legend>`);
+var _tmpl$26 = /* @__PURE__ */ template(`<ul class=legend><!><!>`);
 var _tmpl$33 = /* @__PURE__ */ template(`<li><span aria-hidden=true>`);
-var _tmpl$43 = /* @__PURE__ */ template(`<span class=counts role=img>`);
-var _tmpl$53 = /* @__PURE__ */ template(`<span><!><!>`);
-var _tmpl$62 = /* @__PURE__ */ template(`<span class=layer-name>`);
-var _tmpl$72 = /* @__PURE__ */ template(`<div class=line><!><!>`);
-var _tmpl$82 = /* @__PURE__ */ template(`<span class=twisty>`);
-var _tmpl$92 = /* @__PURE__ */ template(`<div class=filter-bar><label class=filter><input type=checkbox>`);
-var _tmpl$102 = /* @__PURE__ */ template(`<p class=notice>`);
-var _tmpl$112 = /* @__PURE__ */ template(`<section class="lane layers"aria-labelledby=layers-title><h2 id=layers-title class=lane-title></h2><div class=panel>`);
+var _tmpl$43 = /* @__PURE__ */ template(`<li><span class="mark use"aria-hidden=true>◆`);
+var _tmpl$53 = /* @__PURE__ */ template(`<span class=counts role=img>`);
+var _tmpl$62 = /* @__PURE__ */ template(`<span><!><!>`);
+var _tmpl$72 = /* @__PURE__ */ template(`<span class=layer-name>`);
+var _tmpl$82 = /* @__PURE__ */ template(`<span class="mark use"role=img>◆`);
+var _tmpl$92 = /* @__PURE__ */ template(`<div class=line><!><!>`);
+var _tmpl$102 = /* @__PURE__ */ template(`<span class=twisty>`);
+var _tmpl$112 = /* @__PURE__ */ template(`<div class=filter-bar><label class=filter><input type=checkbox>`);
+var _tmpl$122 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$132 = /* @__PURE__ */ template(`<section class="lane layers"aria-labelledby=layers-title><h2 id=layers-title class=lane-title></h2><div class=panel>`);
 var MARKS = {
   blocks: "✕",
   improve: "▲",
@@ -36149,25 +36261,40 @@ function Mark(props) {
   });
   return _el$;
 }
+var USE_MARK = "◆";
 function Legend() {
   var _el$2 = _tmpl$26();
+  var _el$3 = _el$2.firstChild;
+  var _el$4 = _el$3.nextSibling;
   insert(_el$2, createComponent(For, {
     each: CONDITIONS,
     children: (condition) => (() => {
-      var _el$3 = _tmpl$33();
-      var _el$4 = _el$3.firstChild;
-      insert(_el$4, () => {
+      var _el$5 = _tmpl$33();
+      var _el$6 = _el$5.firstChild;
+      insert(_el$6, () => {
         return MARKS[condition];
       });
-      insert(_el$3, () => {
+      insert(_el$5, () => {
         return t(`layers.conditions.${condition}`);
       }, null);
       effect2(() => `mark ${condition}`, (_v$, _$p) => {
-        className(_el$4, _v$, _$p);
+        className(_el$6, _v$, _$p);
       });
-      return _el$3;
+      return _el$5;
     })()
-  }));
+  }), _el$3);
+  insert(_el$2, createComponent(Show, {
+    get when() {
+      return picked2();
+    },
+    children: (definition) => (() => {
+      var _el$7 = _tmpl$43();
+      insert(_el$7, () => {
+        return t("layers.uses", definition().name);
+      }, null);
+      return _el$7;
+    })()
+  }), _el$4);
   effect2(() => t("layers.legend"), (_v$) => {
     setAttribute(_el$2, "aria-label", _v$);
   });
@@ -36175,25 +36302,25 @@ function Legend() {
 }
 function Counts(props) {
   const said = () => t("layers.inside", props.inside.blocks, props.inside.improve, props.inside.fine);
-  var _el$5 = _tmpl$43();
-  insert(_el$5, createComponent(For, {
+  var _el$9 = _tmpl$53();
+  insert(_el$9, createComponent(For, {
     get each() {
       return CONDITIONS.filter((condition) => props.inside[condition] > 0);
     },
     children: (condition) => (() => {
-      var _el$6 = _tmpl$53();
-      var _el$7 = _el$6.firstChild;
-      var _el$8 = _el$7.nextSibling;
-      insert(_el$6, () => {
+      var _el$10 = _tmpl$62();
+      var _el$11 = _el$10.firstChild;
+      var _el$12 = _el$11.nextSibling;
+      insert(_el$10, () => {
         return MARKS[condition];
-      }, _el$7);
-      insert(_el$6, () => {
+      }, _el$11);
+      insert(_el$10, () => {
         return props.inside[condition];
-      }, _el$8);
+      }, _el$12);
       effect2(() => `count ${condition}`, (_v$, _$p) => {
-        className(_el$6, _v$, _$p);
+        className(_el$10, _v$, _$p);
       });
-      return _el$6;
+      return _el$10;
     })()
   }));
   effect2(() => {
@@ -36202,10 +36329,10 @@ function Counts(props) {
       t: said()
     };
   }, ({ e, t }, _p$) => {
-    e !== _p$?.e && setAttribute(_el$5, "aria-label", e);
-    t !== _p$?.t && setAttribute(_el$5, "title", t);
+    e !== _p$?.e && setAttribute(_el$9, "aria-label", e);
+    t !== _p$?.t && setAttribute(_el$9, "title", t);
   });
-  return _el$5;
+  return _el$9;
 }
 function reasonsOf(layer) {
   const reasons = layer.reasons.map((reason) => t(`layers.rules.${reason}`));
@@ -36226,18 +36353,18 @@ function Row(props) {
     class: "row",
     get children() {
       return [(() => {
-        var _el$9 = _tmpl$72();
-        var _el$10 = _el$9.firstChild;
-        var _el$12 = _el$10.nextSibling;
-        insert(_el$9, (() => {
+        var _el$13 = _tmpl$92();
+        var _el$14 = _el$13.firstChild;
+        var _el$17 = _el$14.nextSibling;
+        insert(_el$13, (() => {
           var _c$ = memo(() => {
             return props.layer.children.length > 0;
           });
           return () => {
-            return _c$() ? createComponent(TreeItemIndicator, { class: "twisty" }) : _tmpl$82();
+            return _c$() ? createComponent(TreeItemIndicator, { class: "twisty" }) : _tmpl$102();
           };
-        })(), _el$10);
-        insert(_el$9, createComponent(TreeItemLabel, {
+        })(), _el$14);
+        insert(_el$13, createComponent(TreeItemLabel, {
           class: "label",
           get title() {
             return reasonsOf(props.layer);
@@ -36248,12 +36375,24 @@ function Row(props) {
                 return props.layer.condition;
               } }),
               (() => {
-                var _el$11 = _tmpl$62();
-                insert(_el$11, () => {
+                var _el$15 = _tmpl$72();
+                insert(_el$15, () => {
                   return props.layer.name;
                 });
-                return _el$11;
+                return _el$15;
               })(),
+              createComponent(Show, {
+                get when() {
+                  return picked2()?.layers.includes(props.layer.id);
+                },
+                get children() {
+                  var _el$16 = _tmpl$82();
+                  effect2(() => t("layers.uses", picked2().name), (_v$) => {
+                    setAttribute(_el$16, "aria-label", _v$);
+                  });
+                  return _el$16;
+                }
+              }),
               createComponent(Show, {
                 get when() {
                   return holdsLayers(props.layer);
@@ -36266,8 +36405,8 @@ function Row(props) {
               })
             ];
           }
-        }), _el$12);
-        return _el$9;
+        }), _el$17);
+        return _el$13;
       })(), createComponent(Show, {
         get when() {
           return props.layer.children.length > 0;
@@ -36299,21 +36438,20 @@ function problemsOf(layers) {
   }));
 }
 function LayerTree(props) {
-  const [isFiltered, setFiltered] = createSignal2(false);
   const shown = () => isFiltered() ? problemsOf(props.frames) : props.frames;
   return [(() => {
-    var _el$14 = _tmpl$92();
-    var _el$15 = _el$14.firstChild;
-    var _el$16 = _el$15.firstChild;
-    insert(_el$14, createComponent(Legend, {}), _el$15);
-    _el$16.addEventListener("change", (event) => setFiltered(event.currentTarget.checked));
-    insert(_el$15, () => {
+    var _el$19 = _tmpl$112();
+    var _el$20 = _el$19.firstChild;
+    var _el$21 = _el$20.firstChild;
+    insert(_el$19, createComponent(Legend, {}), _el$20);
+    _el$21.addEventListener("change", (event) => setFiltered(event.currentTarget.checked));
+    insert(_el$20, () => {
       return t("layers.problemsOnly");
     }, null);
     effect2(() => isFiltered(), (_v$) => {
-      _el$16.checked = _v$;
+      _el$21.checked = _v$;
     });
-    return _el$14;
+    return _el$19;
   })(), memo(() => {
     return memo(() => {
       return shown().length > 0;
@@ -36343,11 +36481,11 @@ function LayerTree(props) {
         });
       }
     }) : (() => {
-      var _el$17 = _tmpl$102();
-      insert(_el$17, () => {
+      var _el$22 = _tmpl$122();
+      insert(_el$22, () => {
         return t("layers.noProblems");
       });
-      return _el$17;
+      return _el$22;
     })();
   })];
 }
@@ -36357,24 +36495,24 @@ function shownAs(is) {
 }
 function Layers() {
   onCleanup(follow());
-  var _el$18 = _tmpl$112();
-  var _el$19 = _el$18.firstChild;
-  var _el$20 = _el$19.nextSibling;
-  insert(_el$19, () => {
+  var _el$23 = _tmpl$132();
+  var _el$24 = _el$23.firstChild;
+  var _el$25 = _el$24.nextSibling;
+  insert(_el$24, () => {
     return t("lanes.layers");
   });
-  insert(_el$20, createComponent(Switch, { get children() {
+  insert(_el$25, createComponent(Switch, { get children() {
     return [
       createComponent(Match, {
         get when() {
           return shownAs("offline");
         },
         get children() {
-          var _el$21 = _tmpl$102();
-          insert(_el$21, () => {
+          var _el$26 = _tmpl$122();
+          insert(_el$26, () => {
             return t("layers.offline");
           });
-          return _el$21;
+          return _el$26;
         }
       }),
       createComponent(Match, {
@@ -36382,11 +36520,11 @@ function Layers() {
           return shownAs("none");
         },
         get children() {
-          var _el$22 = _tmpl$102();
-          insert(_el$22, () => {
+          var _el$27 = _tmpl$122();
+          insert(_el$27, () => {
             return t("layers.none");
           });
-          return _el$22;
+          return _el$27;
         }
       }),
       createComponent(Match, {
@@ -36394,11 +36532,11 @@ function Layers() {
           return shownAs("reading");
         },
         children: (reading) => (() => {
-          var _el$23 = _tmpl$102();
-          insert(_el$23, () => {
+          var _el$28 = _tmpl$122();
+          insert(_el$28, () => {
             return t("layers.reading", reading().frames.map(({ name }) => name).join(" · "));
           });
-          return _el$23;
+          return _el$28;
         })()
       }),
       createComponent(Match, {
@@ -36406,11 +36544,11 @@ function Layers() {
           return shownAs("failed");
         },
         children: (failed) => (() => {
-          var _el$24 = _tmpl$102();
-          insert(_el$24, () => {
+          var _el$29 = _tmpl$122();
+          insert(_el$29, () => {
             return t("layers.failed", failed().said);
           });
-          return _el$24;
+          return _el$29;
         })()
       }),
       createComponent(Match, {
@@ -36423,21 +36561,428 @@ function Layers() {
       })
     ];
   } }));
-  return _el$18;
+  return _el$23;
 }
 
+// figma/src/ui/Definitions.tsx
+var _tmpl$27 = /* @__PURE__ */ template(`<span class=swatch aria-hidden=true>`);
+var _tmpl$28 = /* @__PURE__ */ template(`<span class=value><!><!><!>`);
+var _tmpl$34 = /* @__PURE__ */ template(`<span class=value><!><!>`);
+var _tmpl$44 = /* @__PURE__ */ template(`<span class=value>`);
+var _tmpl$54 = /* @__PURE__ */ template(`<img class=look alt>`);
+var _tmpl$63 = /* @__PURE__ */ template(`<li><button type=button class=definition><span class=head><span class=definition-name></span><span class=count></span></span><!><!><!>`);
+var _tmpl$73 = /* @__PURE__ */ template(`<span class="mark use"role=img>`);
+var _tmpl$83 = /* @__PURE__ */ template(`<span class=state>`);
+var _tmpl$93 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$103 = /* @__PURE__ */ template(`<div class=definitions><p class=scope></p><p class=scope></p><!><!>`);
+var _tmpl$113 = /* @__PURE__ */ template(`<p class=scope><span class="mark use"aria-hidden=true>`);
+var _tmpl$123 = /* @__PURE__ */ template(`<p>`);
+var _tmpl$133 = /* @__PURE__ */ template(`<h4>`);
+var _tmpl$142 = /* @__PURE__ */ template(`<ul>`);
+function markedLayer() {
+  return selectedLayer() ?? selectedUse();
+}
+function userAmong(listed) {
+  const layer = markedLayer();
+  return layer !== undefined && listed.some(({ layers }) => layers.includes(layer.id)) ? layer : undefined;
+}
+function rounded(value) {
+  return Math.round(value * 100) / 100;
+}
+function ColorValue(props) {
+  const channels = () => [
+    props.color.r,
+    props.color.g,
+    props.color.b
+  ].map((c) => Math.round(c * 255));
+  const hex = () => channels().map((channel) => channel.toString(16).padStart(2, "0")).join("");
+  const percent = () => rounded(props.color.a * 100);
+  return [(() => {
+    var _el$ = _tmpl$27();
+    effect2(() => `rgb(${channels().join(" ")} / ${percent()}%)`, (_v$) => {
+      setStyleProperty(_el$, "background", _v$);
+    });
+    return _el$;
+  })(), memo(() => {
+    return `#${hex().toUpperCase()}${percent() < 100 ? ` ${percent()}%` : ""}`;
+  })];
+}
+function wordsOf(value) {
+  return String(typeof value === "number" ? rounded(value) : value);
+}
+function Value(props) {
+  const color = () => typeof props.value === "object" ? props.value : undefined;
+  return createComponent(Show, {
+    get when() {
+      return color();
+    },
+    get fallback() {
+      return wordsOf(props.value);
+    },
+    children: (given) => createComponent(ColorValue, { get color() {
+      return given();
+    } })
+  });
+}
+function Values(props) {
+  return createComponent(For, {
+    get each() {
+      return props.variable.values;
+    },
+    children: (shown) => (() => {
+      var _el$2 = _tmpl$28();
+      var _el$3 = _el$2.firstChild;
+      var _el$4 = _el$3.nextSibling;
+      var _el$5 = _el$4.nextSibling;
+      insert(_el$2, (() => {
+        var _c$ = memo(() => {
+          return props.variable.values.length > 1;
+        });
+        return () => {
+          return _c$() ? t("definitions.inMode", shown.mode) : "";
+        };
+      })(), _el$3);
+      insert(_el$2, (() => {
+        var _c$2 = memo(() => {
+          return shown.value !== undefined;
+        });
+        return () => {
+          return _c$2() ? createComponent(Value, { get value() {
+            return shown.value;
+          } }) : t("definitions.ofLibrary");
+        };
+      })(), _el$4);
+      insert(_el$2, (() => {
+        var _c$3 = memo(() => {
+          return shown.standsFor === undefined;
+        });
+        return () => {
+          return _c$3() ? "" : t("definitions.standsFor", shown.standsFor);
+        };
+      })(), _el$5);
+      return _el$2;
+    })()
+  });
+}
+function lengthOf(length) {
+  if (length.unit === "AUTO")
+    return t("definitions.autoHeight");
+  return `${rounded(length.value)}${length.unit === "PIXELS" ? " px" : "%"}`;
+}
+function textLookOf(values) {
+  const { fontName, fontSize, lineHeight, letterSpacing } = values;
+  return t("definitions.textStyle", `${fontName.family} ${fontName.style}`, rounded(fontSize), lengthOf(lineHeight), lengthOf(letterSpacing));
+}
+function EffectLook(props) {
+  const words = () => {
+    const { type, offset, radius = 0, spread = 0 } = props.effect;
+    const name = t(`definitions.effects.${type}`);
+    if (offset !== undefined) {
+      const [x, y, blur, by] = [
+        offset.x,
+        offset.y,
+        radius,
+        spread
+      ].map(rounded);
+      return t("definitions.shadow", name, x, y, blur, by);
+    }
+    return radius > 0 ? t("definitions.blur", name, rounded(radius)) : name;
+  };
+  var _el$6 = _tmpl$34();
+  var _el$7 = _el$6.firstChild;
+  var _el$8 = _el$7.nextSibling;
+  insert(_el$6, words, _el$7);
+  insert(_el$6, createComponent(Show, {
+    get when() {
+      return memo(() => {
+        return !!props.effect.offset;
+      })() ? props.effect.color : props.effect.offset;
+    },
+    children: (color) => createComponent(ColorValue, { get color() {
+      return color();
+    } })
+  }), _el$8);
+  return _el$6;
+}
+function StyleLook(props) {
+  const effects = () => props.style.values.effects.filter(({ visible }) => visible);
+  return memo(() => {
+    return memo(() => {
+      return props.style.type === "EFFECT";
+    })() ? createComponent(For, {
+      get each() {
+        return effects();
+      },
+      get fallback() {
+        var _el$10 = _tmpl$44();
+        insert(_el$10, () => {
+          return t("definitions.noEffect");
+        });
+        return _el$10;
+      },
+      children: (effect) => createComponent(EffectLook, { effect })
+    }) : (() => {
+      var _el$9 = _tmpl$44();
+      insert(_el$9, () => {
+        return textLookOf(props.style.values);
+      });
+      return _el$9;
+    })();
+  });
+}
+function ComponentLook(props) {
+  const [png, setPng] = createSignal2(undefined);
+  ask("look", { layers: [untrack(() => props.component.id)] }).then((answer) => setPng("failed" in answer ? null : answer.layers[0].png));
+  return [
+    memo(() => {
+      return memo(() => {
+        return !!png();
+      })() ? (() => {
+        var _el$11 = _tmpl$54();
+        effect2(() => `data:image/png;base64,${png()}`, (_v$) => {
+          setAttribute(_el$11, "src", _v$);
+        });
+        return _el$11;
+      })() : undefined;
+    }),
+    memo(() => {
+      return memo(() => {
+        return png() === null;
+      })() ? (() => {
+        var _el$12 = _tmpl$44();
+        insert(_el$12, () => {
+          return t("definitions.notDrawn");
+        });
+        return _el$12;
+      })() : undefined;
+    }),
+    memo(() => {
+      return memo(() => {
+        return props.component.variants.length > 0;
+      })() ? (() => {
+        var _el$13 = _tmpl$44();
+        insert(_el$13, () => {
+          return t("definitions.variants", props.component.variants.join(" · "));
+        });
+        return _el$13;
+      })() : undefined;
+    })
+  ];
+}
+function Item(props) {
+  var _el$14 = _tmpl$63();
+  var _el$15 = _el$14.firstChild;
+  var _el$16 = _el$15.firstChild;
+  var _el$17 = _el$16.firstChild;
+  var _el$18 = _el$17.nextSibling;
+  var _el$19 = _el$16.nextSibling;
+  var _el$20 = _el$19.nextSibling;
+  var _el$21 = _el$20.nextSibling;
+  _el$15._$$click = () => pick2(props.definition);
+  insert(_el$16, createComponent(Show, {
+    get when() {
+      return userAmong([props.definition]);
+    },
+    children: (layer) => (() => {
+      var _el$22 = _tmpl$73();
+      insert(_el$22, USE_MARK);
+      effect2(() => t("definitions.usedBy", layer().name), (_v$) => {
+        setAttribute(_el$22, "aria-label", _v$);
+      });
+      return _el$22;
+    })()
+  }), _el$17);
+  insert(_el$17, () => {
+    return props.definition.name;
+  });
+  insert(_el$18, () => {
+    return t("definitions.layers", props.definition.layers.length);
+  });
+  insert(_el$15, () => {
+    return props.children;
+  }, _el$19);
+  insert(_el$15, (() => {
+    var _c$4 = memo(() => {
+      return props.definition.layers.length === 0;
+    });
+    return () => {
+      return _c$4() ? (() => {
+        var _el$23 = _tmpl$83();
+        insert(_el$23, () => {
+          return t("definitions.unused");
+        });
+        return _el$23;
+      })() : undefined;
+    };
+  })(), _el$20);
+  insert(_el$15, (() => {
+    var _c$5 = memo(() => {
+      return props.same.length > 0;
+    });
+    return () => {
+      return _c$5() ? (() => {
+        var _el$24 = _tmpl$83();
+        insert(_el$24, () => {
+          return t("definitions.same", props.same.join(" · "));
+        });
+        return _el$24;
+      })() : undefined;
+    };
+  })(), _el$21);
+  effect2(() => picked2()?.id === props.definition.id ? "true" : "false", (_v$) => {
+    setAttribute(_el$15, "aria-pressed", _v$);
+  });
+  return _el$14;
+}
+function Tab(props) {
+  const kind = () => props.kind;
+  return createComponent(Show, {
+    get when() {
+      return framesRead();
+    },
+    get fallback() {
+      var _el$25 = _tmpl$93();
+      insert(_el$25, () => {
+        return t("definitions.notShown");
+      });
+      return _el$25;
+    },
+    children: (read) => (() => {
+      var _el$26 = _tmpl$103();
+      var _el$27 = _el$26.firstChild;
+      var _el$28 = _el$27.nextSibling;
+      var _el$29 = _el$28.nextSibling;
+      var _el$30 = _el$29.nextSibling;
+      insert(_el$27, () => {
+        return t(`definitions.lists.${kind()}`);
+      });
+      insert(_el$28, () => {
+        return t("definitions.counts", read().frames.map(({ name }) => name).join(" · "));
+      });
+      insert(_el$26, createComponent(Show, {
+        get when() {
+          return userAmong(read().definitions[kind()]);
+        },
+        children: (layer) => (() => {
+          var _el$31 = _tmpl$113();
+          var _el$32 = _el$31.firstChild;
+          insert(_el$32, USE_MARK);
+          insert(_el$31, () => {
+            return t("definitions.usedBy", layer().name);
+          }, null);
+          return _el$31;
+        })()
+      }), _el$29);
+      insert(_el$26, createComponent(Show, {
+        get when() {
+          return read().definitions[props.kind].length > 0;
+        },
+        get fallback() {
+          var _el$33 = _tmpl$123();
+          insert(_el$33, () => {
+            return t(`definitions.empty.${kind()}`);
+          });
+          return _el$33;
+        },
+        get children() {
+          return props.children(read().definitions[props.kind]);
+        }
+      }), _el$30);
+      return _el$26;
+    })()
+  });
+}
+function Groups(props) {
+  const names = () => [...new Set(props.listed.map((thing) => props.groupOf(thing)))];
+  return createComponent(For, {
+    get each() {
+      return names();
+    },
+    children: (name) => [(() => {
+      var _el$34 = _tmpl$133();
+      insert(_el$34, name);
+      return _el$34;
+    })(), (() => {
+      var _el$35 = _tmpl$142();
+      insert(_el$35, createComponent(For, {
+        get each() {
+          return props.listed.filter((thing) => props.groupOf(thing) === name);
+        },
+        children: (thing) => props.children(thing)
+      }));
+      return _el$35;
+    })()]
+  });
+}
+function Variables() {
+  return createComponent(Tab, {
+    kind: "variables",
+    children: (listed) => createComponent(Groups, {
+      listed,
+      groupOf: ({ collection }) => collection,
+      children: (variable) => createComponent(Item, {
+        definition: variable,
+        get same() {
+          return variable.same;
+        },
+        get children() {
+          return createComponent(Values, { variable });
+        }
+      })
+    })
+  });
+}
+function Styles() {
+  return createComponent(Tab, {
+    kind: "styles",
+    children: (listed) => createComponent(Groups, {
+      listed,
+      groupOf: ({ type }) => t(`definitions.styleTypes.${type}`),
+      children: (style) => createComponent(Item, {
+        definition: style,
+        get same() {
+          return style.same;
+        },
+        get children() {
+          return createComponent(StyleLook, { style });
+        }
+      })
+    })
+  });
+}
+function Components() {
+  return createComponent(Tab, {
+    kind: "components",
+    children: (listed) => (() => {
+      var _el$36 = _tmpl$142();
+      insert(_el$36, createComponent(For, {
+        each: listed,
+        children: (component) => createComponent(Item, {
+          definition: component,
+          same: [],
+          get children() {
+            return createComponent(ComponentLook, { component });
+          }
+        })
+      }));
+      return _el$36;
+    })()
+  });
+}
+delegateEvents(["click"]);
+
 // figma/src/ui/Details.tsx
-var _tmpl$27 = /* @__PURE__ */ template(`<p class=notice>`);
-var _tmpl$28 = /* @__PURE__ */ template(`<h4>`);
-var _tmpl$34 = /* @__PURE__ */ template(`<ul class=problems>`);
-var _tmpl$44 = /* @__PURE__ */ template(`<li><strong></strong><p>`);
-var _tmpl$54 = /* @__PURE__ */ template(`<dl class=uses>`);
-var _tmpl$63 = /* @__PURE__ */ template(`<p class=none>`);
-var _tmpl$73 = /* @__PURE__ */ template(`<dt>`);
-var _tmpl$83 = /* @__PURE__ */ template(`<dd>`);
-var _tmpl$93 = /* @__PURE__ */ template(`<article class=details><h3><span class=layer-name></span></h3><p class=summary></p><!><!><div class=ask role=group><button type=button>`);
-var _tmpl$103 = /* @__PURE__ */ template(`<p class=inside>`);
-var _tmpl$113 = /* @__PURE__ */ template(`<button type=button>`);
+var _tmpl$29 = /* @__PURE__ */ template(`<p class=notice>`);
+var _tmpl$210 = /* @__PURE__ */ template(`<h4>`);
+var _tmpl$35 = /* @__PURE__ */ template(`<ul class=problems>`);
+var _tmpl$45 = /* @__PURE__ */ template(`<li><strong></strong><p>`);
+var _tmpl$55 = /* @__PURE__ */ template(`<dl class=uses>`);
+var _tmpl$64 = /* @__PURE__ */ template(`<p class=none>`);
+var _tmpl$74 = /* @__PURE__ */ template(`<dt>`);
+var _tmpl$84 = /* @__PURE__ */ template(`<dd>`);
+var _tmpl$94 = /* @__PURE__ */ template(`<article class=details><h3><span class=layer-name></span></h3><p class=summary></p><!><!><div class=ask role=group><button type=button>`);
+var _tmpl$104 = /* @__PURE__ */ template(`<p class=inside>`);
+var _tmpl$114 = /* @__PURE__ */ template(`<button type=button>`);
 function nameOf(use) {
   return use.kind === "component" && use.variant !== undefined ? t("details.variant", use.name, use.variant) : use.name;
 }
@@ -36447,14 +36992,14 @@ function NotShown() {
       return selectedUse();
     },
     get fallback() {
-      var _el$ = _tmpl$27();
+      var _el$ = _tmpl$29();
       insert(_el$, () => {
         return t("details.none");
       });
       return _el$;
     },
     children: (use) => (() => {
-      var _el$2 = _tmpl$27();
+      var _el$2 = _tmpl$29();
       insert(_el$2, () => {
         return t("details.insideUse", selection()[0].name, use().name);
       });
@@ -36467,19 +37012,19 @@ function Problems(props) {
     return memo(() => {
       return props.layer.reasons.length > 0;
     })() ? [(() => {
-      var _el$3 = _tmpl$28();
+      var _el$3 = _tmpl$210();
       insert(_el$3, () => {
         return t("details.problems");
       });
       return _el$3;
     })(), (() => {
-      var _el$4 = _tmpl$34();
+      var _el$4 = _tmpl$35();
       insert(_el$4, createComponent(For, {
         get each() {
           return props.layer.reasons;
         },
         children: (reason) => (() => {
-          var _el$5 = _tmpl$44();
+          var _el$5 = _tmpl$45();
           var _el$6 = _el$5.firstChild;
           var _el$7 = _el$6.nextSibling;
           insert(_el$6, () => {
@@ -36498,7 +37043,7 @@ function Problems(props) {
 function Uses(props) {
   const kinds = () => USE_KINDS.filter((kind) => props.uses.some((use) => use.kind === kind));
   return [(() => {
-    var _el$8 = _tmpl$28();
+    var _el$8 = _tmpl$210();
     insert(_el$8, () => {
       return t("details.uses");
     });
@@ -36507,13 +37052,13 @@ function Uses(props) {
     return memo(() => {
       return props.uses.length > 0;
     })() ? (() => {
-      var _el$9 = _tmpl$54();
+      var _el$9 = _tmpl$55();
       insert(_el$9, createComponent(For, {
         get each() {
           return kinds();
         },
         children: (kind) => [(() => {
-          var _el$11 = _tmpl$73();
+          var _el$11 = _tmpl$74();
           insert(_el$11, () => {
             return t(`lanes.${kind}s`);
           });
@@ -36523,7 +37068,7 @@ function Uses(props) {
             return props.uses.filter((use) => use.kind === kind);
           },
           children: (use) => (() => {
-            var _el$12 = _tmpl$83();
+            var _el$12 = _tmpl$84();
             insert(_el$12, () => {
               return nameOf(use);
             });
@@ -36533,7 +37078,7 @@ function Uses(props) {
       }));
       return _el$9;
     })() : (() => {
-      var _el$10 = _tmpl$63();
+      var _el$10 = _tmpl$64();
       insert(_el$10, () => {
         return t("details.usesNone");
       });
@@ -36562,7 +37107,7 @@ function Details(props) {
       return createComponent(NotShown, {});
     },
     children: (layer) => (() => {
-      var _el$13 = _tmpl$93();
+      var _el$13 = _tmpl$94();
       var _el$14 = _el$13.firstChild;
       var _el$15 = _el$14.firstChild;
       var _el$16 = _el$14.nextSibling;
@@ -36585,7 +37130,7 @@ function Details(props) {
         });
         return () => {
           return _c$() ? (() => {
-            var _el$21 = _tmpl$103();
+            var _el$21 = _tmpl$104();
             insert(_el$21, () => {
               return t("layers.inside", layer().inside.blocks, layer().inside.improve, layer().inside.fine);
             });
@@ -36605,7 +37150,7 @@ function Details(props) {
         });
         return () => {
           return _c$2() ? (() => {
-            var _el$22 = _tmpl$113();
+            var _el$22 = _tmpl$114();
             _el$22._$$click = () => fix(layer());
             insert(_el$22, () => {
               return t("details.fix");
@@ -36628,9 +37173,9 @@ function Details(props) {
 delegateEvents(["click"]);
 
 // figma/src/ui/App.tsx
-var _tmpl$29 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
-var _tmpl$210 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
-var _tmpl$35 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
+var _tmpl$30 = /* @__PURE__ */ template(`<div class=grip aria-hidden=true>`);
+var _tmpl$211 = /* @__PURE__ */ template(`<section aria-labelledby=chat-title><h2 class=lane-title><button type=button class=fold aria-controls=chat-body><span id=chat-title></span></button></h2><div id=chat-body class=chat-body>`);
+var _tmpl$36 = /* @__PURE__ */ template(`<main class=lanes><!><!><!><!>`);
 var LANES_WIDTH_PX = 1000;
 var CHAT_WIDTH_PX = 360;
 var FOLDED_CHAT_WIDTH_PX = 36;
@@ -36661,7 +37206,7 @@ function Grip() {
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
   };
-  var _el$ = _tmpl$29();
+  var _el$ = _tmpl$30();
   _el$._$$pointerdown = start;
   effect2(() => t("grip"), (_v$) => {
     setAttribute(_el$, "title", _v$);
@@ -36722,22 +37267,31 @@ function Inspect(props) {
         }),
         createComponent(TabsPanel, {
           value: "variables",
-          class: "panel"
+          class: "panel",
+          get children() {
+            return createComponent(Variables, {});
+          }
         }),
         createComponent(TabsPanel, {
           value: "styles",
-          class: "panel"
+          class: "panel",
+          get children() {
+            return createComponent(Styles, {});
+          }
         }),
         createComponent(TabsPanel, {
           value: "components",
-          class: "panel"
+          class: "panel",
+          get children() {
+            return createComponent(Components, {});
+          }
         })
       ];
     }
   });
 }
 function ChatLane(props) {
-  var _el$2 = _tmpl$210();
+  var _el$2 = _tmpl$211();
   var _el$3 = _el$2.firstChild;
   var _el$4 = _el$3.firstChild;
   var _el$5 = _el$4.firstChild;
@@ -36790,7 +37344,7 @@ function App() {
   return createComponent(Preferences, {
     preferences: [scheme],
     get children() {
-      var _el$7 = _tmpl$35();
+      var _el$7 = _tmpl$36();
       var _el$8 = _el$7.firstChild;
       var _el$9 = _el$8.nextSibling;
       var _el$10 = _el$9.nextSibling;

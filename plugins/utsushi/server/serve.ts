@@ -20,12 +20,14 @@ import {
   TALK_PATH,
   WrongMessage,
   type Answers,
+  type Judgment,
   type ReadAsk,
   type SessionNews,
   type StepAsk,
 } from "../protocol";
 import { conditionsOf } from "./conditions";
 import { Conversation } from "./conversation";
+import { definitionsOf } from "./definitions";
 import { readOf } from "./design";
 import { capturedOf } from "./design/capture";
 import { refusalOf } from "./guard";
@@ -111,7 +113,7 @@ function noContent(done: () => void): Response {
   return new Response(null, { status: 204 });
 }
 
-// The condition of each layer of the frames that the plugin main's answer `answer` captured, or
+// What the designer sees of the frames that the plugin main's answer `answer` captured, or
 // 422 naming why the frames can't be judged and what the designer does next.
 function judge(answer: Answers["capture"]): Response {
   const captured = capturedOf(answer);
@@ -127,7 +129,11 @@ function judge(answer: Answers["capture"]): Response {
       { status: 422 },
     );
   }
-  return Response.json(conditionsOf(readOf(captured).read));
+  const { read } = readOf(captured);
+  return Response.json({
+    layers: conditionsOf(read),
+    definitions: definitionsOf(captured, read),
+  } satisfies Judgment);
 }
 
 function servePlugin(
@@ -267,8 +273,9 @@ function serveMod(settings: Settings, conversation: Conversation, plugins: Plugi
  * ask waits under its id, or 400 naming what it takes; and, at POST /api/commands, takes a command
  * of the designer of the protocol's form, giving 202, which runs where none does, or 400 naming
  * what it takes; at POST /api/conditions, takes the plugin main's answer to an ask `capture`,
- * giving the condition of each layer of the frames captured, as conditions.ts's conditionsOf()
- * gives it, as JSON, 422 naming why where the plugin main captured nothing, or 400 naming what it
+ * giving, as JSON of protocol's Judgment, the condition of each layer of the frames captured, as
+ * conditions.ts's conditionsOf() gives it, and what the file defines, as definitions.ts's
+ * definitionsOf() gives it, 422 naming why where the plugin main captured nothing, or 400 naming what it
  * takes; and, at DELETE /api/talk, empties the talk, giving 204. Any other path under
  * /api/ or method gets 404, as does a path that names no file of the page or doesn't decode.
  *

@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { createSignal, flush, Show, type Accessor } from "solid-js";
 import { ask } from "./api/plugin";
 import { Chat, focusMessage } from "./Chat";
+import { Components, Styles, Variables } from "./Definitions";
 import { Details } from "./Details";
 import { t } from "./i18n/language";
 import { Fold, Unfold } from "./Icons";
@@ -66,18 +67,13 @@ function Inspect(props: { openChat: () => void }) {
         <Details openChat={props.openChat} focusMessage={focusMessage} />
       </TabsPanel>
       <TabsPanel value="variables" class="panel">
-        {/* TODO(rn@ccpm): the file's variables, each with its value, the count of layers that use
-            it, and its condition, such as unused or the same value as another; selecting one marks
-            in the tree each layer that uses it, and selecting a layer marks what it uses (task
-            030). */}
+        <Variables />
       </TabsPanel>
       <TabsPanel value="styles" class="panel">
-        {/* TODO(rn@ccpm): the file's styles, as the file's variables are, each with its look
-            (task 030). */}
+        <Styles />
       </TabsPanel>
       <TabsPanel value="components" class="panel">
-        {/* TODO(rn@ccpm): the file's components, as the file's variables are, each with its
-            look (task 030). */}
+        <Components />
       </TabsPanel>
     </Tabs>
   );

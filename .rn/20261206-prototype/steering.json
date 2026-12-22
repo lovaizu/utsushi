@@ -72,14 +72,15 @@
       "task": "Fill the Variables, Styles, and Components tabs from what the capture of the selected frames holds, every variable, text style, and effect style of the file and the components those frames use, each with its value or look, the count of layers in the frames shown that use it, and its condition, such as used by no layer in the frames shown or the same value as another, with the tab saying that its counts cover the frames shown; selecting one marks in the tree each layer that uses it, and selecting a layer marks in the tabs what it uses.",
       "kind": "code",
       "stage": "development-and-tests",
-      "next": "generator",
+      "next": "evaluator",
       "entry": "02-content"
     },
     {
       "id": "032",
       "task": "Give docs/architecture.md what the three lanes rest on, in its own terms: the condition of a layer for building and the rules that judge it in the server, the plugin UI that shows the file's objects beside the conversation, and selecting a layer at any depth.",
       "kind": "architecture",
-      "stage": "development-and-tests"
+      "stage": "development-and-tests",
+      "next": "fixer"
     }
   ],
   "decisions": [

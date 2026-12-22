@@ -149,6 +149,19 @@ export function childrenOf(node: Json): Json[] {
   return Array.isArray(node.children) ? node.children.filter(isJson) : [];
 }
 
+/** Gives `node` and each layer that it holds, at any depth. */
+export function nodesOf(node: Json): Json[] {
+  return [node, ...childrenOf(node).flatMap(nodesOf)];
+}
+
+/** The key of each style that the layer `node` of the export `from` uses. */
+export function styleKeysOf(node: Json, from: Export): string[] {
+  return Object.values(isJson(node.styles) ? node.styles : {}).flatMap((id) => {
+    const key = from.styles[String(id)]?.key;
+    return typeof key === "string" ? [key] : [];
+  });
+}
+
 function findIn(nodes: Json[], id: string): Json | undefined {
   for (const node of nodes) {
     if (node.id === id) return node;

@@ -50,7 +50,7 @@ export const TALK_PATH = "/api/talk";
 
 /**
  * The path at which the plugin UI posts the plugin main's capture of the frames selected, for the
- * condition of each of their layers.
+ * condition of each of their layers and what the file defines, as Judgment gives them.
  */
 export const CONDITIONS_PATH = "/api/conditions";
 
@@ -464,6 +464,58 @@ export type LayerCondition = {
   uses?: Use[];
   children: LayerCondition[];
 };
+
+/**
+ * What a variable, a style, and a component share as the designer sees them in the plugin UI: the
+ * id and the name, and the ids of the layers of the frames captured that a change of it reaches,
+ * as the designer checks where a change goes before making it. A layer inside a use of a component
+ * counts as the use, as the tree shows a use without its layers.
+ */
+type Definition = { id: string; name: string; layers: string[] };
+
+/**
+ * The value of a variable in the Figma mode `mode`: `value`, missing where a variable of a library
+ * gives it, as the file doesn't hold it; and `standsFor`, the name of the variable that it stands
+ * for, where it stands for one of the file.
+ */
+export type ShownValue = {
+  mode: string;
+  value?: Color | number | string | boolean;
+  standsFor?: string;
+};
+
+/**
+ * A variable of the file, in the collection named `collection`, with `same`, the names of the
+ * other variables of the same value.
+ */
+export type VariableDefinition = Definition & {
+  collection: string;
+  values: ShownValue[];
+  same: string[];
+};
+
+/**
+ * A text style or an effect style of the file, with Figma's values of it, and `same`, the names of
+ * the other styles of the same values.
+ */
+export type StyleDefinition = Definition & {
+  type: CapturedStyle["type"];
+  values: CapturedStyle["values"];
+  same: string[];
+};
+
+/** A component that the frames captured use, or its component set with the names of its variants. */
+export type ComponentDefinition = Definition & { variants: string[] };
+
+/** What the file defines for its layers to use, as far as a capture holds it. */
+export type Definitions = {
+  variables: VariableDefinition[];
+  styles: StyleDefinition[];
+  components: ComponentDefinition[];
+};
+
+/** What the server makes of a capture for the designer: its layers judged, and the definitions. */
+export type Judgment = { layers: LayerCondition[]; definitions: Definitions };
 
 /** A message that doesn't take the protocol's form, named with the form that it takes. */
 export class WrongMessage extends Error {}

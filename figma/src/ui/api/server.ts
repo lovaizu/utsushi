@@ -14,7 +14,7 @@ import {
   type Answers,
   type Command,
   type Draft,
-  type LayerCondition,
+  type Judgment,
   type ServerEvents,
 } from "../../../../plugins/utsushi/protocol";
 
@@ -97,10 +97,10 @@ export async function empty(key: string): Promise<void> {
 }
 
 /**
- * The condition of each layer of the frames that the plugin main captured, as the server under
- * `key` judges them, so that the decision lies in code that a test runs without Figma.
+ * The condition of each layer of the frames that the plugin main captured, and what their file
+ * defines, as the server under `key` judges them, so that the decision lies in code that a test runs without Figma.
  */
-export async function judge(key: string, capture: Answers["capture"]): Promise<LayerCondition[]> {
+export async function judge(key: string, capture: Answers["capture"]): Promise<Judgment> {
   const response = await checked(
     await fetch(CONDITIONS_PATH, {
       method: "POST",
@@ -108,7 +108,7 @@ export async function judge(key: string, capture: Answers["capture"]): Promise<L
       body: JSON.stringify(capture),
     }),
   );
-  return (await response.json()) as LayerCondition[];
+  return (await response.json()) as Judgment;
 }
 
 // One server-sent event, as the server's conversation.ts writes each block of the stream.

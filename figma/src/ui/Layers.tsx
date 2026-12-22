@@ -1,19 +1,22 @@
 // What the designer sees and does in the layer lane: the layers of the frames selected in Figma as a
 // tree, each marked with its condition for building by its shape and its words as well as its
-// color, each that holds layers with the count of each condition inside it, a filter that leaves
-// the layers with a problem, and a click that selects a layer in Figma.
+// color, each that holds layers with the count of each condition inside it, each that uses what the
+// designer picked of the file marked so, a filter that leaves the layers with a problem, and a click that selects a layer in Figma.
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
-import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { For, Match, onCleanup, Show, Switch } from "solid-js";
 import type { Condition, LayerCondition } from "../../../plugins/utsushi/protocol";
 import { t } from "./i18n/language";
 import {
   expanded,
   follow,
+  isFiltered,
   lane,
+  picked,
   selectLayer,
   type Lane,
   selected,
   setExpanded,
+  setFiltered,
 } from "./state/layers";
 
 // The shape of each condition's mark, which tells the conditions apart without their colors.
@@ -37,6 +40,9 @@ export function Mark(props: { condition: Condition }) {
   );
 }
 
+/** The mark that ties a layer to what it uses of the file, in the tree and in the tabs alike. */
+export const USE_MARK = "◆";
+
 // The marks with their words, so that the designer reads what each shape stands for.
 function Legend() {
   return (
@@ -51,6 +57,16 @@ function Legend() {
           </li>
         )}
       </For>
+      <Show when={picked()}>
+        {(definition) => (
+          <li>
+            <span class="mark use" aria-hidden="true">
+              {USE_MARK}
+            </span>
+            {t("layers.uses", definition().name)}
+          </li>
+        )}
+      </Show>
     </ul>
   );
 }
@@ -95,6 +111,11 @@ function Row(props: { layer: LayerCondition }) {
         <TreeItemLabel class="label" title={reasonsOf(props.layer)}>
           <Mark condition={props.layer.condition} />
           <span class="layer-name">{props.layer.name}</span>
+          <Show when={picked()?.layers.includes(props.layer.id)}>
+            <span class="mark use" role="img" aria-label={t("layers.uses", picked()!.name)}>
+              {USE_MARK}
+            </span>
+          </Show>
           <Show when={holdsLayers(props.layer)}>
             <Counts inside={props.layer.inside} />
           </Show>
@@ -124,7 +145,6 @@ function problemsOf(layers: LayerCondition[]): LayerCondition[] {
 // Space once the arrow keys bring the focus to it; with a filter that leaves the layers with a
 // problem and the layers that hold them.
 function LayerTree(props: { frames: LayerCondition[] }) {
-  const [isFiltered, setFiltered] = createSignal(false);
   const shown = () => (isFiltered() ? problemsOf(props.frames) : props.frames);
   return (
     <>
