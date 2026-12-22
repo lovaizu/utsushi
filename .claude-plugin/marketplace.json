@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "utsushi",
+  "description": "The marketplace that Claude Code installs Utsushi from",
+  "owner": {
+    "name": "lovaizu"
+  },
+  "plugins": [
+    {
+      "name": "utsushi",
+      "description": "A Figma plugin and a Claude Code plugin, with which Claude Code reproduces a designer's Figma design faithfully.",
+      "source": "./plugins/utsushi",
+      "category": "design"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "utsushi",
+  "description": "A Figma plugin and a Claude Code plugin, with which Claude Code reproduces a designer's Figma design faithfully.",
+  "version": "0.1.0",
+  "author": {
+    "name": "lovaizu"
+  },
+  "homepage": "https://github.com/lovaizu/utsushi",
+  "repository": "https://github.com/lovaizu/utsushi",
+  "license": "MIT"
+}

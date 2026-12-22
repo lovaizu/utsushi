@@ -1,0 +1,137 @@
+{
+  "ost": {
+    "outcome": "A designer on Figma's free plan gets the design they made in Figma reproduced faithfully by Claude Code, so that they focus on design and don't implement it themselves.",
+    "opportunities": [
+      {
+        "opportunity": "I want to talk with Claude Code from inside Figma about the design I'm looking at.",
+        "solutions": [
+          {
+            "solution": "With docs/architecture.md read and decided first, the designer opens the Utsushi plugin in the Figma desktop app, types in it, and gets Claude Code's reply there; they select a layer, and Claude Code reads it and answers about it.",
+            "assumptions": [
+              "A development plugin imported from its manifest reaches the local server.",
+              "The designer's account runs a mod's function hooks.",
+              "Reading the selected layer brings Claude Code the values that docs/architecture.md says a faithful reproduction needs."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I don't want to set up variables, styles, and components myself; Auto Layout should be the only rule I follow.",
+        "solutions": [
+          {
+            "solution": "Claude Code organizes the file into variables, then styles, then components, without changing its look.",
+            "assumptions": [
+              "The refactoring works through the Plugin API on a file on the free plan.",
+              "An image of each frame, exported from Figma before and after, shows that the look stayed the same."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want Claude Code to build my design as it is, in the code my project uses.",
+        "solutions": [
+          {
+            "solution": "Claude Code reproduces the design in HTML and CSS from the values that Utsushi reads, and more targets, such as WordPress and frontend frameworks, are added later.",
+            "assumptions": [
+              "Auto Layout is the only thing that a designer needs to build for a faithful reproduction.",
+              "Structure and styling map nearly mechanically to HTML and CSS once the file uses Auto Layout, variables, and styles."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want to get the plugin into my Figma.",
+        "solutions": [
+          {
+            "solution": "The designer imports the plugin from its manifest in the Figma desktop app, with no Figma Community listing.",
+            "assumptions": [
+              "Figma keeps letting a development plugin imported from its manifest run for its user."
+            ]
+          }
+        ]
+      },
+      {
+        "opportunity": "I want to see which parts of my file keep it from being built well, and act on or ask about any part of it, a layer, a variable, a style, or a component, where I see it.",
+        "solutions": [
+          {
+            "solution": "The plugin shows three lanes: at the left, the layer tree of the selected frame with each layer's condition for building (blocks it, can improve, fine) and the count of each inside a parent; in the middle, the selected layer's details and tabs of the file's variables, styles, and components with where each is used, linked both ways with the tree; at the right, the chat, which carries what is selected. Editing a name or a value in place comes after the designer tries this.",
+            "assumptions": [
+              "A tree that marks each layer's condition lets the designer find what keeps a page from being built before handing it to Claude Code.",
+              "Linking the tree with the variables, styles, and components lets the designer check what organizing made and where it went.",
+              "Utsushi can tell from the design read which layers keep the design from being built well, such as one not in Auto Layout or a value tied to no variable or style."
+            ],
+            "target": true
+          }
+        ]
+      }
+    ]
+  },
+  "tasks": [],
+  "decisions": [
+    "Talk with the user in Japanese; write the deliverables in English.",
+    "Issue #2's decisions hold: the product's shape after spot in lovaizu/ccpm, the repository layout, the name Utsushi, and Claude Code refactoring the file while the designer builds Auto Layout alone.",
+    "docs/product-vision.md waits for later work.",
+    "The user checks the architecture by reading it, and the prototype by running it in the Figma desktop app with the plugin imported from figma/manifest.json.",
+    "Comparing a screenshot of the built page with an image exported from Figma can't show which value is off, so Utsushi hands Claude Code Figma's values, not images; images compare only Figma's own look before and after a refactoring.",
+    "Code targets are added one by one: HTML and CSS first, then others such as WordPress and frontend frameworks, through a form of the design that no target depends on.",
+    "The plugin is distributed only by import from its manifest in the Figma desktop app, as Figma's review rejects plugins that give AI access to files outside its official MCP server.",
+    "Figma's official MCP server isn't the base: its read tools allow 20 calls a month on the free plan, and use_figma needs a paid plan.",
+    "The stack follows spot: Bun, Solid, and spot's checks.",
+    "The plugin's build is committed inside the Claude Code plugin, as spot commits its page's build in dist/, with CI failing where the build differs from its source; the designer imports the manifest from where Claude Code installed Utsushi, with no build step of theirs. This replaces Issue #2's decision that Git ignores the build.",
+    "Every decision lies in a part that a test runs without Figma or Claude Code: the plugin main only captures, draws images, and applies changes, and which layers go as images and whether a change keeps the look are decided outside it.",
+    "What the architecture promises rests on code, not on a prompt Claude Code follows: the server enforces the order of the organizing steps and reverses a step whose frames differ, without waiting on Claude Code.",
+    "Faithfulness of the built code is checked by values, never by images: the HTML and CSS rendered in a headless browser gives each layer's box, color, and text values, which a check compares with the design read; this checks both the mapping and the code Claude Code fitted into the project.",
+    "A value that the file names keeps its name wherever it goes: a raw value that a paint style or another non-token style gave carries that style's name.",
+    "At each start, the mod copies the plugin's build from where Claude Code installed Utsushi to one place that no update moves, so the designer imports the manifest once; the user agreed to this, after figma-console-mcp's stable path.",
+    "The design reader takes a variable's category from the fields it is bound to, with its scopes only as a hint, so a file not yet organized, whose variables have every scope, reads the same; a raw-tier token takes the category of the named roles that stand for it.",
+    "Installation testing relies on steps that README.md and docs/guide.md give in later work.",
+    "Grid Auto Layout maps to CSS grid, with Figma's Auto track as 1fr, and a layer placed absolutely inside Auto Layout maps to absolute positioning inside its parent, with its constraints; the HTML and CSS target's mapping owns both rules.",
+    "plugins/utsushi/ carries a copy of the MIT license, as Claude Code installs only that folder, as spot does.",
+    "The architecture's other parts that Round 2's evaluator listed wait: the file that the plugin is open in goes with task 004's read; logs and the work folder go with the works that need them, as the user's try of the chat doesn't rest on them.",
+    "The recorded steps of Figma's Plugin API with their doubles wait for a later work, as recording them takes the Figma desktop app, which no environment of rn's roles has; the user's try in the Figma desktop app is this work's first check of the plugin main against real Figma, and docs/architecture.md keeps the place of those records for the later work.",
+    "Inside sbx, /utsushi:up proposes a folder in a folder that sbx shares with the host, where the same path names the same folder on both, and on the designer's yes, a setup.sh puts manifest.json, code.js, and ui.html there and the manifest's path is given; a folder the designer names outside the shared folders is refused, with the shared folders to choose from. Outside sbx, the plugin's build stays where it is now, with nothing asked.",
+    "docs/architecture.md stays as it is: it gives purpose, intent, principles, and strategies, never a means such as a button, by its best practice, and the Implement button not yet checking what it builds is a gap that the later works of the mapping and the fidelity check close, not a fault of P2.",
+    "The user takes the prototype as one pass through the whole product, in this pull request: the file organized (S2), the design built in HTML and CSS (S3), and the designer's way to get the plugin into Figma (README.md and docs/guide.md); the order is the orchestrator's: S2 first, as it rests on the read and the plugin main that exist, then S3, then the documents, as Issue #2 gives them their content once the prototype runs. This replaces the decision that the organizer, the look check, the fidelity check, the targets, README.md, and docs/guide.md wait for later works.",
+    "Each part of the pass follows docs/architecture.md as the user approved it, with the checks that it rests on code, the least that runs through each step; the user checks each by running it in the Figma desktop app, with the Refactor and Implement buttons.",
+    "The user decided that a components step adds the components it makes to a component set the file already holds, as a designer who draws a new state after a first organizing presses Refactor again; a refused step takes each added variant back as every other change does, by its own undo, last first.",
+    "The user decided that the words the Refactor and Implement buttons send follow the plugin UI's language, English or Japanese, as Claude Code answers in the language of the words it gets and the user saw its first words in English; a message the designer types keeps going as they wrote it.",
+    "The user named the Refactor button 整理 in Japanese, in place of リファクタ.",
+    "The user decided that the plugin UI has a way to empty the talk it shows alone, leaving Claude Code's conversation as it is, and that clearing Claude Code's conversation, by the plugin's clear or by /clear, empties the talk too. The talk otherwise lives as long as the session that runs the server.",
+    "The user's try found that dragging the grip at the bottom right corner doesn't resize the plugin window; the user keeps the grip at that corner alone, as Figma gives a plugin window no edge of its own and dragging the left or top edge would move the window in canvas space.",
+    "The user decided, while trying the organizing, to make the plugin object-oriented before building the code targets: three lanes, the layer tree at the left, the details and the Variables, Styles, and Components tabs in the middle, linked both ways with the tree, and the chat at the right, foldable; four uses lead it: checking a page before building it, checking what organizing made, asking about any element, and seeing where a change of a variable goes.",
+    "The user decided to build the three lanes in the plugin itself, with no separate mockup.",
+    "Each layer's condition takes one of three marks, blocks building, can improve, and fine, shown by shape and words as well as color, and the server judges it, so that a test checks each judgment without Figma.",
+    "Editing a name or a value in place, and deleting what is unused, wait until the designer has tried the three lanes, as they change the look or need a check other than the look check.",
+    "docs/architecture.md gains the three lanes' grounds once their tasks are made, as its last task, as the evaluator found it says nothing of them.",
+    "Task 028 closes after its two Rounds; the evaluator's last finding, that a component use changing a text's font with no text style shows fine, waits for the designer's try, as the design read doesn't keep whether such a change has a style and no such use blocks the designer's frame.",
+    "Task 029 closes after its two Rounds; fixers mend the two places where the Details tab and the chat disagree on what is selected, as each misleads the designer: with several layers selected, the fix request goes with the layer the tab shows alone; with a layer inside a component use selected, the tab says that the tree shows it through its component use, not to select a layer. The evaluator's pairs of tests that check the same thing wait, as they keep no one from their aim.",
+    "The orchestrator decided that the Variables, Styles, and Components tabs list what the capture of the selected frames already holds and count uses in the frames shown alone, saying so in the tab, as that shows everything organizing made and where a change goes in the page being checked; reading the whole file, with color and grid styles and components that the frames don't use, waits for deleting what is unused, which needs uses counted across the whole file.",
+    "Task 030 closes after its judged Round: the findings, comments that retell the code and breaks of the tabs that no test names, keep no designer from their aim. A text style applied to only part of a text isn't counted, as Figma's export names none there; it waits for the reading of the whole file, and the hand-over tells the user."
+  ],
+  "flow": {
+    "stages": [
+      {
+        "stage": "hearing",
+        "word": "given"
+      },
+      {
+        "stage": "development-and-tests",
+        "word": "handed"
+      },
+      {
+        "stage": "inspection",
+        "word": "awaited"
+      }
+    ],
+    "names": {
+      "hearing": "ヒアリング",
+      "requirements": "要件",
+      "design": "設計",
+      "development-and-tests": "開発とテスト",
+      "refactoring": "リファクタリング",
+      "inspection": "点検"
+    },
+    "at": "development-and-tests"
+  },
+  "rn": "0.17.0"
+}

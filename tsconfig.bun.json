@@ -1,0 +1,25 @@
+// The code that runs on Bun: the server, the protocol, the script that the mod runs, the build of
+// the Figma plugin, the tests but those of the mod, with the double of Claude Code's engine, and
+// those of the Figma plugin, and the checks' settings.
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["bun"]
+  },
+  "include": [
+    "*.ts",
+    "plugins/utsushi/server",
+    "plugins/utsushi/protocol",
+    "plugins/utsushi/scripts",
+    "figma/build.ts",
+    "figma/solid.ts",
+    "tests"
+  ],
+  "exclude": ["tests/unit/hooks", "tests/contract/claude-code", "tests/unit/figma"]
+}

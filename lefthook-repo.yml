@@ -3,3 +3,8 @@ pre-commit:
     # Each file of this repository holds English alone.
     - name: japanese
       skip: true
+    # The build writes the license texts of the bundled packages word for
+    # word, and no one may reword them.
+    - name: english
+      exclude:
+        - plugins/utsushi/figma/page/LICENSES.md

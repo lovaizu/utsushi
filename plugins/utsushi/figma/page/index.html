@@ -1,0 +1,835 @@
+<!doctype html>
+<!--
+  The page of the plugin UI that the server serves, as figma/build.ts writes it beside index.js, the
+  bundle of index.tsx.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Utsushi</title>
+    <style>
+      /* Utsushi's own look, after its name, a craft copy: ink on washi paper, with vermilion, the
+         color of a seal, for what the designer acts on. Who said what shows by side: the designer's
+         words at the right on a tint, Claude Code's at the left on paper. In the dark, the paper is
+         sumi ink and the ink is washi's white, with the seal lit up to read on it. */
+      :root {
+        --paper: light-dark(#f6f3ec, #1f1d1a);
+        --sheet: light-dark(#fffdf8, #282622);
+        --field: light-dark(#ffffff, #2f2c28);
+        --ink: light-dark(#262421, #ece7dd);
+        --ink-soft: light-dark(#6f6a61, #a8a196);
+        --rule: light-dark(#e2dccf, #3d3933);
+        --tint: light-dark(#ebe4d6, #3a352e);
+        --seal: light-dark(#c8442e, #e2684f);
+        --on-seal: light-dark(#ffffff, #1f1d1a);
+        --amber: light-dark(#9a6200, #e0a84a);
+        --moss: light-dark(#4b7a45, #8fbf88);
+        --indigo: light-dark(#3a5a98, #93aee0);
+      }
+      /* The scheme shown: the system's until the designer picks one in the header. */
+      :root,
+      [data-color-scheme="system"] {
+        color-scheme: light dark;
+      }
+      [data-color-scheme="light"] {
+        color-scheme: light;
+      }
+      [data-color-scheme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font:
+          13px/1.55 system-ui,
+          sans-serif;
+        color: var(--ink);
+      }
+      /* An element that the plugin UI hides stays hidden, whatever display its class gives it. */
+      [hidden] {
+        display: none !important;
+      }
+      /* The three lanes, each under a bar of the same height with its name or its tabs: the tree
+         at a width of its own, the middle lane taking the room left, and the chat at the width
+         that App.tsx gives it, as the window gives that width up as the chat folds. */
+      .lanes {
+        display: flex;
+        height: 100%;
+        background: var(--paper);
+      }
+      .lane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .layers {
+        flex: none;
+        width: 240px;
+        border-right: 1px solid var(--rule);
+      }
+      .inspect {
+        flex: 1;
+        border-right: 1px solid var(--rule);
+      }
+      .chat {
+        flex: none;
+      }
+      .lane-title {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 2px;
+        height: 36px;
+        margin: 0;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        background: var(--sheet);
+      }
+      .panel {
+        flex: 1;
+        overflow-y: auto;
+      }
+      /* The layer lane: what keeps it from showing the tree, in the ink's soft tone; the marks with
+         their words and the filter above the tree; and each row of the tree, indented by its depth,
+         with its arrow, its mark, its name, and the counts inside it at the right. A mark's shape
+         tells its condition, and its color only adds to it: the seal's for what blocks building,
+         amber for what can improve, and moss for what's fine. */
+      :is(.layers, .inspect) .notice {
+        margin: 12px;
+        color: var(--ink-soft);
+      }
+      .filter-bar {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 12px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        margin: 0 0 6px;
+        padding: 0;
+        list-style: none;
+        color: var(--ink-soft);
+      }
+      .legend li {
+        flex-direction: row;
+        align-items: center;
+        gap: 0;
+      }
+      .filter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .mark.blocks,
+      .count.blocks {
+        color: var(--seal);
+      }
+      .mark.improve,
+      .count.improve {
+        color: var(--amber);
+      }
+      .mark.fine,
+      .count.fine {
+        color: var(--moss);
+      }
+      .mark.use {
+        color: var(--indigo);
+      }
+      .mark {
+        display: inline-block;
+        width: 1.2em;
+        margin-right: 4px;
+        text-align: center;
+        font-weight: 600;
+      }
+      .tree {
+        padding: 4px 0;
+      }
+      .tree [role="treeitem"] {
+        outline: none;
+      }
+      .tree .line {
+        display: flex;
+        align-items: center;
+        padding: 2px 8px 2px calc((var(--tree-level) - 1) * 14px + 4px);
+        cursor: default;
+      }
+      .tree [role="treeitem"][aria-selected="true"] > .line {
+        background: var(--tint);
+      }
+      .tree [role="treeitem"]:focus-visible > .line {
+        outline: 2px solid var(--seal);
+        outline-offset: -2px;
+      }
+      .tree .line:hover {
+        background: var(--sheet);
+      }
+      .twisty {
+        flex: none;
+        width: 14px;
+        color: var(--ink-soft);
+        text-align: center;
+      }
+      .twisty[data-slot="tree-indicator"]::before {
+        content: "▸";
+      }
+      .twisty[data-expanded]::before {
+        content: "▾";
+      }
+      .tree .label {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        min-width: 0;
+      }
+      .layer-name {
+        flex: 1;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .counts {
+        display: flex;
+        flex: none;
+        gap: 6px;
+        margin-left: 6px;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      /* The tabs of the middle lane: the selected one is underlined in the seal's color and set in
+         the ink, so that it shows by its shape as well as its color. */
+      .tabs {
+        padding: 0 6px;
+      }
+      .tabs [role="tab"],
+      .fold {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 100%;
+        padding: 0 8px;
+        border: none;
+        border-radius: 0;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--ink-soft);
+        background: transparent;
+      }
+      .tabs [role="tab"] {
+        border-bottom: 2px solid transparent;
+      }
+      .tabs [role="tab"]:hover,
+      .fold:hover {
+        color: var(--ink);
+      }
+      .tabs [role="tab"][aria-selected="true"] {
+        border-bottom-color: var(--seal);
+        font-weight: 600;
+        color: var(--ink);
+      }
+      :is(.tabs [role="tab"], .fold):focus-visible {
+        outline: 2px solid var(--seal);
+        outline-offset: -2px;
+      }
+      /* The Details tab: the layer's mark and name as its title, what its mark means, then its
+         problems, each named as the tree names it with what it means for the code under it, and
+         what it uses by the kinds of the tabs beside it; at the end, the buttons that bring it to
+         Claude Code, the one that asks for a fix in the seal's color and the question quieter. */
+      .details {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 16px 16px;
+      }
+      .details h3 {
+        display: flex;
+        align-items: center;
+        margin: 0;
+        font-size: 14px;
+      }
+      .details h4 {
+        margin: 10px 0 0;
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+      .details .inside,
+      .details .none {
+        color: var(--ink-soft);
+      }
+      .problems {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .problems li {
+        gap: 2px;
+        padding: 6px 10px;
+        border-left: 3px solid var(--rule);
+        background: var(--sheet);
+      }
+      .uses {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 2px 12px;
+        margin: 0;
+      }
+      .uses dt {
+        grid-column: 1;
+        color: var(--ink-soft);
+      }
+      .uses dd {
+        grid-column: 2;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .details .ask {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .details .ask button {
+        height: 28px;
+        padding: 0 12px;
+        font-weight: 500;
+      }
+      .details .ask button:last-child {
+        border: 1px solid var(--rule);
+        color: var(--ink);
+        background: var(--field);
+      }
+      .details .ask button:last-child:hover {
+        border-color: var(--seal);
+        color: var(--seal);
+      }
+      /* The tabs of what the file defines: what the list and its counts cover, then each variable,
+         style, or component as a button of its name with its count of layers, its value or its look,
+         and its condition. The one picked takes the tint of a selected row, and the mark that ties
+         layers to what they use takes the indigo, here and in the tree. */
+      .definitions {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 16px 16px;
+      }
+      .definitions .scope {
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+      .definitions h4 {
+        margin: 10px 0 0;
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+      .definitions ul {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .definition {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        height: auto;
+        padding: 6px 10px;
+        border: 1px solid var(--rule);
+        font-weight: 400;
+        text-align: left;
+        overflow-wrap: anywhere;
+        color: var(--ink);
+        background: var(--sheet);
+      }
+      .definition:hover {
+        border-color: var(--seal);
+      }
+      .definition[aria-pressed="true"] {
+        border-color: var(--indigo);
+        background: var(--tint);
+      }
+      .definition:focus-visible {
+        outline: 2px solid var(--seal);
+        outline-offset: -2px;
+      }
+      .definition .head {
+        display: flex;
+        align-items: baseline;
+      }
+      .definition .definition-name {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+      }
+      .definition .count {
+        flex: none;
+        margin-left: 8px;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-soft);
+      }
+      .definition .state {
+        font-size: 12px;
+        color: var(--amber);
+      }
+      .swatch {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 4px;
+        border: 1px solid var(--rule);
+        border-radius: 2px;
+        vertical-align: -2px;
+      }
+      .definition .look {
+        align-self: flex-start;
+        max-width: 100%;
+        max-height: 160px;
+        object-fit: contain;
+      }
+      .chat .lane-title {
+        padding: 0 4px;
+      }
+      .fold {
+        font-weight: 600;
+      }
+      /* The chat folded away to a strip, its name written down the strip under the button's icon. */
+      .chat.folded .lane-title {
+        height: auto;
+        padding: 0;
+        border-bottom: none;
+      }
+      .chat.folded {
+        background: var(--sheet);
+      }
+      .chat.folded .fold {
+        flex-direction: column;
+        width: 100%;
+        padding: 10px 0;
+      }
+      .chat.folded .fold span {
+        writing-mode: vertical-rl;
+      }
+      .chat-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+      }
+      /* The chat's header, at the right as spot's is: what runs, the bar of the context used, which opens
+         the menu of its commands, the button that empties the talk, and the buttons of the
+         language and the scheme. */
+      .session {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 2px 8px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 11px;
+        color: var(--ink-soft);
+        background: var(--sheet);
+      }
+      .session .opener {
+        height: 28px;
+        padding: 0 6px;
+        border: none;
+        font-weight: 400;
+        color: inherit;
+        background: transparent;
+      }
+      .session .opener:hover {
+        background: var(--paper);
+      }
+      .gauge {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .gauge .track {
+        width: 96px;
+        height: 4px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: var(--rule);
+      }
+      .gauge .fill {
+        height: 100%;
+        border-radius: 2px;
+        background: var(--ink-soft);
+      }
+      .gauge .figure {
+        font-variant-numeric: tabular-nums;
+      }
+      .gauge.full .fill {
+        background: var(--seal);
+      }
+      .gauge.full .figure {
+        font-weight: 600;
+        color: var(--seal);
+      }
+      .menu {
+        width: 260px;
+        margin: 0;
+        padding: 4px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        color: var(--ink);
+        background: var(--sheet);
+        box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+      }
+      .menu .item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .menu .item[data-highlighted] {
+        background: var(--paper);
+      }
+      .menu .item[data-disabled] {
+        cursor: default;
+        opacity: 0.5;
+      }
+      .item-name {
+        font-weight: 500;
+      }
+      .item-does {
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+      .session .failed {
+        color: var(--seal);
+      }
+      .looks {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .session .icon-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 28px;
+        height: 28px;
+        padding: 0 6px;
+        border: none;
+        font-size: 11px;
+        font-weight: 500;
+        color: inherit;
+        background: transparent;
+      }
+      .session .icon-button:hover {
+        color: var(--ink);
+        background: var(--paper);
+      }
+      .icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+      }
+      .tooltip {
+        margin: 0;
+        padding: 3px 6px;
+        border: none;
+        border-radius: 4px;
+        font-size: 11px;
+        color: var(--paper);
+        background: var(--ink);
+      }
+      .talk {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px 12px;
+      }
+      p {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      [role="status"] {
+        margin: 0 0 14px;
+        padding: 8px 10px;
+        border-left: 3px solid var(--seal);
+        font-size: 12px;
+        color: var(--ink-soft);
+        background: var(--sheet);
+      }
+      ol {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .mine {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        padding-left: 40px;
+      }
+      .theirs {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding-right: 24px;
+      }
+      /* The layers that went with a message, or go with the next, quiet beside the words. */
+      .with {
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+      .chat-body > .with {
+        flex: none;
+        padding: 6px 12px 0;
+        border-top: 1px solid var(--rule);
+        background: var(--sheet);
+      }
+      .chat-body > .with + form {
+        border-top: none;
+      }
+      .message {
+        padding: 8px 12px;
+        border-radius: 10px 10px 2px 10px;
+        background: var(--tint);
+      }
+      .reply {
+        padding: 8px 12px;
+        border: 1px solid var(--rule);
+        border-radius: 2px 10px 10px 10px;
+        background: var(--sheet);
+      }
+      /* Claude Code's words, as Markdown shows them, with the room of the talk's lines. */
+      .reply > :first-child {
+        margin-top: 0;
+      }
+      .reply > :last-child {
+        margin-bottom: 0;
+      }
+      .reply :is(p, ul, ol, pre, table, blockquote) {
+        margin: 0 0 8px;
+      }
+      .reply :is(ul, ol) {
+        padding-left: 1.4em;
+      }
+      .reply :is(h1, h2, h3, h4) {
+        margin: 10px 0 4px;
+        font-size: 13px;
+      }
+      .reply code {
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 12px;
+        background: var(--paper);
+      }
+      .reply pre {
+        padding: 8px;
+        overflow-x: auto;
+        background: var(--paper);
+      }
+      .reply pre code {
+        padding: 0;
+      }
+      .reply table {
+        border-collapse: collapse;
+      }
+      .reply :is(th, td) {
+        padding: 2px 6px;
+        border: 1px solid var(--rule);
+      }
+      .interim {
+        color: var(--ink-soft);
+      }
+      /* Until Claude Code's reply comes, a spinner in the seal's color, with Claude Code's first
+         words beside it once they come. Where the designer asks for less motion, it pulses in
+         place in its stead, as a turn still shows a sign of running. */
+      .pending {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .spinner {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin: 10px 0;
+        border: 2px solid var(--rule);
+        border-top-color: var(--seal);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner {
+          animation: pulse 2s ease-in-out infinite;
+        }
+      }
+      .name {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+      }
+      /* The field and its button: in the talk for the key, and at the bottom for a message. */
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      .talk form {
+        margin-bottom: 14px;
+      }
+      .chat-body > form {
+        flex: none;
+        padding: 10px 12px 8px;
+        border-top: 1px solid var(--rule);
+        background: var(--sheet);
+      }
+      textarea {
+        flex: 1;
+        min-height: 34px;
+        max-height: 8.5em;
+        padding: 6px 10px;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        font: inherit;
+        color: var(--ink);
+        background: var(--field);
+        resize: none;
+        field-sizing: content;
+      }
+      textarea:focus {
+        border-color: var(--seal);
+        outline: none;
+      }
+      button {
+        flex: none;
+        height: 34px;
+        padding: 0 14px;
+        border: none;
+        border-radius: 6px;
+        font: inherit;
+        font-weight: 600;
+        color: var(--on-seal);
+        background: var(--seal);
+        cursor: pointer;
+      }
+      /* Under the field: the buttons that ask Claude Code what the plugin does at the left, and the
+         keys that send and break a line at the right. */
+      .under {
+        display: flex;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .keys {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+      kbd {
+        font: inherit;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .asking {
+        margin-top: 18px;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .actions button,
+      .choices button {
+        height: 28px;
+        padding: 0 12px;
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        font-weight: 500;
+        color: var(--ink);
+        background: var(--field);
+      }
+      .actions button:hover,
+      .choices button:hover {
+        border-color: var(--seal);
+        color: var(--seal);
+      }
+      .actions button {
+        height: 24px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      .choices .cancel {
+        border-style: dashed;
+        color: var(--ink-soft);
+      }
+      /* The grip that resizes the window, drawn as three short strokes in the bottom right corner. */
+      .grip {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        width: 14px;
+        height: 14px;
+        cursor: nwse-resize;
+        touch-action: none;
+        background: linear-gradient(
+          135deg,
+          transparent 0 45%,
+          var(--ink-soft) 45% 52%,
+          transparent 52% 64%,
+          var(--ink-soft) 64% 71%,
+          transparent 71% 83%,
+          var(--ink-soft) 83% 90%,
+          transparent 90%
+        );
+        opacity: 0.5;
+      }
+    </style>
+    <script type="module" src="/index.js"></script>
+  </head>
+  <body></body>
+</html>

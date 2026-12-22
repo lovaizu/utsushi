@@ -1,0 +1,297 @@
+{
+  "tasks": [
+    {
+      "id": "001",
+      "task": "Write docs/architecture.md for the maintainers: how the mod, the server on Bun, and the Figma plugin deliver the product; the frame of what variables and styles define and what is read as raw values; and how Figma's values map to code through a form that no target depends on, with HTML and CSS as the first target and more targets added later.",
+      "kind": "architecture",
+      "refactor": "refactor-doc",
+      "next": "refactorer",
+      "evaluated": 2,
+      "entry": "04-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "005",
+      "task": "Mend docs/architecture.md where the orchestrator's reading found four gaps: updates that need the plugin imported again, text and values that CSS can't write exactly, an element map that rests on Claude Code, and the mapping of grid Auto Layout and of layers placed absolutely inside Auto Layout.",
+      "kind": "architecture",
+      "refactor": "refactor-doc",
+      "next": "refactorer",
+      "entry": "02-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "002",
+      "task": "Put .claude-plugin/marketplace.json, plugins/utsushi/ (plugin.json, the mod, the server on Bun, the skill that starts the server), and figma/ (manifest.json, src/main, src/ui) in place in the shape that docs/architecture.md gives, the least that passes the repository's checks, with each part that a later task makes marked TODO(rn@ccpm).",
+      "kind": "code",
+      "evaluated": 2,
+      "next": "fixer",
+      "entry": "03-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "003",
+      "task": "Make the two-way chat: the skill starts the server, the plugin's UI connects to it, the words typed in the UI reach the Claude Code session as a prompt, and the reply comes back to the UI.",
+      "kind": "code",
+      "refactor": "refactor-code",
+      "evaluated": 2,
+      "next": "refactorer",
+      "entry": "04-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "004",
+      "task": "Make the tool with which Claude Code reads the layer selected in Figma through the plugin, bringing the values that docs/architecture.md names.",
+      "kind": "code",
+      "refactor": "refactor-code",
+      "evaluated": 2,
+      "next": "refactorer",
+      "entry": "05-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "006",
+      "task": "Add plugins/utsushi/scripts/, which holds the script that the mod runs at each start to ready the data folder and copy the plugin's build to its stable place, to the Directory structure of docs/architecture.md.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "007",
+      "task": "Take out of tests/README.md the TODO(rn@ccpm) for the recorded steps of Figma's Plugin API, which this work doesn't make.",
+      "kind": "test-implementation",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "008",
+      "task": "Mend docs/architecture.md so that the designer can use the plugin from a session inside a Docker Sandbox (sbx): the server's address by SANDBOX_NAME, the port that /utsushi:up tells the designer to publish, and the folder shared with the host that setup.sh puts the plugin's build in on the designer's yes.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "009",
+      "task": "Mend the code so that the designer can use the plugin from a session inside a Docker Sandbox (sbx), as docs/architecture.md gives it: the server listens on 0.0.0.0 inside sbx, /utsushi:up gives the sbx port publish command where the port isn't published, and it proposes a folder shared with the host, where setup.sh puts manifest.json, code.js, and ui.html on the designer's yes.",
+      "kind": "code",
+      "refactor": "refactor-code",
+      "next": "refactorer",
+      "entry": "02-refactor",
+      "closed": "completed"
+    },
+    {
+      "id": "010",
+      "task": "Mend figma/build.ts so that the build finds each bundled package's license file whatever the letter case of its name, such as license in ccount and the micromark, mdast-util, hast-util, and unist-util packages, so that CI's build job runs on Linux and confirms that the committed plugins/utsushi/figma matches its source.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "011",
+      "task": "Mend the tests at tests/unit/server/keys.test.ts:80 and :129 and tests/unit/server/serve.test.ts:293 that put a file path into a regular expression unescaped, so that they pass on Windows, where the backslashes of the path become escapes.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "012",
+      "task": "Add to docs/architecture.md's Directory structure figma/build.ts with figma/solid.ts, which build the Figma plugin into plugins/utsushi/figma/, and tests/coverage/, which counts the lines and branches that the tests run, each with what it's for.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "013",
+      "task": "Make plugins/utsushi/scripts/setup.sh's put refuse a folder that exists and that the plugin setup didn't make, naming why, so that Utsushi never writes into a folder of the designer's own, as docs/architecture.md promises.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "014",
+      "task": "Let plugins/utsushi/skills/up/SKILL.md run the plugin setup's propose and put, through its allowed-tools, so that /utsushi:up inside sbx meets no permission prompt that the skill doesn't name.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "015",
+      "task": "Make the server's refusal of a port that another program holds, in plugins/utsushi/server/index.ts, right inside sbx as well as outside: it names the port and what the designer does, not 127.0.0.1, which inside sbx neither the server listens on alone nor the Figma plugin reaches.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "016",
+      "task": "Make docs/architecture.md's Deployment and its second figure, docs/images/deployment-sbx.svg, agree on where Utsushi's data folder lies inside sbx.",
+      "kind": "architecture",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "017",
+      "task": "Organize a file's variables with its look kept, end to end, as docs/architecture.md's S2 and P5 give it: the organizing tool that the mod gives Claude Code, the organizer in the server that refuses a step out of order and a change that alters a value the look rests on, the plugin main applying a step's changes as one step of Figma's undo, the look check comparing Figma's images of each touched frame before and after and undoing a step whose images differ, and the organizing guide in plugins/utsushi/skills/organize/ that the Refactor button has Claude Code follow; variables first, with styles and components marked TODO(rn@ccpm): in the organizer and the guide.",
+      "kind": "code",
+      "evaluated": 2,
+      "next": "fixer",
+      "entry": "03-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "018",
+      "task": "Fill the organizer, the plugin main, and the organizing guide with the styles step, text styles and effect styles as docs/architecture.md gives them, the plugin main refusing a step with nothing changed where a font it needs isn't in Figma, naming the font.",
+      "kind": "code",
+      "evaluated": 2,
+      "next": "fixer",
+      "entry": "03-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "019",
+      "task": "Fill the organizer, the plugin main, and the organizing guide with the components step, each component made once with every variant, as docs/architecture.md gives it.",
+      "kind": "code",
+      "evaluated": 2,
+      "next": "fixer",
+      "entry": "03-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "020",
+      "task": "Refuse, before Figma changes anything and naming what to mend, a components step with a use that names a component which a later change of the step makes, two uses in place of one layer, or a use in place of a layer inside another layer that the step replaces.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "021",
+      "task": "Let a components step add the components it makes to a component set that the file already holds, named by its id as the design read gives it, each a variant with the same properties as the set's and none the same as one it holds, taken back with the step where the look check refuses it.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "022",
+      "task": "Keep the caret of the plugin UI's message field in view when a key that Claude Code inserts a newline with breaks the line, as the browser does for a line the designer types, such as after pasting words longer than the field shows; today the field scrolls only once another character is typed.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "023",
+      "task": "Send the words of the Refactor and Implement buttons in the language that the plugin UI is set to, English or Japanese, so that Claude Code's first words and its reply to a press come in the designer's language; and label the Refactor button 整理 in Japanese, in place of リファクタ.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "024",
+      "task": "Give the plugin UI a way for the designer to empty the talk it shows, leaving Claude Code's conversation as it is, and empty the talk too whenever Claude Code's conversation is cleared, by the plugin's clear or by /clear in Claude Code: the server forgets the messages and replies it keeps, so that a plugin UI opened again shows none, each plugin UI open empties its talk, and a message still under way when the talk is emptied still gets its reply shown without the server failing.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "025",
+      "task": "Show the designer at once, from the moment they send a message until Claude Code's reply comes, that Claude Code got it and works on it, such as a spinner under the message, with Claude Code's first words beside it once they come; scroll the talk to its end whenever a message is sent or Claude Code's words come; and leave room under the last words of the talk, so that they don't touch the edge above the message field.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "026",
+      "task": "Make the grip at the plugin window's bottom right corner resize the window in the Figma desktop app: the designer drags it and the window's size doesn't change.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "027",
+      "task": "Lay the plugin UI out in three lanes, in the shape it ends in: the chat moved into a lane at the right that the designer can fold away, and the left lane of the layer tree and the middle lane of the details and the Variables, Styles, and Components tabs in place, each part that a later task makes marked TODO(rn@ccpm).",
+      "kind": "code",
+      "evaluated": 1,
+      "next": "fixer",
+      "entry": "02-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "031",
+      "task": "Make the design reader stop naming as unread a value of a component's use that Figma's export leaves out, such as a default value or a width and height that the layer's box gives, so that the tree marks no use of a component as blocking for a value the file holds.",
+      "kind": "code",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "028",
+      "task": "Fill the left lane with the layer tree of the frame selected in Figma, each layer marked with its condition for building, which the server judges from the design read (blocks it, such as a frame whose children aren't in Auto Layout; can improve, such as a value tied to no variable or style; fine), each parent showing the count of each inside it, a filter to show only layers with a problem, and a click that selects the layer in Figma.",
+      "kind": "code",
+      "evaluated": 2,
+      "next": "orchestrator",
+      "entry": "02-content",
+      "closed": "completed"
+    },
+    {
+      "id": "029",
+      "task": "Fill the middle lane's Details tab with the selected layer's problems in the designer's words and the variables, styles, and components it uses, with buttons that ask Claude Code to fix the layer or start a question about it, and have the chat carry what is selected.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "evaluated": 2,
+      "next": "orchestrator",
+      "entry": "02-content",
+      "closed": "completed"
+    },
+    {
+      "id": "033",
+      "task": "With several layers selected, the Details tab's request to fix a layer goes to Claude Code with that layer alone, the one the tab shows, so that Claude Code never takes the others as part of the request.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "034",
+      "task": "With a layer inside a component use selected, which the tree doesn't show, the Details tab tells the designer that the layer lies inside a component use and that its component use, or the component itself, shows its condition, instead of asking them to select a layer they already selected.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "032",
+      "task": "Give docs/architecture.md what the three lanes rest on, in its own terms: the condition of a layer for building and the rules that judge it in the server, the plugin UI that shows the file's objects beside the conversation, and selecting a layer at any depth.",
+      "kind": "architecture",
+      "stage": "development-and-tests",
+      "next": "fixer",
+      "entry": "01-fix",
+      "closed": "completed"
+    },
+    {
+      "id": "030",
+      "task": "Fill the Variables, Styles, and Components tabs from what the capture of the selected frames holds, every variable, text style, and effect style of the file and the components those frames use, each with its value or look, the count of layers in the frames shown that use it, and its condition, such as used by no layer in the frames shown or the same value as another, with the tab saying that its counts cover the frames shown; selecting one marks in the tree each layer that uses it, and selecting a layer marks in the tabs what it uses.",
+      "kind": "code",
+      "stage": "development-and-tests",
+      "next": "orchestrator",
+      "entry": "02-content",
+      "evaluated": 1,
+      "closed": "completed"
+    }
+  ]
+}
